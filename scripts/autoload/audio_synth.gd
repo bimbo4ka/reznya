@@ -39,6 +39,7 @@ func _build_sfx() -> void:
 	_sfx_streams["player_death"] = _make_gunshot(0.35, 240.0, 45.0, 0.95)
 	_sfx_streams["stage_clear"] = _make_tone(0.25, 320.0, 160.0, 0.3)
 	_sfx_streams["ui_blip"] = _make_tone(0.04, 680.0, 720.0, 0.22)
+	_sfx_streams["glass_break"] = _make_glass_shatter(0.28)
 
 func _build_music_loops() -> void:
 	# Three short pulsing synthwave loops (4 bars / ~3.6-4.0s seamless loop)
@@ -167,6 +168,23 @@ func _make_chime(dur: float, freqs: Array) -> AudioStreamWAV:
 		phase += TAU * freq / SAMPLE_RATE
 		var env := pow(1.0 - local_t, 1.5)
 		samples[i] = (sin(phase) * 0.7 + sin(phase * 2.0) * 0.2) * env * 0.45
+	return _pack_wav(samples)
+
+func _make_glass_shatter(dur: float) -> AudioStreamWAV:
+	var count := int(dur * SAMPLE_RATE)
+	var samples := PackedFloat32Array()
+	samples.resize(count)
+	var p1 := 0.0
+	var p2 := 0.0
+	var p3 := 0.0
+	for i in range(count):
+		var t := float(i) / float(count)
+		p1 += TAU * 2350.0 / SAMPLE_RATE
+		p2 += TAU * 3420.0 / SAMPLE_RATE
+		p3 += TAU * 4890.0 / SAMPLE_RATE
+		var ring := (sin(p1) * 0.35 + sin(p2) * 0.3 + sin(p3) * 0.25) * exp(-t * 9.0)
+		var burst := randf_range(-1.0, 1.0) * exp(-t * 14.0) * 0.75
+		samples[i] = clampf((ring + burst) * 0.8, -1.0, 1.0)
 	return _pack_wav(samples)
 
 func _make_synth_loop(bpm: float, bass_notes: Array, bright_lead: bool) -> AudioStreamWAV:

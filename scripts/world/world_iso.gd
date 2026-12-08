@@ -9,6 +9,7 @@ const ENEMY_ISO_SCENE := preload("res://scenes/entities/enemy_iso.tscn")
 const WEAPON_ISO_SCENE := preload("res://scenes/entities/weapon_pickup_iso.tscn")
 const DOOR_ISO_SCENE := preload("res://scenes/entities/door_iso.tscn")
 const CLUE_ISO_SCENE := preload("res://scenes/entities/clue_note_iso.tscn")
+const GLASS_ISO_SCENE := preload("res://scenes/entities/glass_wall_iso.tscn")
 
 @onready var _hud: CanvasLayer = $HUD
 
@@ -30,6 +31,8 @@ var _exit_active: bool = false
 
 var _occluders: Dictionary = {} # body instance_id -> { "mat": StandardMaterial3D, "alpha": float, "occluding": bool }
 var _tracers: Array[Dictionary] = []
+var _flashes: Array[Dictionary] = []
+var _sparks: Array[Dictionary] = []
 var _decals: Array[Node3D] = []
 var _strobe_rect: ColorRect
 var _strobe_time: float = 0.0
@@ -140,13 +143,18 @@ func _build_level() -> void:
 	for p in _level_data.get("props", []):
 		_create_prop(p)
 
+	var trim_col: Color = _palette.get("wall_trim", Color("F4A6C1"))
+	for gw in _level_data.get("glass_walls", []):
+		var glass := GLASS_ISO_SCENE.instantiate()
+		_world_3d.add_child(glass)
+		glass.setup(gw.position * SCALE_2D_TO_3D, gw.size * SCALE_2D_TO_3D, trim_col, self)
+
 	_create_exit_pad()
 
 	# Bake 3D navigation mesh on next frame after entering tree
 	_bake_nav_deferred()
 
 	# Doors
-	var trim_col: Color = _palette.get("wall_trim", Color("F4A6C1"))
 	for d in _level_data.get("doors", []):
 		var door := DOOR_ISO_SCENE.instantiate()
 		var p2: Vector2 = d["pos"]
@@ -385,6 +393,8 @@ func _process(delta: float) -> void:
 
 	_update_wall_occlusion(delta)
 	_update_tracers(delta)
+	_update_flashes(delta)
+	_update_sparks(delta)
 
 	if _exit_active and not _transitioning and is_instance_valid(_player) and not _player.is_dead:
 		var pulse_a := 0.35 + 0.20 * sin(Time.get_ticks_msec() * 0.008)
@@ -460,35 +470,49 @@ func fire_gun_ray(muzzle: Vector3, dir: Vector3, w_data: Dictionary, from_player
 	var max_range := float(w_data.get("range", 800.0)) * SCALE_2D_TO_3D
 	var dmg: int = int(w_data.get("damage", 1))
 	var space := _world_3d.get_world_3d().direct_space_state
-	var target_mask := 1 | 8 | (4 if from_player else 2)
+	var target_mask := 1 | 8 | 32 | (4 if from_player else 2)
 
 	# Keep shots strictly horizontal on weapon plane
 	var base_dir := Vector3(dir.x, 0.0, dir.z).normalized()
 	_spawn_casing(muzzle, base_dir.rotated(Vector3.UP, PI * 0.5))
+	_spawn_muzzle_flash(muzzle, Color("FDE047") if from_player else Color("FB7185"))
 
 	for i in range(pellets):
 		var p_dir := base_dir.rotated(Vector3.UP, randf_range(-spread, spread)).normalized()
 		var end_pos := muzzle + p_dir * max_range
-		var q := PhysicsRayQueryParameters3D.create(muzzle, end_pos, target_mask)
-		q.collide_with_bodies = true
-		var hit := space.intersect_ray(q)
-		if not hit.is_empty():
-			end_pos = hit["position"]
+		var excluded: Array[RID] = []
+		for _pierce in range(3):
+			var q := PhysicsRayQueryParameters3D.create(muzzle, end_pos, target_mask, excluded)
+			q.collide_with_bodies = true
+			var hit := space.intersect_ray(q)
+			if hit.is_empty():
+				break
 			var collider: Object = hit["collider"]
+			if collider.has_method("shatter"):
+				collider.shatter(p_dir)
+				excluded.append(hit["rid"])
+				continue
+			end_pos = hit["position"]
 			if collider.has_method("take_hit") and from_player:
 				var killed: bool = collider.take_hit(dmg, p_dir, false, "gun")
 				spawn_blood(end_pos, p_dir, 6, 0.35)
+				spawn_hit_sparks(end_pos, -p_dir, Color("EF4444"), 6)
 				if killed:
 					register_combo_kill()
 					trigger_hitstop(0.032, 0.18)
 			elif collider.has_method("take_damage") and not from_player:
-				collider.take_damage(1, p_dir)
+				var e_dmg := 2 if str(w_data.get("id", "")) == "shotgun" else 1
+				collider.take_damage(e_dmg, p_dir)
 			elif collider.has_method("die") and not from_player:
 				collider.die(p_dir)
 			elif collider.has_meta("door_root"):
 				var door_root = collider.get_meta("door_root")
 				if door_root and door_root.has_method("kick_open"):
 					door_root.kick_open(p_dir, from_player)
+				spawn_hit_sparks(end_pos, -p_dir, Color("FDE047"), 4)
+			else:
+				spawn_hit_sparks(end_pos, -p_dir, Color("FDE047"), 4)
+			break
 
 		_spawn_tracer(muzzle, end_pos, Color("FDE047") if from_player else Color("FB7185"), 0.09 if pellets > 1 else 0.06)
 
@@ -524,6 +548,105 @@ func _update_tracers(delta: float) -> void:
 			var c := mat.albedo_color
 			c.a = clampf(float(tr["life"]) / float(tr["max"]), 0.0, 1.0)
 			mat.albedo_color = c
+
+func _spawn_muzzle_flash(pos: Vector3, col: Color) -> void:
+	var flash := Node3D.new()
+	flash.position = pos
+	_world_3d.add_child(flash)
+
+	var orb := MeshInstance3D.new()
+	var smesh := SphereMesh.new()
+	smesh.radius = 0.22
+	smesh.height = 0.44
+	orb.mesh = smesh
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(1.0, 0.96, 0.78, 0.95)
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	orb.material_override = mat
+	flash.add_child(orb)
+
+	var light := OmniLight3D.new()
+	light.light_color = col
+	light.light_energy = 3.2
+	light.omni_range = 4.5
+	flash.add_child(light)
+
+	_flashes.append({"node": flash, "light": light, "life": 0.055, "max": 0.055})
+
+func _update_flashes(delta: float) -> void:
+	for i in range(_flashes.size() - 1, -1, -1):
+		var f: Dictionary = _flashes[i]
+		f["life"] -= delta
+		if f["life"] <= 0.0:
+			var n: Node = f["node"]
+			if is_instance_valid(n):
+				n.queue_free()
+			_flashes.remove_at(i)
+		else:
+			var l: OmniLight3D = f["light"]
+			if is_instance_valid(l):
+				l.light_energy = 3.2 * (float(f["life"]) / float(f["max"]))
+
+func spawn_hit_sparks(pos: Vector3, base_dir: Vector3, col: Color, count: int = 6) -> void:
+	var dir := Vector3(base_dir.x, 0.0, base_dir.z)
+	if dir.length_squared() < 0.001:
+		dir = Vector3.FORWARD
+	dir = dir.normalized()
+	for i in range(count):
+		var m := MeshInstance3D.new()
+		var b := BoxMesh.new()
+		b.size = Vector3(0.08, 0.08, 0.08)
+		m.mesh = b
+		m.position = pos
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = col
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.material_override = mat
+		_world_3d.add_child(m)
+		var v := dir.rotated(Vector3.UP, randf_range(-1.1, 1.1)) * randf_range(2.5, 7.0)
+		v.y = randf_range(1.2, 4.0)
+		_sparks.append({"node": m, "vel": v, "life": 0.24})
+
+func _update_sparks(delta: float) -> void:
+	for i in range(_sparks.size() - 1, -1, -1):
+		var sp: Dictionary = _sparks[i]
+		sp["life"] -= delta
+		var n: Node3D = sp["node"]
+		if sp["life"] <= 0.0 or not is_instance_valid(n):
+			if is_instance_valid(n):
+				n.queue_free()
+			_sparks.remove_at(i)
+		else:
+			var v: Vector3 = sp["vel"]
+			v.y -= 14.0 * delta
+			sp["vel"] = v
+			n.position += v * delta
+			if n.position.y < 0.04:
+				n.position.y = 0.04
+				v.y = absf(v.y) * 0.35
+				sp["vel"] = v
+
+func spawn_glass_shards(center: Vector3, sz_xz: Vector2) -> void:
+	for i in range(10):
+		var m := MeshInstance3D.new()
+		var b := BoxMesh.new()
+		b.size = Vector3(randf_range(0.08, 0.20), 0.02, randf_range(0.08, 0.20))
+		m.mesh = b
+		m.position = Vector3(
+			center.x + randf_range(-sz_xz.x * 0.5 - 0.5, sz_xz.x * 0.5 + 0.5),
+			0.02,
+			center.z + randf_range(-sz_xz.y * 0.5 - 0.5, sz_xz.y * 0.5 + 0.5)
+		)
+		m.rotation.y = randf() * TAU
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color("7CE8D5")
+		mat.emission_enabled = true
+		mat.emission = Color("7CE8D5")
+		mat.emission_energy_multiplier = 0.4
+		m.material_override = mat
+		_world_3d.add_child(m)
+		_track_decal(m)
 
 func spawn_blood(pos: Vector3, dir: Vector3, amount: int = 8, pool_r: float = 0.45) -> void:
 	_add_floor_disc(Vector3(pos.x, 0.025, pos.z), pool_r * randf_range(0.8, 1.2), Color("8A0303"))

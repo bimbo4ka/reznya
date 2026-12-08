@@ -339,6 +339,9 @@ static func _build_level_01() -> Dictionary:
 			Rect2(864, 400, 140, 24),
 			Rect2(1084, 400, 92, 24)
 		],
+		"glass_walls": [
+			Rect2(364, 460, 196, 14)
+		],
 		"props": [
 			{"rect": Rect2(60, 80, 160, 36), "label": "РЕСЕПШН", "color": Color("F4A6C1")},
 			{"rect": Rect2(400, 40, 380, 16), "label": "ЗЕРКАЛО", "color": Color("7CE8D5")},
@@ -454,6 +457,10 @@ static func _build_level_02() -> Dictionary:
 			# Right horizontal y=430 with doorway (1114..1194)
 			Rect2(964, 430, 150, 24),
 			Rect2(1194, 430, 142, 24)
+		],
+		"glass_walls": [
+			Rect2(634, 236, 14, 154),
+			Rect2(634, 470, 14, 150)
 		],
 		"props": [
 			{"rect": Rect2(70, 80, 160, 44), "label": "СКЛАД", "color": Color("4C1D95")},
@@ -588,6 +595,10 @@ static func _build_level_03() -> Dictionary:
 			# Executive divider y=450 with doorway (1194..1274)
 			Rect2(1044, 450, 150, 24),
 			Rect2(1274, 450, 142, 24)
+		],
+		"glass_walls": [
+			Rect2(630, 24, 14, 136),
+			Rect2(680, 624, 14, 96)
 		],
 		"props": [
 			{"rect": Rect2(80, 100, 160, 40), "label": "ОХРАНА", "color": Color("475569")},

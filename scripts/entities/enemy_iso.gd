@@ -30,12 +30,20 @@ var _player: Node3D = null
 var _nav_agent: NavigationAgent3D
 
 var _visual_root: Node3D
+var _body_mesh: MeshInstance3D
 var _body_mat: StandardMaterial3D
+var _visor_mat: StandardMaterial3D
+var _shoulders: MeshInstance3D
+var _gun_mesh: MeshInstance3D
+var _gun_mat: StandardMaterial3D
 var _armor_ring: MeshInstance3D
 var _downed_ring: MeshInstance3D
 var _alert_badge: MeshInstance3D
 var _alert_mat: StandardMaterial3D
 var _telegraph_laser: MeshInstance3D
+var _swing_mesh: MeshInstance3D
+var _melee_windup: float = 0.0
+var _swing_visual: float = 0.0
 
 func setup(p_type: String, p_weapon: String, p_patrol: Array, world_ref: Node, player_ref: Node3D) -> void:
 	enemy_type = p_type
@@ -58,7 +66,7 @@ func setup(p_type: String, p_weapon: String, p_patrol: Array, world_ref: Node, p
 func _ready() -> void:
 	add_to_group("enemies")
 	collision_layer = 4
-	collision_mask = 1 | 4 | 8
+	collision_mask = 1 | 4 | 8 | 32
 
 	var col := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
@@ -77,36 +85,61 @@ func _ready() -> void:
 	_visual_root = Node3D.new()
 	add_child(_visual_root)
 
-	var body := MeshInstance3D.new()
+	_body_mesh = MeshInstance3D.new()
 	var bcap := CapsuleMesh.new()
 	bcap.radius = 0.35
 	bcap.height = 1.65
-	body.mesh = bcap
-	body.position = Vector3(0.0, 0.875, 0.0)
+	_body_mesh.mesh = bcap
+	_body_mesh.position = Vector3(0.0, 0.875, 0.0)
 	_body_mat = StandardMaterial3D.new()
 	_body_mat.roughness = 0.5
-	body.material_override = _body_mat
-	_visual_root.add_child(body)
+	_body_mesh.material_override = _body_mat
+	_visual_root.add_child(_body_mesh)
+
+	_shoulders = MeshInstance3D.new()
+	var shbox := BoxMesh.new()
+	shbox.size = Vector3(0.92, 0.24, 0.40)
+	_shoulders.mesh = shbox
+	_shoulders.position = Vector3(0.0, 1.18, 0.0)
+	_shoulders.material_override = _body_mat
+	_visual_root.add_child(_shoulders)
 
 	var visor := MeshInstance3D.new()
 	var vbox := BoxMesh.new()
-	vbox.size = Vector3(0.44, 0.20, 0.22)
+	vbox.size = Vector3(0.46, 0.20, 0.24)
 	visor.mesh = vbox
 	visor.position = Vector3(0.0, 1.40, -0.24)
-	var vmat := StandardMaterial3D.new()
-	vmat.albedo_color = Color("F8FAFC")
-	visor.material_override = vmat
+	_visor_mat = StandardMaterial3D.new()
+	_visor_mat.albedo_color = Color("F8FAFC")
+	_visor_mat.emission_enabled = true
+	_visor_mat.emission_energy_multiplier = 0.8
+	visor.material_override = _visor_mat
 	_visual_root.add_child(visor)
 
-	var gun := MeshInstance3D.new()
+	_gun_mesh = MeshInstance3D.new()
 	var gbox := BoxMesh.new()
-	gbox.size = Vector3(0.12, 0.14, 0.65)
-	gun.mesh = gbox
-	gun.position = Vector3(0.35, WEAPON_HEIGHT, -0.32)
-	var gmat := StandardMaterial3D.new()
-	gmat.albedo_color = Color("94A3B8")
-	gun.material_override = gmat
-	_visual_root.add_child(gun)
+	gbox.size = Vector3(0.14, 0.16, 0.65)
+	_gun_mesh.mesh = gbox
+	_gun_mesh.position = Vector3(0.36, WEAPON_HEIGHT, -0.34)
+	_gun_mat = StandardMaterial3D.new()
+	_gun_mat.albedo_color = Color("94A3B8")
+	_gun_mat.metallic = 0.5
+	_gun_mat.roughness = 0.35
+	_gun_mesh.material_override = _gun_mat
+	_visual_root.add_child(_gun_mesh)
+
+	_swing_mesh = MeshInstance3D.new()
+	var sbox := BoxMesh.new()
+	sbox.size = Vector3(1.35, 0.06, 0.45)
+	_swing_mesh.mesh = sbox
+	_swing_mesh.position = Vector3(0.0, WEAPON_HEIGHT, -0.92)
+	var smat := StandardMaterial3D.new()
+	smat.albedo_color = Color(0.94, 0.27, 0.27, 0.85)
+	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_swing_mesh.material_override = smat
+	_swing_mesh.visible = false
+	_visual_root.add_child(_swing_mesh)
 
 	_armor_ring = MeshInstance3D.new()
 	var ator := TorusMesh.new()
@@ -171,7 +204,35 @@ func _apply_visual_style() -> void:
 	if not _body_mat:
 		return
 	var body_col: Color = _stats.get("body_color", Color("334155"))
+	var acc_col: Color = _stats.get("accent_color", Color("F4A6C1"))
 	_body_mat.albedo_color = body_col
+	if _visor_mat:
+		_visor_mat.albedo_color = acc_col
+		_visor_mat.emission = acc_col
+	if _body_mesh:
+		var bcap := _body_mesh.mesh as CapsuleMesh
+		if bcap:
+			bcap.radius = 0.43 if enemy_type == "heavy" else (0.31 if enemy_type == "hunter" else 0.35)
+	if _shoulders:
+		_shoulders.visible = (enemy_type == "heavy" or enemy_type == "bouncer")
+		_shoulders.scale = Vector3(1.18, 1.15, 1.15) if enemy_type == "heavy" else Vector3(0.95, 0.9, 0.9)
+	if _gun_mesh and _gun_mat:
+		var w_data: Dictionary = LevelData.WEAPONS.get(weapon_id, {})
+		var w_col: Color = w_data.get("color", acc_col)
+		_gun_mat.albedo_color = w_col
+		var gb := _gun_mesh.mesh as BoxMesh
+		if gb:
+			match weapon_id:
+				"shotgun":
+					gb.size = Vector3(0.16, 0.16, 0.95)
+				"smg":
+					gb.size = Vector3(0.14, 0.18, 0.68)
+				"mic_stand":
+					gb.size = Vector3(0.10, 0.10, 1.05)
+				"mirror_shard":
+					gb.size = Vector3(0.18, 0.06, 0.48)
+				_:
+					gb.size = Vector3(0.12, 0.14, 0.56)
 	if _armor_ring:
 		_armor_ring.visible = (enemy_type == "heavy" and _hp > 1 and state != State.DEAD)
 
@@ -189,6 +250,19 @@ func _physics_process(delta: float) -> void:
 			_alert_badge.visible = false
 	if _attack_cooldown > 0.0:
 		_attack_cooldown -= delta
+	if _swing_visual > 0.0:
+		_swing_visual -= delta
+	if _swing_mesh:
+		_swing_mesh.visible = (_swing_visual > 0.0 and state != State.DEAD)
+
+	# Visual lean for hunter sprint or melee windup
+	if state != State.DEAD and state != State.DOWNED:
+		if _melee_windup > 0.0:
+			_visual_root.rotation.x = deg_to_rad(14.0)
+		elif state == State.ATTACK and enemy_type == "hunter":
+			_visual_root.rotation.x = deg_to_rad(-10.0)
+		else:
+			_visual_root.rotation.x = 0.0
 
 	if _ai_boot_delay > 0.0:
 		_ai_boot_delay -= delta
@@ -316,13 +390,19 @@ func _process_attack(delta: float) -> void:
 			_fire_gun(w_data, to_player.normalized())
 	else:
 		var melee_range := float(w_data.get("range", 52.0)) * SCALE_2D_TO_3D
-		if dist > melee_range * 0.9:
+		if _melee_windup > 0.0:
+			_melee_windup -= delta
+			velocity = Vector3.ZERO
+			if _melee_windup <= 0.0:
+				_swing_melee(w_data)
+		elif dist > melee_range * 0.9:
 			_nav_agent.target_position = _player.global_position
 			_move_along_nav(float(_stats.get("speed", 180.0)) * SCALE_2D_TO_3D, delta, false)
 		else:
 			velocity = Vector3.ZERO
 			if _attack_cooldown <= 0.0:
-				_swing_melee(w_data)
+				_melee_windup = 0.16
+				_show_alert("!", 0.35)
 
 func _move_along_nav(spd: float, delta: float, turn_to_vel: bool = true) -> void:
 	if _nav_agent.is_navigation_finished():
@@ -354,16 +434,18 @@ func _fire_gun(w_data: Dictionary, dir: Vector3) -> void:
 
 func _swing_melee(w_data: Dictionary) -> void:
 	_attack_cooldown = float(w_data.get("cooldown", 0.35)) * 1.4
+	_swing_visual = 0.14
 	AudioSynth.play_sfx("melee_swing", 0.1, -3.0)
 	if is_instance_valid(_player) and not _player.is_dead:
-		var melee_range := float(w_data.get("range", 56.0)) * SCALE_2D_TO_3D + 0.35
+		var melee_range := float(w_data.get("range", 56.0)) * SCALE_2D_TO_3D + 0.40
 		var dist := global_position.distance_to(_player.global_position)
 		if dist <= melee_range and _has_line_of_sight_to(_player.global_position):
 			var hit_dir := (_player.global_position - global_position)
 			hit_dir.y = 0.0
 			hit_dir = hit_dir.normalized()
+			var dmg := 2 if weapon_id == "mirror_shard" else 1
 			if _player.has_method("take_damage"):
-				_player.take_damage(1, hit_dir)
+				_player.take_damage(dmg, hit_dir)
 			elif _player.has_method("die"):
 				_player.die(hit_dir)
 

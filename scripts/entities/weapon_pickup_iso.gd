@@ -104,7 +104,7 @@ func _physics_process(delta: float) -> void:
 	var space := get_world_3d().direct_space_state
 	var from_pos := global_position
 	var to_pos := from_pos + throw_velocity * delta
-	var mask := 1 | 8 | (4 if thrown_by_player else 2)
+	var mask := 1 | 8 | 32 | (4 if thrown_by_player else 2)
 	var q := PhysicsRayQueryParameters3D.create(from_pos, to_pos, mask)
 	q.collide_with_bodies = true
 	q.collide_with_areas = true
@@ -113,7 +113,9 @@ func _physics_process(delta: float) -> void:
 		var col: Object = hit["collider"]
 		var flat_dir := throw_velocity.normalized()
 		global_position = hit["position"] - flat_dir * 0.25
-		if col.has_meta("door_root"):
+		if col.has_method("shatter"):
+			col.shatter(flat_dir)
+		elif col.has_meta("door_root"):
 			var door_root = col.get_meta("door_root")
 			if door_root and door_root.has_method("kick_open"):
 				door_root.kick_open(flat_dir, true)

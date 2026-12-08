@@ -10,8 +10,8 @@ signal player_died
 const SCALE_2D_TO_3D := 0.025
 const MOVE_SPEED := 7.625
 const WEAPON_HEIGHT := 1.05
-const MAX_HP := 5
-const INVULN_DURATION := 0.70
+const MAX_HP := 4
+const INVULN_DURATION := 0.45
 
 var weapon_id: String = "fists"
 var ammo: int = -1
@@ -27,6 +27,7 @@ var _gun_mat: StandardMaterial3D
 var _muzzle: Marker3D
 var _laser_mesh: MeshInstance3D
 var _reticle: MeshInstance3D
+var _ret_mat: StandardMaterial3D
 var _swing_mesh: MeshInstance3D
 var _invuln_ring: MeshInstance3D
 
@@ -44,7 +45,7 @@ func setup(camera_ref: Camera3D, world_ref: Node) -> void:
 func _ready() -> void:
 	add_to_group("player")
 	collision_layer = 2
-	collision_mask = 1 | 4 | 8
+	collision_mask = 1 | 4 | 8 | 32
 
 	var col := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
@@ -148,11 +149,11 @@ func _ready() -> void:
 	torus.inner_radius = 0.22
 	torus.outer_radius = 0.30
 	_reticle.mesh = torus
-	var ret_mat := StandardMaterial3D.new()
-	ret_mat.albedo_color = Color(0.96, 0.65, 0.76, 0.90)
-	ret_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	ret_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_reticle.material_override = ret_mat
+	_ret_mat = StandardMaterial3D.new()
+	_ret_mat.albedo_color = Color(0.96, 0.65, 0.76, 0.90)
+	_ret_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_ret_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_reticle.material_override = _ret_mat
 	add_child(_reticle)
 	_reticle.top_level = true
 
@@ -258,10 +259,18 @@ func _update_weapon_plane_aim(delta: float) -> void:
 
 	var end_pos := muzzle_pos + shoot_dir * 18.0
 	var space := get_world_3d().direct_space_state
-	var q := PhysicsRayQueryParameters3D.create(muzzle_pos, end_pos, 1 | 4 | 8)
+	var q := PhysicsRayQueryParameters3D.create(muzzle_pos, end_pos, 1 | 4 | 8 | 32)
 	var ray_hit := space.intersect_ray(q)
+	var ret_col := Color(0.96, 0.65, 0.76, 0.90)
 	if not ray_hit.is_empty():
 		end_pos = ray_hit["position"]
+		var col: Object = ray_hit["collider"]
+		if col.is_in_group("enemies"):
+			ret_col = Color(0.94, 0.27, 0.27, 0.95)
+		elif col.has_method("shatter"):
+			ret_col = Color(0.98, 0.75, 0.14, 0.95)
+	if _ret_mat:
+		_ret_mat.albedo_color = ret_col
 
 	var beam_len := muzzle_pos.distance_to(end_pos)
 	_laser_mesh.visible = beam_len > 0.08
@@ -329,6 +338,18 @@ func _perform_melee_hit(w_data: Dictionary, dir: Vector3) -> void:
 		if is_instance_valid(door) and door.global_position.distance_to(global_position + dir * 0.75) < 1.8:
 			if door.has_method("kick_open"):
 				door.kick_open(dir, true)
+
+	# Also shatter glass panels in front of melee swing
+	var glass_q := PhysicsRayQueryParameters3D.create(
+		global_position + Vector3(0.0, WEAPON_HEIGHT, 0.0),
+		global_position + Vector3(0.0, WEAPON_HEIGHT, 0.0) + dir * hit_range,
+		32
+	)
+	var glass_hit := space.intersect_ray(glass_q)
+	if not glass_hit.is_empty():
+		var gcol: Object = glass_hit["collider"]
+		if gcol.has_method("shatter"):
+			gcol.shatter(dir)
 
 	if hit_any:
 		AudioSynth.play_sfx("melee_hit")
