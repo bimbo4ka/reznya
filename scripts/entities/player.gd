@@ -8,7 +8,7 @@ signal damaged
 signal player_died
 
 const Ink := preload("res://scripts/entities/character_ink.gd")
-const MAX_HP := 4
+const MAX_HP := 2
 const INVULN_DURATION := 0.28
 const MOVE_SPEED := 282.0
 const SOLID := 1 | 8 | 32 | 64
