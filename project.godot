@@ -101,7 +101,7 @@ pause={
 [rendering]
 
 renderer/rendering_method="gl_compatibility"
-gl_compatibility/driver.windows="opengl3_angle"
+gl_compatibility/driver.windows="opengl3"
 gl_compatibility/nvidia_disable_threaded_optimization=false
 textures/canvas_textures/default_texture_filter=0
 renderer/rendering_method.mobile="gl_compatibility"

@@ -105,7 +105,10 @@ func _physics_process(delta: float) -> void:
 	_stagger = maxf(0,_stagger-delta)
 	_recoil = maxf(0,_recoil-delta*8)
 	_step += velocity.length()*0.057*delta
-	queue_redraw()
+	# Keep simulation active outside the camera, including long warning lines.
+	var offset: Vector2 = global_position-_player._camera.get_screen_center_position()
+	if _warn>0 or (absf(offset.x)<580 and absf(offset.y)<365):
+		queue_redraw()
 	if _ai_boot_delay>0:
 		_ai_boot_delay -= delta
 		return
@@ -115,6 +118,7 @@ func _physics_process(delta: float) -> void:
 		if state==State.DOWNED:
 			_downed_timer -= delta
 			if _downed_timer<=0:
+				remove_from_group("fallen_guards")
 				state = State.SEARCH
 				_state_timer = 3.0
 				_alert("?",0.8)
@@ -304,8 +308,10 @@ func _clear_contact(p: Vector2) -> bool:
 	return get_world_2d().direct_space_state.intersect_ray(query).is_empty()
 
 func _check_for_bodies() -> void:
-	for other in get_tree().get_nodes_in_group("enemies"):
-		if other==self or other.get_instance_id() in _memory or other.state not in [State.DEAD,State.DOWNED]:
+	if not get_tree().has_group("fallen_guards"):
+		return
+	for other in get_tree().get_nodes_in_group("fallen_guards"):
+		if other==self or other.get_instance_id() in _memory:
 			continue
 		if global_position.distance_squared_to(other.global_position)<240*240 and _has_line_of_sight_to(other.global_position):
 			_memory[other.get_instance_id()] = true
@@ -355,6 +361,8 @@ func apply_knockdown(dir: Vector2,duration: float=3.2) -> void:
 		velocity = dir.normalized()*132
 		return
 	state = State.DOWNED
+	if not is_in_group("fallen_guards"):
+		add_to_group("fallen_guards")
 	_downed_timer = duration
 	velocity = dir.normalized()*247
 	_nav_agent.velocity = Vector2.ZERO
@@ -410,6 +418,8 @@ func _die(dir: Vector2,sever:=false) -> void:
 	if state==State.DEAD:
 		return
 	state = State.DEAD
+	if not is_in_group("fallen_guards"):
+		add_to_group("fallen_guards")
 	_hp = 0
 	_move_pending = false
 	_nav_agent.avoidance_enabled = false

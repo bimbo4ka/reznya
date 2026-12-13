@@ -18,6 +18,9 @@ var replay := false
 var journal_page := 1
 var closing := false
 var profile := Run.PROFILE
+var _fps := Label.new()
+var _fps_enabled := true
+var _fps_time := 0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -25,6 +28,29 @@ func _ready() -> void:
 	prefs.open()
 	prefs.apply(get_window(),prefs.fullscreen)
 	use_profile(profile)
+	var overlay := CanvasLayer.new()
+	overlay.layer = 20
+	add_child(overlay)
+	_fps.position = Vector2(940,690)
+	_fps.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fps.add_theme_font_override("font",preload("res://assets/pink_step/russoone.ttf"))
+	_fps.add_theme_font_size_override("font_size",15)
+	_fps.add_theme_color_override("font_color",Color("7CE8D5"))
+	_fps.add_theme_color_override("font_outline_color",Color("100D20"))
+	_fps.add_theme_constant_override("outline_size",5)
+	overlay.add_child(_fps)
+	_refresh_fps()
+
+func _refresh_fps() -> void:
+	_fps.text = "%d FPS" % Engine.get_frames_per_second()
+
+func _process(delta: float) -> void:
+	if not _fps_enabled:
+		return
+	_fps_time += delta
+	if _fps_time>=0.5:
+		_fps_time = 0.0
+		_refresh_fps()
 
 func _notification(what: int) -> void:
 	if what==NOTIFICATION_WM_CLOSE_REQUEST:
@@ -65,6 +91,10 @@ func _input(event: InputEvent) -> void:
 			prefs.apply(get_window(),true)
 		elif key==KEY_F2:
 			run.toggle_palette()
+		elif key==KEY_F3:
+			_fps_enabled = not _fps_enabled
+			_fps.visible = _fps_enabled
+			_refresh_fps()
 		else:
 			return
 		get_viewport().set_input_as_handled()

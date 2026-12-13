@@ -47,6 +47,7 @@ var _waiting := false
 var _notice := 0.0
 var _tiny := 0.0
 var _boss_panel_low := false
+var _radar_walls: Array[Rect2] = []
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -73,6 +74,10 @@ func _ready() -> void:
 
 func setup(world: Node) -> void:
 	_world = world
+	_radar_walls.clear()
+	for wall in _world._level_data.walls:
+		var corner := _radar(wall.position)
+		_radar_walls.append(Rect2(corner,_radar(wall.end)-corner))
 
 func _process(delta: float) -> void:
 	if not _world:
@@ -383,8 +388,8 @@ func _map_readout() -> void:
 	var r := GameState.run
 	ui.bar(1065,561,188,134,Dark)
 	ui.bar(1065,561,48,3,Mint)
-	for wall in _world._level_data.walls:
-		ui.draw_rect(Rect2(_radar(wall.position),_radar(wall.end)-_radar(wall.position)),Color("73647C"))
+	for wall in _radar_walls:
+		ui.draw_rect(wall,Color("73647C"))
 	for door in _world._gates:
 		ui.draw_circle(_radar(door.get_frame_center()),3.7,Hot if door.locked else Mint)
 	for guard in _world._enemies:

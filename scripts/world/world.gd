@@ -464,7 +464,7 @@ func _draw_fx() -> void:
 		var tint := Color("FFE3A5") if t.hero else Color("FF627B")
 		c.draw_line(t.from,t.to,Color(tint,a*0.22),t.size*3)
 		c.draw_line(t.from,t.to,Color(tint,a),t.size)
-		if t.flare:
+		if t.flare and a>0.02 and not t.dir.is_zero_approx():
 			c.draw_circle(t.from,30*a,Color(tint,0.17*a))
 			c.draw_circle(t.from,11*a,Color(tint,0.77*a))
 			var v: Vector2 = t.dir*10*a
