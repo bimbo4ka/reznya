@@ -251,6 +251,39 @@ func _boss_near_top() -> bool:
 		area = area.grow(48)
 	return area.has_point(target)
 
+const ICONS := {
+	"pistol": ["   #       #", "  ###########", "  +++++++++++", "   ###  #", "   ##+++","  ###","  ++#"],
+	"shotgun": ["               #","      ###########","   ####++++++"," +++++ #","#++  ++","++"],
+	"smg": ["    ###  #", "  ###########", "  ++++++++####+", "   ##  # #", "  ##+++  ##", "  ++     ##","         ++"],
+	"fists": ["    ## ##"," ## ## ## ##"," ## ## ## ##"," +++++++++++","   #### +###","   #######","    +++++"],
+	"mic_stand": ["            ##","           ####","         ++ ##","       ##","     ##","   ##"," ++"],
+	"mirror_shard": ["              #","          ##+#","       ###++#","     #####","    ++#","  ++"," ++"],
+	"bottle": ["             ++","           ###","      ######","    ##++###","  ####++#","   ####","    ##"]
+}
+
+func _draw_equipment(mono: bool) -> void:
+	var accent := Muted if mono else Mint
+	var glyph: Array = ICONS[_equipment]
+	for row in glyph.size():
+		var line: String = glyph[row]
+		for x in line.length():
+			if line[x] != " ":
+				ui.bar(32+x*3,64+row*3,3,3,Milk if line[x]=="#" else accent)
+	var gear: Dictionary = LevelData.WEAPONS[_equipment]
+	var count: int = gear.ammo if gear.ammo<=8 else 1
+	var width := 175 if _rounds<0 else 137-count*6
+	ui.text(str(gear.name).to_upper(),90,81,16,Milk,-1,UI.FACE,width)
+	if _rounds < 0:
+		return
+	var tint := Milk if mono else (Hot if _rounds<=2 else Gold)
+	for i in count:
+		var x := 227-(count-1-i)*6
+		var col := tint if i<_rounds else Border
+		ui.bar(x+1,65,2,3,col)
+		ui.bar(x,68,4,10,col)
+		ui.bar(x,79,4,2,col)
+	ui.text("%02d"%_rounds,268,83,22,tint,1,UI.PIXEL)
+
 func _draw_status() -> void:
 	if not _world or _mode!="play":
 		return
@@ -266,8 +299,7 @@ func _draw_status() -> void:
 	if _world.surrender:
 		ui.text("ОРУЖИЕ НА ПОЛУ",36,83,16,mint)
 	else:
-		ui.text(str(LevelData.WEAPONS[_equipment].name).to_upper(),36,83,17,Milk,-1,UI.FACE,173)
-		ui.text("%02d"%_rounds if _rounds>=0 else "∞",253,84,24,mint if _rounds else Hot,1)
+		_draw_equipment(r.mono)
 	if player._attack_cooldown>0:
 		ui.bar(40,97,153*clampf(player._attack_cooldown/float(LevelData.WEAPONS[_equipment].cooldown),0,1),4,Gold)
 	ui.slab(982,18,262,80,Dark)

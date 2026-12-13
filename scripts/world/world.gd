@@ -47,6 +47,8 @@ var _beat := 0.0
 var _tracers: Array[Dictionary] = []
 var _sparks: Array[Dictionary] = []
 var _parts: Array[Dictionary] = []
+var _shells: Array[Dictionary] = []
+const SHELL_TIME := 0.46
 var _notices: Array[Dictionary] = []
 var _wet := 0
 var _side := 1
@@ -270,6 +272,14 @@ func _ray(a: Vector2,b: Vector2,mask: int) -> Dictionary:
 func _physics_process(delta: float) -> void:
 	if _parts:
 		_update_parts(delta)
+	if _shells:
+		for i in range(_shells.size()-1,-1,-1):
+			var shell := _shells[i]
+			shell.age += delta
+			if shell.age >= SHELL_TIME:
+				_decal_layer.land_casing(shell)
+				_shells.remove_at(i)
+		_fx_layer.queue_redraw()
 	if _transitioning or _player.is_dead:
 		return
 	if _last_victim:
@@ -403,7 +413,7 @@ func fire_gun_ray(muzzle: Vector2,dir: Vector2,w_data: Dictionary,from_player: b
 	var spread := deg_to_rad(float(w_data.get("spread_deg",3)))
 	var max_range: float = w_data.range
 	var target_mask := 1 | 8 | 32 | (4 if from_player else 2)
-	_decal_layer.add_shell_casing(muzzle,dir.orthogonal())
+	_shells.append(_decal_layer.launch_casing(muzzle,dir))
 	_explosion = maxf(_explosion,1.0 if pellets>1 else 0.58 if from_player else 0.25)
 	for i in pellets:
 		var p_dir := dir.rotated(randf_range(-spread,spread)).normalized()
@@ -480,6 +490,16 @@ func _update_parts(delta: float) -> void:
 
 func _draw_fx() -> void:
 	var c := _fx_layer
+	for shell in _shells:
+		var u: float = shell.age/SHELL_TIME
+		var floor_pos: Vector2 = shell.start.lerp(shell.end_pos,u*(2.0-u))
+		var height := 16*sin(PI*u/0.68) if u<0.68 else 4*sin(PI*(u-0.68)/0.32)
+		var pos := floor_pos+Vector2.UP*height
+		var axis := Vector2.from_angle(shell.rot+TAU*2*u)*4
+		c.draw_line(floor_pos-axis,floor_pos+axis,Color("100B1A88"),3)
+		c.draw_line(pos-axis,pos+axis,Color("572535"),5)
+		c.draw_line(pos-axis,pos+axis,Color("FFB542"),3)
+		c.draw_circle(pos+axis,1.8,Color("FFF4BC"))
 	for t in _tracers:
 		var a := clampf(t.life/0.083,0.0,1.0)
 		var tint := Color("FFE3A5") if t.hero else Color("FF627B")

@@ -124,7 +124,7 @@ func _build_sfx() -> void:
 	_sfx_streams["door_kick"] = _make_impact(0.15, 190.0, 65.0, 0.8)
 	_sfx_streams["pickup"] = _make_tone(0.07, 520.0, 780.0, 0.35)
 	_sfx_streams["throw"] = _make_whoosh(0.09, 600.0, 240.0)
-	_sfx_streams["empty"] = _make_tone(0.05, 220.0, 140.0, 0.3)
+	_sfx_streams["empty"] = _make_click()
 	_sfx_streams["alert"] = _make_tone(0.12, 740.0, 920.0, 0.35)
 	_sfx_streams["clue"] = _make_chime(0.32, [440.0, 554.37, 659.25])
 	_sfx_streams["player_death"] = _make_gunshot(0.35, 240.0, 45.0, 0.95)
@@ -157,7 +157,7 @@ func play_sfx(sfx_name: String, pitch_jitter: float = 0.08, volume_offset_db: fl
 	for p in _sfx_players:
 		if not p.playing:
 			p.stream = _sfx_streams[sfx_name]
-			p.pitch_scale = randf_range(1.0 - pitch_jitter, 1.0 + pitch_jitter)
+			p.pitch_scale = 1.0 if sfx_name=="empty" and pitch_jitter==0 else randf_range(1.0 - pitch_jitter, 1.0 + pitch_jitter)
 			p.volume_db = -4.0 + volume_offset_db + _effect_gain
 			p.play()
 			return
@@ -227,6 +227,22 @@ func _pack_wav(samples: PackedFloat32Array, loop: bool = false) -> AudioStreamWA
 		wav.loop_begin = 0
 		wav.loop_end = samples.size()
 	return wav
+
+func _make_click() -> AudioStreamWAV:
+	var samples := PackedFloat32Array()
+	samples.resize(int(SAMPLE_RATE*0.095))
+	var noise := RandomNumberGenerator.new()
+	noise.seed = 714
+	for i in samples.size():
+		var t := float(i)/SAMPLE_RATE
+		for delay: float in [0.0,0.023]:
+			var age := t-delay
+			if age < 0:
+				continue
+			var ring := sin(TAU*age*2140)+0.6*sin(TAU*age*3630)
+			var snap := noise.randf_range(-1,1)*exp(-age*390)
+			samples[i] += (0.32*ring*exp(-age*89)+snap*0.65)*(1.0 if delay else 0.52)
+	return _pack_wav(samples)
 
 func _make_gunshot(dur: float, f_start: float, f_end: float, punch: float) -> AudioStreamWAV:
 	var count := int(dur * SAMPLE_RATE)

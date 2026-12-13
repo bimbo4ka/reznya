@@ -25,6 +25,7 @@ var _world: Node
 var _camera: Camera2D
 var _col: CollisionShape2D
 var _attack_cooldown := 0.0
+var _empty_click_delay := 0.0
 var _swing_visual := 0.0
 var _swing_range := 48.0
 var _shake_strength := 0.0
@@ -109,6 +110,10 @@ func _physics_process(delta: float) -> void:
 	_shock = maxf(0,_shock-delta)
 	_shake_strength = maxf(0,_shake_strength-delta*38.0)
 	_attack_cooldown = maxf(0,_attack_cooldown-delta)
+	if _empty_click_delay > 0:
+		_empty_click_delay -= delta
+		if _empty_click_delay <= 0 and weapon_id == "pistol" and ammo == 0:
+			AudioSynth.play_sfx("empty",0.0,3.0)
 	_swing_visual = maxf(0,_swing_visual-delta)
 	_recoil = maxf(0,_recoil-delta*9.6)
 	_hint_time -= delta
@@ -218,10 +223,13 @@ func _perform_attack(data: Dictionary,strong:=false) -> void:
 	if data.type=="gun":
 		if ammo<=0:
 			_attack_cooldown = 0.21
-			AudioSynth.play_sfx("empty")
+			_empty_click_delay = 0.0
+			AudioSynth.play_sfx("empty",0.04,3.0)
 			hint("Пусто   /   "+GameState.prefs.label("throw_weapon")+"   Бросить")
 			return
 		ammo -= 1
+		if weapon_id == "pistol" and ammo == 0:
+			_empty_click_delay = 0.16
 		weapon_changed.emit(weapon_id,ammo)
 		var heavy := weapon_id=="shotgun"
 		_recoil = 1.0

@@ -68,6 +68,7 @@ func begin() -> void:
 	await perception()
 	await panes_and_props()
 	await interactions()
+	await last_round()
 	await audio_drain()
 	print("PASS " if failures==0 else "FAIL ",checks," checks, P restart, shift, inertia, wound, doors, perception, ammo, props, glass, finishers, clue safety")
 	quit(int(failures!=0))
@@ -348,6 +349,22 @@ func interactions() -> void:
 	await frame(3)
 	hero._perform_interact()
 	check(second.state==second.State.DOWNED and hero.position==Lane,"no finish through wall")
+
+func last_round() -> void:
+	await reset()
+	world.begin_combat()
+	hero.weapon_id = "pistol"
+	hero.ammo = 1
+	hero.rotation = PI
+	hero._perform_attack(DATA.WEAPONS.pistol)
+	check(hero.ammo==0 and world._hud._rounds==0 and world._hud._equipment=="pistol","last round updates HUD")
+	check(world._shells.size()==1 and hero._empty_click_delay>0,"one casing and delayed click")
+	await frame(21)
+	check(hero._empty_click_delay<=0,"empty cue consumed")
+	hero._perform_attack(DATA.WEAPONS.pistol)
+	check(hero.ammo==0 and world._shells.size()==1,"empty press emits no casing")
+	await frame(20)
+	check(world._shells.is_empty(),"casing settled")
 
 func audio_drain() -> void:
 	audio.stop_music()

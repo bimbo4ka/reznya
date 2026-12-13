@@ -73,11 +73,15 @@ func add_glass_shards(center: Vector2,rect_size: Vector2,dir: Vector2) -> void:
 		_glass_shards.append({"pos":spot,"tip":tip,"color":color})
 	_stamp()
 
-func add_shell_casing(pos: Vector2,eject_dir: Vector2) -> void:
+func launch_casing(pos: Vector2,dir: Vector2) -> Dictionary:
+	var start := _floor_limit(pos,pos+dir*16)
+	var end := start-dir.orthogonal().rotated(_rng.randf_range(-0.41,0.41))*_rng.randf_range(32,59)
+	return {"start":start,"end_pos":_floor_limit(start,end),"rot":_rng.randf()*TAU,"age":0.0}
+
+func land_casing(shell: Dictionary) -> void:
 	if _casings.size()>=260:
 		_casings.pop_front()
-	var end := pos+eject_dir.rotated(_rng.randf_range(-0.41,0.41))*_rng.randf_range(20,47)
-	_casings.append({"pos":_floor_limit(pos,end),"rot":_rng.randf()*TAU})
+	_casings.append({"pos":shell.end_pos,"rot":shell.rot})
 	_stamp()
 
 func mark(at: Vector2,angle: float,step: int) -> bool:
