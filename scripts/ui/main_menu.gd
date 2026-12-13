@@ -200,7 +200,7 @@ func _menu() -> void:
 		text("НА СТАРТЕ     "+Run.PERKS[run.next_perk][0],1232,603,16,MINT,1)
 
 func _flat() -> void:
-	illustration("room",Rect2(0,0,720,720))
+	_apartment_room()
 	slab(641,-8,702,736,INK,76)
 	slab(630,-8,6,736,MINT,76)
 	text("00    /    ДО ВЫЕЗДА",756,74,20,MINT,-1,PIXEL)
@@ -222,6 +222,48 @@ func _flat() -> void:
 	if run.next_perk:
 		perk = "ПЕРК    "+Run.PERKS[run.next_perk][0]+("    /    +4 К КУРАЖУ" if run.matched(run.next_perk) else "")
 	text(perk,49,642,16,MINT)
+
+func _apartment_room() -> void:
+	# Top-down room map: window, bed, wardrobe, keepsake desk, phone and record player.
+	bar(0,0,641,720,Color("080914"))
+	bar(18,18,605,658,Color("39263A"))
+	bar(18,18,605,12,Color("100E20")); bar(18,18,605,4,MINT)
+	bar(18,18,12,658,Color("100E20")); bar(18,18,4,658,PINK)
+	bar(611,18,12,658,Color("100E20")); bar(619,18,4,658,MINT)
+	bar(18,662,180,14,Color("100E20")); bar(296,662,327,14,Color("100E20"))
+	for x in range(38,605,28): bar(x,34,1,620,Color("E48A9C",0.20))
+	for y in range(45,655,56):
+		for x in range(39+(int(y/56)%2)*14,605,56): bar(x,y,25,1,Color("E48A9C",0.12))
+	# Rainy window and distant neon towers.
+	bar(76,38,327,92,Color("11152A")); bar(76,38,327,6,Color("8C6177"))
+	bar(236,44,3,80,Color("756485")); bar(386,44,3,80,Color("756485"))
+	for i in 23:
+		var x := 88+i*13; var h := 12+(i*19)%54
+		bar(x,124-h,7,h,Color("30254A"))
+		if i%3==0: bar(x+2,126-h,2,3,MINT)
+	for i in 18: bar(91+(i*47)%300,52+(i*31)%68,1,7,Color("83D8E7",0.48))
+	text("ОКНО / ДОЖДЬ",403,61,13,Color("C7A9C7"),1,PIXEL)
+	# Bed with pink blanket.
+	bar(49,171,211,179,Color("171323")); bar(56,178,197,164,Color("4A344D"))
+	bar(63,185,183,31,Color("E5CDD0")); bar(63,221,183,112,Color("49304C")); bar(63,221,75,112,Color("9A416C"))
+	# Wardrobe: yellow coat and fox mask.
+	bar(49,389,130,169,Color("171323")); bar(57,397,114,153,Color("32253D"))
+	bar(82,425,65,91,Color("D99D31")); bar(88,431,53,79,Color("F0B33E")); bar(101,443,27,51,Color("33263E"))
+	bar(103,445,8,4,Color("F1E5DA")); bar(120,445,8,4,Color("F1E5DA")); text("МАСКА",174,551,12,MINT,1,PIXEL)
+	# Desk, laptop and Aya's framed picture.
+	bar(431,171,154,119,Color("171323")); bar(440,179,136,102,Color("705443"))
+	bar(460,199,78,51,Color("171323")); bar(466,205,66,39,Color("263348")); bar(471,211,56,2,MINT)
+	bar(548,194,22,29,Color("35263C")); bar(551,197,16,21,Color("D58FA8")); draw_circle(Vector2(559,207),4,Color("171323"))
+	text("УГОЛОК АИ",575,306,13,PINK,1,PIXEL)
+	# Phone and tea table; the existing menu actions lead to these hub functions.
+	bar(381,337,196,105,Color("171323")); bar(389,345,180,89,Color("765255"))
+	bar(411,365,90,43,Color("171323")); bar(416,370,80,33,Color("33283C")); text("SMS",487,393,12,MINT,1,PIXEL)
+	draw_circle(Vector2(535,390),10,Color("E9D1AF")); draw_circle(Vector2(535,390),6,Color("633846"))
+	# Record player / kitchenette and threshold.
+	bar(444,481,141,148,Color("171323")); bar(451,488,127,134,Color("47515A"))
+	bar(459,498,111,49,Color("272B3D")); draw_circle(Vector2(513,522),18,Color("15121F")); draw_circle(Vector2(513,522),4,MINT)
+	bar(460,561,108,5,Color("BF8793")); bar(460,580,108,5,Color("BF8793"))
+	bar(198,661,98,5,MINT); text("ВЫХОД",212,651,13,MINT,1,PIXEL)
 
 func _help() -> void:
 	var cfg := GameState.prefs
