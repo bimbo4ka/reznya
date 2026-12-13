@@ -17,11 +17,10 @@ const EXTERIOR_COLLISIONS := [
 	Rect2(190,562,410,20),Rect2(688,562,362,20),Rect2(540,82,210,20),Rect2(600,562,88,20)
 ]
 const PARTITION_COLLISIONS := [
-	Rect2(470,102,14,66),Rect2(470,252,14,102),
-	Rect2(210,354,90,14),Rect2(388,354,82,14),
-	Rect2(470,368,14,56),Rect2(470,504,14,58),
-	Rect2(814,102,14,62),Rect2(814,252,14,92),
-	Rect2(814,358,14,34),Rect2(814,474,14,88)
+	Rect2(458,102,14,64),Rect2(458,290,14,84),Rect2(458,498,14,64),
+	Rect2(210,346,248,14),
+	Rect2(814,102,14,64),Rect2(814,290,14,84),Rect2(814,498,14,64),
+	Rect2(828,346,202,14)
 ]
 const FURNITURE_COLLISIONS := [
 	Rect2(226,150,134,98),Rect2(548,118,196,66),Rect2(624,192,44,32),Rect2(598,294,96,44),
@@ -181,7 +180,43 @@ func _draw_floors() -> void:
 			var checker := (int((x-830)/24)+int((y-360)/24))%2==0
 			draw_rect(tile,Color("425969") if checker else Color("263846"))
 			draw_rect(tile,Color("110C204D"),false,1)
+	_hall()
 	_rug()
+
+func _hall() -> void:
+	# A continuous U-shaped passage with two branches to the desk.
+	var stone := Color("242439")
+	var joint := Color("252436")
+	for area in [Rect2(472,160,56,232),Rect2(766,160,48,232),
+			Rect2(472,392,342,90),Rect2(592,482,104,80)]:
+		draw_rect(area,joint)
+		for y in range(int(area.position.y),int(area.end.y),30):
+			var width := int(area.size.x/roundf(area.size.x/50.0))
+			for x in range(int(area.position.x),int(area.end.x),width):
+				var tile := Rect2(x,y,width-2,28).intersection(area)
+				draw_rect(tile,stone.lightened(_rng.randf_range(0.01,0.055)))
+	# Brass inlay follows the inside corners of the open lounge.
+	var brass := Color("B78265")
+	draw_polyline(PackedVector2Array([Vector2(526,162),Vector2(526,394),Vector2(768,394),Vector2(768,162)]),brass,2)
+	# Woven runner between the two lower doors.
+	for inset in [0,4,8]:
+		draw_rect(Rect2(506,408,276,56).grow(-inset),[Color("431F39"),Color("AD5A61"),Color("692844")][inset/4])
+	for x in range(536,770,24):
+		draw_polyline(PackedVector2Array([Vector2(x-10,436),Vector2(x,424),Vector2(x+10,436),Vector2(x,448),Vector2(x-10,436)]),Color("AD5261"),2)
+		draw_rect(Rect2(x-2,434,4,4),Color("F39E7D"))
+	for x in [458,814]:
+		for y in [166,374]:
+			var tint := Color("FF976E") if x==458 else MINT
+			draw_rect(Rect2(x,y,14,124),Color("45364A"))
+			draw_rect(Rect2(x+6,y,2,124),Color(tint,0.35))
+			for end in [y,y+124]:
+				draw_rect(Rect2(x-2,end-3,18,6),Color("191325"))
+				draw_rect(Rect2(x+2,end-2,10,4),tint)
+				_pool(Vector2(x+7,end),48,Color(tint,0.32))
+	for x in [472,696]:
+		draw_rect(Rect2(x,480,118,2),brass)
+	for x in [592,694]:
+		draw_rect(Rect2(x,482,2,80),brass)
 
 func _draw_window() -> void:
 	draw_rect(Rect2(540,82,210,20),Color("16142C"))
@@ -330,7 +365,7 @@ func _wall(r: Rect2,body: Color,trim: Color,edge: Color) -> void:
 	for offset in range(0,int(span),76):
 		var at := mid+along*(offset-span*0.5+3); draw_line(at-normal*8,at+normal*8,Color("403245"),3)
 	if span>65:
-		var at := mid+along*minf(span*0.36,74); draw_line(at-along*24,at+along*24,edge.darkened(0.5),8); draw_line(at-along*20,at+along*20,edge,2.5)
+		var at := mid+along*minf(span*0.5-32,74); draw_line(at-along*24,at+along*24,edge.darkened(0.5),8); draw_line(at-along*20,at+along*20,edge,2.5)
 		_pool(at,72,Color(edge,0.12))
 
 func _pool(at: Vector2,radius: float,light: Color) -> void:
@@ -544,8 +579,6 @@ func _kitchen_details() -> void:
 		draw_rect(Rect2(x,174,4,32),Color("326067"))
 	for y in [176,202]:
 		draw_rect(Rect2(850,y,102,2),Color("769392"))
-	draw_line(Vector2(832,344),Vector2(1026,344),Color("16142C"),4)
-	draw_line(Vector2(832,348),Vector2(1026,348),Color("729EA9"),2)
 
 func _bath_details() -> void:
 	var water := Rect2(924,494,80,40)
