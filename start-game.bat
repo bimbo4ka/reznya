@@ -17,10 +17,11 @@ if defined GODOT_EXE (
 )
 call :search "%CD%"
 call :search "%CD%\godot"
-for %%G in (godot.exe godot4.exe godot4.7.exe) do if not defined GAME if not "%%~$PATH:G"=="" call :probe "%%~$PATH:G"
+for %%G in (godot.exe godot4.exe godot4.7.exe godot4.8.exe) do if not defined GAME if not "%%~$PATH:G"=="" call :probe "%%~$PATH:G"
 call :search "%~d0\Downloads"
 call :search "%USERPROFILE%\Downloads"
 call :search "%ProgramFiles%\Godot"
+for /R "%USERPROFILE%\Downloads" %%G in (Godot_v4.*-stable_win64.exe) do if not defined GAME call :probe "%%~fG"
 if not defined GAME goto missing
 
 :found
@@ -63,8 +64,8 @@ exit /b 0
 :search
 if defined GAME exit /b 0
 if not exist "%~1\" exit /b 0
-for %%G in ("%~1\godot.exe" "%~1\godot4.exe" "%~1\Godot_v4.7.2-stable_win64.exe" "%~1\Godot_v4.7*-stable_win64.exe") do call :probe "%%~fG"
-for /D %%D in ("%~1\Godot_v4.7.2-stable_win64*" "%~1\Godot_v4.7*") do for %%G in ("%%~fD\Godot_v4.7*-stable_win64.exe") do call :probe "%%~fG"
+for %%G in ("%~1\godot.exe" "%~1\godot4.exe" "%~1\Godot_v4.*-stable_win64.exe") do call :probe "%%~fG"
+for /D %%D in ("%~1\Godot_v4.*-stable_win64*") do for %%G in ("%%~fD\Godot_v4.*-stable_win64.exe") do call :probe "%%~fG"
 exit /b 0
 
 :probe
@@ -75,13 +76,13 @@ set "CLI=%~f1"
 if exist "%~dpn1_console.exe" set "CLI=%~dpn1_console.exe"
 "%CLI%" --version >".godot\editor-version.txt" 2>&1
 if errorlevel 1 exit /b 0
-findstr /B /L /C:"4.7." ".godot\editor-version.txt" >nul || exit /b 0
+findstr /B /L /C:"4.7." /C:"4.8." ".godot\editor-version.txt" >nul || exit /b 0
 set "GAME=%~f1"
 if exist "%CLI:_console.exe=.exe%" set "GAME=%CLI:_console.exe=.exe%"
 exit /b 0
 
 :missing
-echo Не найден редактор Godot 4.7.x для Windows.
+echo Не найден редактор Godot 4.7 или 4.8 для Windows.
 echo Поместите редактор рядом с этим файлом или укажите полный путь в GODOT_EXE.
 if exist "build\PinkStep.exe" echo Без редактора можно играть через build\PinkStep.exe.
 goto error
