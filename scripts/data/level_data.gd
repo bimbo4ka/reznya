@@ -28,6 +28,12 @@ const WEAPONS := {
 		"ammo": -1,
 		"color": Color("94A3B8")
 	},
+	"katana": {
+		"id": "katana", "name": "Катана", "type": "melee",
+		"damage": 2, "knockdown": false, "range": 76.0,
+		"arc_deg": 128.0, "cooldown": 0.39, "noise": 155.0,
+		"ammo": -1, "color": Color("FF5492")
+	},
 	"mirror_shard": {
 		"id": "mirror_shard",
 		"name": "Осколок зеркала",
@@ -180,6 +186,7 @@ static func get_levels() -> Array:
 		for k in s.clues.size():
 			s.clues[k].pos = s.note_pos[k]
 		s.erase("note_pos")
+		s.weapons.append({"id":"katana","pos":s.player_spawn+Vector2(88,40)})
 		_insert_gallery(s, [852,952,1032,444,948,444][i], i != 4)
 	return stages
 

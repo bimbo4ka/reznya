@@ -12,6 +12,16 @@ static func segment(c: CanvasItem,a: Vector2,b: Vector2,col: Color,w: float) -> 
 	c.draw_line(a,b,col,w)
 	c.draw_circle(b,w*0.48,col)
 
+static func katana(c: CanvasItem) -> void:
+	var blade := PackedVector2Array([Vector2(8,0),Vector2(34,-1),Vector2(49,-4),Vector2(58,-8)])
+	c.draw_polyline(blade,OUT,8)
+	c.draw_polyline(blade,MINT,5)
+	c.draw_polyline(PackedVector2Array([Vector2(9,1),Vector2(36,0),Vector2(51,-3),Vector2(59,-9)]),WHITE,2)
+	segment(c,Vector2(-12,0),Vector2(7,0),Color("42233E"),5)
+	for x in [-11,-6,-1,4]:
+		c.draw_line(Vector2(x,-2),Vector2(x+2,2),BERRY,2)
+	segment(c,Vector2(8,-6),Vector2(8,6),Color("FFC25E"),3)
+
 static func person(c: Node2D,kind: String,jacket: Color,edge: Color,gear: String,step: float,speed: float,recoil: float,swing: float,hit: float,wind: float) -> void:
 	var hero := kind=="hero"
 	var leader := kind=="boss"
@@ -58,6 +68,8 @@ static func person(c: Node2D,kind: String,jacket: Color,edge: Color,gear: String
 	if gear!="fists":
 		c.draw_set_transform(grip,turn)
 		match gear:
+			"katana":
+				katana(c)
 			"mirror_shard":
 				c.draw_colored_polygon(PackedVector2Array([Vector2(-2,-4),Vector2(23,-10),Vector2(7,3)]),OUT)
 				c.draw_colored_polygon(PackedVector2Array([Vector2(0,-3),Vector2(21,-9),Vector2(6,1)]),MINT)

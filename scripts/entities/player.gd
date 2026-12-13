@@ -241,7 +241,7 @@ func _perform_attack(data: Dictionary,strong:=false) -> void:
 		_swing_visual = 0.155
 		if strong:
 			_attack_cooldown += 0.105
-		AudioSynth.play_sfx("melee_swing")
+		AudioSynth.play_sfx("katana" if weapon_id=="katana" else "melee_swing")
 		_perform_melee_hit(data,dir,strong)
 	_world.emit_noise(global_position,data.noise)
 
@@ -511,7 +511,14 @@ func _draw() -> void:
 		draw_circle(_laser_end,2.7,_laser_color)
 	if _swing_visual>0.0:
 		var arc := 1.0-_swing_visual/0.155
-		draw_arc(Vector2.ZERO,_swing_range,-1.0+arc,0.08+arc,14,Color(AIM_FREE,1-arc),5.0)
+		if weapon_id=="katana" and _swing_range>42:
+			var tip := 0.95-1.96*arc
+			var tail := minf(1.13,tip+1.25)
+			draw_arc(Vector2.ZERO,_swing_range-4,tip,tail,24,Color("FF2D884D"),12)
+			draw_arc(Vector2.ZERO,_swing_range,tip,tail,24,Color("FF5492"),4)
+			draw_arc(Vector2.ZERO,_swing_range+1,tip,minf(tail,tip+0.65),16,Color.WHITE,2)
+		else:
+			draw_arc(Vector2.ZERO,_swing_range,-1.0+arc,0.08+arc,14,Color(AIM_FREE,1-arc),5.0)
 	if _invuln_timer>0.0:
 		draw_arc(Vector2.ZERO,23.5,0,TAU,24,Color("FDE047",0.7),2.0)
 	var outfit: Array = GameState.Run.LOOKS[GameState.run.look]

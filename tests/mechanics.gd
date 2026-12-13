@@ -69,6 +69,7 @@ func begin() -> void:
 	await panes_and_props()
 	await interactions()
 	await last_round()
+	await katana_pickup()
 	await audio_drain()
 	print("PASS " if failures==0 else "FAIL ",checks," checks, P restart, shift, inertia, wound, doors, perception, ammo, props, glass, finishers, clue safety")
 	quit(int(failures!=0))
@@ -365,6 +366,22 @@ func last_round() -> void:
 	check(hero.ammo==0 and world._shells.size()==1,"empty press emits no casing")
 	await frame(20)
 	check(world._shells.is_empty(),"casing settled")
+
+func katana_pickup() -> void:
+	await reset()
+	var blade = get_nodes_in_group("pickups").filter(func(item): return item.weapon_id=="katana")
+	check(blade.size()==1,"katana in starting room")
+	if blade.is_empty():
+		return
+	hero.position = blade[0].position
+	hero._perform_interact()
+	check(hero.weapon_id=="katana" and world._hud._equipment=="katana" and hero.ammo==-1,"katana equipped")
+	world.begin_combat()
+	hero._perform_attack(DATA.WEAPONS.katana)
+	check(hero._swing_visual>0 and hero._swing_range==DATA.WEAPONS.katana.range,"katana swing")
+	await frame(2)
+	hero._throw_current_weapon()
+	check(hero.weapon_id=="fists" and world._hud._equipment=="fists","katana throw")
 
 func audio_drain() -> void:
 	audio.stop_music()

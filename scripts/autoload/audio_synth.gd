@@ -119,6 +119,7 @@ func _build_sfx() -> void:
 	_sfx_streams["shock"] = _make_impact(0.38,119.0,31.0,0.98)
 	_sfx_streams["splash"] = _make_splash()
 	_sfx_streams["melee_swing"] = _make_whoosh(0.11, 420.0, 140.0)
+	_sfx_streams["katana"] = _blade_swish()
 	_sfx_streams["melee_hit"] = _make_impact(0.14, 150.0, 50.0, 0.9)
 	_sfx_streams["execute"] = _make_impact(0.22, 120.0, 38.0, 1.0)
 	_sfx_streams["door_kick"] = _make_impact(0.15, 190.0, 65.0, 0.8)
@@ -227,6 +228,20 @@ func _pack_wav(samples: PackedFloat32Array, loop: bool = false) -> AudioStreamWA
 		wav.loop_begin = 0
 		wav.loop_end = samples.size()
 	return wav
+
+func _blade_swish() -> AudioStreamWAV:
+	var samples := PackedFloat32Array()
+	samples.resize(int(SAMPLE_RATE*0.32))
+	var noise := RandomNumberGenerator.new()
+	noise.seed = 89
+	var last := 0.0
+	for i in samples.size():
+		var t := float(i)/SAMPLE_RATE
+		last = lerpf(last,noise.randf_range(-1,1),0.66)
+		var air := sin(PI*minf(1,t/0.145))
+		var ring := sin(TAU*t*2130)+sin(TAU*t*3280)
+		samples[i] = last*air*0.64+ring*0.14*exp(-t*16)
+	return _pack_wav(samples)
 
 func _make_click() -> AudioStreamWAV:
 	var samples := PackedFloat32Array()

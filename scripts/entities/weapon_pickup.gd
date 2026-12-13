@@ -132,6 +132,10 @@ func _draw() -> void:
 		draw_circle(Vector2.ZERO, 14.0, Color(col.r, col.g, col.b, glow_alpha * 0.6))
 
 	match weapon_id:
+		"katana":
+			draw_set_transform(Vector2(-12,6),-0.42,Vector2.ONE*0.6)
+			preload("res://scripts/entities/character_ink.gd").katana(self)
+			draw_set_transform(Vector2.ZERO)
 		"mic_stand":
 			draw_line(Vector2(-14, 0), Vector2(12, 0), col, 3.5, true)
 			draw_circle(Vector2(13, 0), 3.5, Color("F4A6C1"))
