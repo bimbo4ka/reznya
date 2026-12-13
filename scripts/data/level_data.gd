@@ -149,172 +149,62 @@ const ENEMY_TYPES := {
 		"weapon": "shotgun",
 		"body_color": Color("0F172A"),
 		"accent_color": Color("F59E0B")
+	},
+	"sponsor": {
+		"label": "Патрон", "hp": 1, "speed": 148.0, "patrol_speed": 62.0,
+		"sight_range": 394.0, "sight_fov": 100.0, "reaction_time": 0.51,
+		"weapon": "pistol", "body_color": Color("9A5750"), "accent_color": Color("FFCF78")
 	}
 }
 
+const Campaign := preload("res://scripts/pink_step/campaign.gd")
+const Night := preload("res://scripts/data/night.gd")
+const Story := preload("res://scripts/data/story.gd")
+
 static func get_cutscenes() -> Dictionary:
-	return {
-		"CS_01": {
-			"id": "CS_01",
-			"title": "CS_01 // ГЛЯНЕЦ И ПУСТОТА",
-			"bg_color": Color("160B18"),
-			"accent_color": Color("F4A6C1"),
-			"next_action": "level",
-			"next_level": 0,
-			"frames": [
-				{
-					"speaker": "ВОСПОМИНАНИЕ",
-					"tag": "ПРОЛОГ",
-					"text": "Софиты, глянцевые постеры, обещания большого дебюта. Для зрителей она была идеальной айдол-мечтой с обложки.",
-					"mood": "pastel"
-				},
-				{
-					"speaker": "СЕСТРА (ИЗ ЧЕРНОВИКА)",
-					"tag": "ЗАПИСЬ",
-					"text": "«Контракт загнал меня в долг ещё до первого клипа. Они называют это “частными встречами для спонсоров”. Я больше не хочу улыбаться по команде».",
-					"mood": "pastel"
-				},
-				{
-					"speaker": "НОВОЕ СООБЩЕНИЕ [04]",
-					"tag": "КУРАТОР",
-					"text": "«Ты ищешь тех, кто сломал её. Начни с того, кто первым улыбался ей в лицо и подсовывал бумаги. Танцевальная студия “Pink Step”. Сегодня там никого лишнего — только охрана и менеджер».",
-					"mood": "curator"
-				},
-				{
-					"speaker": "ГЕРОИНЯ",
-					"tag": "НАСТРОЙ",
-					"text": "Руки дрожат, но отступать некуда. Если система прячет правду за неоном — придётся выбить её силой.",
-					"mood": "blood"
-				}
-			]
-		},
-		"CS_02": {
-			"id": "CS_02",
-			"title": "CS_02 // ЦЕНА КОНТРАКТА",
-			"bg_color": Color("120D24"),
-			"accent_color": Color("E0218A"),
-			"next_action": "level",
-			"next_level": 1,
-			"frames": [
-				{
-					"speaker": "ТИШИНА ПОСЛЕ СХВАТКИ",
-					"tag": "PINK STEP",
-					"text": "Музыка обрывается. На светлом паркете студии остаются только осколки зеркал, гильзы и бумаги с бесконечными штрафами.",
-					"mood": "dark"
-				},
-				{
-					"speaker": "НОВОЕ СООБЩЕНИЕ [04]",
-					"tag": "КУРАТОР",
-					"text": "«Ты быстрая. Он был не один. Те, кто покупал её время и передавал заказы, сегодня в закрытой зоне клуба “Afterglow”. Служебный вход открыт. Он всё ещё думает, что это просто работа».",
-					"mood": "curator"
-				},
-				{
-					"speaker": "ГЕРОИНЯ",
-					"tag": "МЫСЛИ",
-					"text": "Дышать становится проще только тогда, когда в руках тяжёлый ствол. Кто этот отправитель — не важно, пока он даёт точные адреса.",
-					"mood": "blood"
-				}
-			]
-		},
-		"CS_03": {
-			"id": "CS_03",
-			"title": "CS_03 // КОНВЕЙЕР",
-			"bg_color": Color("151C24"),
-			"accent_color": Color("5E81AC"),
-			"next_action": "level",
-			"next_level": 2,
-			"frames": [
-				{
-					"speaker": "АРХИВ AFTERGLOW",
-					"tag": "УЛИКИ",
-					"text": "Журнал VIP-гостей сходится на одной компании — агентство “Starlight” прикрывало отбор и списание артисток под видом продюсирования.",
-					"mood": "dark"
-				},
-				{
-					"speaker": "НОВОЕ СООБЩЕНИЕ [04]",
-					"tag": "КУРАТОР",
-					"text": "«В офисе “Starlight” лежат документы, по которым её списали как “проблемную”. Человек на третьем этаже знает, кому её передали в ту ночь. Забери ответы».",
-					"mood": "curator"
-				},
-				{
-					"speaker": "ГЕРОИНЯ",
-					"tag": "НАДЛОМ",
-					"text": "Я уже не считаю, сколько дверей выбила. В голове только маршрут, тайминги и шум выстрелов.",
-					"mood": "blood"
-				}
-			]
-		},
-		"CS_04": {
-			"id": "CS_04",
-			"title": "CS_04 // ЗЕРКАЛО В КРОВИ (ФИНАЛ ПРОТОТИПА)",
-			"bg_color": Color("0B0B10"),
-			"accent_color": Color("C81D25"),
-			"next_action": "menu",
-			"next_level": 0,
-			"frames": [
-				{
-					"speaker": "ОФИС STARLIGHT",
-					"tag": "ТИШИНА",
-					"text": "Последний выстрел глохнет в бетонном коридоре. В отчёте со стола значится: “Объект сорвала закрытую встречу и пыталась предупредить стажёрок. Ликвидация одобрена”.",
-					"mood": "dark"
-				},
-				{
-					"speaker": "ПРАВДА",
-					"tag": "ОТПОР",
-					"text": "Она не сломалась тихо. Сестра дала им отпор, сорвала сделку и погибла за неповиновение.",
-					"mood": "pastel"
-				},
-				{
-					"speaker": "ГЕРОИНЯ",
-					"tag": "ПЕРЕЛОМ",
-					"text": "Я смотрю на свои руки в крови. Всю эту комнату я прошла на полном автомате — без злости, без слёз, без жалости. Во что я превратилась? Я уже не мщу за неё. Я просто убиваю, потому что мне сказали...",
-					"mood": "blood"
-				},
-				{
-					"speaker": "НОВОЕ СООБЩЕНИЕ [04]",
-					"tag": "КУРАТОР",
-					"text": "«Отлично сработано. Помехи в “Starlight” устранены. Следующая точка — закрытый приём “Aurelia”. Жду отчёт».",
-					"mood": "curator"
-				},
-				{
-					"speaker": "ПРОДОЛЖЕНИЕ СЛЕДУЕТ",
-					"tag": "ПРОТОТИП",
-					"text": "В полной версии: уровень 04 «Aurelia», архив «Prism» и финал на объекте «Velvet Crown» под вой полицейских сирен.",
-					"mood": "dark"
-				}
-			]
-		}
-	}
+	return Story.get_cutscenes()
 
 static func get_levels() -> Array:
-	return [
-		_build_level_01(),
-		_build_level_02(),
-		_build_level_03()
-	]
+	var stages := [_build_level_01(),_build_level_02(),_build_level_03(),Night.aurelia(),Night.prism(),Night.crown()]
+	for i in stages.size():
+		var s: Dictionary = stages[i]
+		s.index = i
+		s.code = "%02d"%(i+1)
+		s.name = Campaign.NAMES[i]
+		s.subtitle = Campaign.PLACES[i]
+		s.curator_intro = "04    /    "+Campaign.OPENING[i]
+		s.music = Campaign.TRACKS[i]
+		s.next_cutscene = "CS_01_B" if i==0 else "CS_%02d"%(i+1)
+		s.strobe = i==1
+		s.clues = Campaign.notes(i+1)
+		for k in s.clues.size():
+			s.clues[k].pos = s.note_pos[k]
+		s.erase("note_pos")
+	return stages
+
+static func _enemy(role: String,gear: String,x: float,y: float,tx: float,ty: float) -> Dictionary:
+	return {"type":role,"weapon":gear,"pos":Vector2(x,y),"patrol":[Vector2(x,y),Vector2(tx,ty)]}
 
 static func _build_level_01() -> Dictionary:
 	return {
-		"index": 0,
-		"code": "01",
-		"name": "Танцевальная студия «Pink Step»",
-		"subtitle": "Старт мести • Первое сообщение куратора",
-		"music": "pink_step",
-		"strobe": false,
 		"bounds": Vector2(1200, 800),
 		"palette": {
-			"floor_a": Color("EAE4E9"),
-			"floor_b": Color("E1D6E0"),
-			"wall": Color("3D293A"),
+			"floor_a": Color("302437"),
+			"floor_b": Color("392D42"),
+			"wall": Color("201629"),
 			"wall_trim": Color("F4A6C1"),
 			"neon": Color("7CE8D5"),
 			"prop": Color("C48BA3"),
 			"blood": Color("C81D25")
 		},
-		"curator_intro": "«04»: Служебный зал Pink Step. Не оставляй свидетелей и проверь бумаги менеджера.",
-		"next_cutscene": "CS_02",
 		"player_spawn": Vector2(120, 640),
 		"exit_rect": Rect2(44, 580, 110, 160),
+		"safe": Rect2(24,444,317,333), "gates": [4,5], "last_group": 3, "boss_hp": 5,
+		"goals": [Vector2(930,515),Vector2(1104,598)],
+		"rooms": [[Rect2(24,444,316,332),"СЛУЖЕБНЫЙ",0],[Rect2(24,24,316,396),"РЕСЕПШН",1],
+			[Rect2(364,24,476,752),"ПАРКЕТ",2],[Rect2(864,24,312,376),"ГРИМЁРКА",3],[Rect2(864,424,312,352),"КАБИНЕТ",1]],
+		"panels": [Vector2(125,318),Vector2(775,137)],
+		"tapes": [Vector2(67,164),Vector2(682,563),Vector2(1100,478)],
 		"walls": [
 			# Outer perimeter
 			Rect2(0, 0, 1200, 24),
@@ -343,6 +233,14 @@ static func _build_level_01() -> Dictionary:
 			Rect2(364, 460, 196, 14)
 		],
 		"props": [
+			{"rect":Rect2(42,465,134,40),"label":"ШКАФЧИКИ"},
+			{"rect":Rect2(51,533,40,60),"label":"КОФЕ"},
+			{"rect":Rect2(169,716,137,37),"label":"ЛАВКА"},
+			{"rect":Rect2(282,64,35,126),"label":"ШКАФЧИКИ"},
+			{"rect":Rect2(409,597,43,103),"label":"КОЛОНКИ"},
+			{"rect":Rect2(730,246,66,53),"label":"ПУЛЬТ"},
+			{"rect":Rect2(895,335,96,40),"label":"ЛАВКА"},
+			{"rect":Rect2(1112,476,38,86),"label":"СЕЙФ"},
 			{"rect": Rect2(60, 80, 160, 36), "label": "РЕСЕПШН", "color": Color("F4A6C1")},
 			{"rect": Rect2(400, 40, 380, 16), "label": "ЗЕРКАЛО", "color": Color("7CE8D5")},
 			{"rect": Rect2(960, 60, 170, 36), "label": "ГРИМЁРКА", "color": Color("F4A6C1")},
@@ -357,69 +255,34 @@ static func _build_level_01() -> Dictionary:
 			{"pos": Vector2(1004, 412), "vertical": false, "length": 80.0}
 		],
 		"weapons": [
-			{"id": "mic_stand", "pos": Vector2(210, 560)},
+			{"id": "mic_stand", "pos": Vector2(158, 627)},
+			{"id":"pistol","pos":Vector2(256,542)},
 			{"id": "mirror_shard", "pos": Vector2(460, 110)},
 			{"id": "bottle", "pos": Vector2(930, 140)},
 			{"id": "pistol", "pos": Vector2(720, 680)}
 		],
-		"clues": [
-			{
-				"id": "pink_contract",
-				"pos": Vector2(1060, 640),
-				"type": "КОНТРАКТ И ДОЛГИ",
-				"title": "Штрафной лист Pink Step",
-				"body": "В бумагах имя сестры: штрафы за «недостаточную улыбчивость» и принудительные переработки. Долг списан в счёт выездов клуба «Afterglow»."
-			},
-			{
-				"id": "pink_notebook",
-				"pos": Vector2(1050, 130),
-				"type": "ЛИЧНАЯ ВЕЩЬ",
-				"title": "Порванный черновик текста",
-				"body": "На полях тетради с хореографией почерк сестры: «Если не пустят на сцену честно — уйду сама. Никто не имеет права торговать нами»."
-			}
-		],
+		"note_pos": [Vector2(1060, 640),Vector2(1050, 130)],
 		"enemies": [
-			{
-				"type": "bouncer",
-				"pos": Vector2(210, 260),
-				"patrol": [Vector2(210, 260), Vector2(140, 180)],
-				"weapon": "mic_stand"
-			},
-			{
-				"type": "bouncer",
-				"pos": Vector2(490, 360),
-				"patrol": [Vector2(490, 360), Vector2(700, 360)],
-				"weapon": "mic_stand"
-			},
-			{
-				"type": "hunter",
-				"pos": Vector2(680, 160),
-				"patrol": [Vector2(680, 160), Vector2(680, 620)],
-				"weapon": "mirror_shard"
-			},
-			{
-				"type": "bouncer",
-				"pos": Vector2(980, 230),
-				"patrol": [Vector2(980, 230), Vector2(1090, 290)],
-				"weapon": "bottle"
-			},
-			{
-				"type": "manager",
-				"pos": Vector2(1020, 560),
-				"patrol": [Vector2(1020, 560), Vector2(930, 670)],
-				"weapon": "pistol"
-			}
+			_enemy("bouncer","mic_stand",210,260,140,180),
+			_enemy("bouncer","bottle",65,355,259,355),
+			_enemy("bouncer","mic_stand",254,117,255,208),
+			_enemy("bouncer","mic_stand",487,360,693,360),
+			_enemy("hunter","mirror_shard",678,158,678,620),
+			_enemy("bouncer","bottle",495,693,510,535),
+			_enemy("bouncer","pistol",771,716,758,541),
+			_enemy("bouncer","bottle",784,370,700,368),
+			_enemy("hunter","mirror_shard",459,232,477,147),
+			_enemy("bouncer","bottle",980,230,1090,290),
+			_enemy("bouncer","pistol",1101,185,964,191),
+			_enemy("hunter","mic_stand",923,277,986,269),
+			_enemy("bouncer","mic_stand",940,518,932,667),
+			_enemy("hunter","bottle",1091,601,977,602),
+			_enemy("manager","pistol",1020,560,1077,528)
 		]
 	}
 
 static func _build_level_02() -> Dictionary:
 	return {
-		"index": 1,
-		"code": "02",
-		"name": "Клуб «Afterglow»",
-		"subtitle": "Вскрытие связей • Закрытые VIP-встречи",
-		"music": "afterglow",
-		"strobe": true,
 		"bounds": Vector2(1360, 860),
 		"palette": {
 			"floor_a": Color("12101A"),
@@ -430,10 +293,14 @@ static func _build_level_02() -> Dictionary:
 			"prop": Color("3B1D5E"),
 			"blood": Color("C81D25")
 		},
-		"curator_intro": "«04»: Клуб Afterglow. Спонсоры и охрана в сборе. Не подпускай «Охотников» вплотную.",
-		"next_cutscene": "CS_03",
 		"player_spawn": Vector2(110, 720),
 		"exit_rect": Rect2(44, 660, 120, 150),
+		"safe": Rect2(24,524,298,313), "gates": [3,4], "last_group": 5, "boss_hp": 6,
+		"goals": [Vector2(1045,331),Vector2(1290,206)],
+		"rooms": [[Rect2(24,524,296,312),"СЛУЖЕБНЫЙ",0],[Rect2(24,24,296,476),"ГАРДЕРОБ",1],
+			[Rect2(344,24,596,812),"ТАНЦПОЛ",4],[Rect2(964,24,372,406),"VIP-ЗАЛ",3],[Rect2(964,454,372,382),"ЛОЖА",1]],
+		"panels": [Vector2(76,361),Vector2(824,81)],
+		"tapes": [Vector2(264,147),Vector2(442,714),Vector2(1020,385)],
 		"walls": [
 			Rect2(0, 0, 1360, 24),
 			Rect2(0, 836, 1360, 24),
@@ -463,6 +330,13 @@ static func _build_level_02() -> Dictionary:
 			Rect2(634, 470, 14, 150)
 		],
 		"props": [
+			{"rect":Rect2(43,549,81,41),"label":"ШКАФЧИКИ"},
+			{"rect":Rect2(278,58,34,140),"label":"ГАРДЕРОБ"},
+			{"rect":Rect2(374,383,44,88),"label":"КОЛОНКИ"},
+			{"rect":Rect2(866,402,42,107),"label":"КОЛОНКИ"},
+			{"rect":Rect2(534,669,171,42),"label":"ПУЛЬТ"},
+			{"rect":Rect2(1181,349,108,35),"label":"БАР"},
+			{"rect":Rect2(1006,501,129,45),"label":"VIP-ДИВАН"},
 			{"rect": Rect2(70, 80, 160, 44), "label": "СКЛАД", "color": Color("4C1D95")},
 			{"rect": Rect2(510, 160, 200, 30), "label": "БАР", "color": Color("E0218A")},
 			{"rect": Rect2(1060, 70, 190, 46), "label": "VIP-ДИВАН", "color": Color("9D174D")},
@@ -477,81 +351,36 @@ static func _build_level_02() -> Dictionary:
 			{"pos": Vector2(1114, 442), "vertical": false, "length": 80.0}
 		],
 		"weapons": [
-			{"id": "bottle", "pos": Vector2(220, 660)},
+			{"id": "bottle", "pos": Vector2(155, 706)},
+			{"id":"pistol","pos":Vector2(247,637)},
 			{"id": "shotgun", "pos": Vector2(160, 200)},
 			{"id": "mirror_shard", "pos": Vector2(460, 430)},
 			{"id": "pistol", "pos": Vector2(780, 720)}
 		],
-		"clues": [
-			{
-				"id": "afterglow_log",
-				"pos": Vector2(1160, 170),
-				"type": "ЖУРНАЛ ВСТРЕЧ",
-				"title": "Список VIP-броней",
-				"body": "В журнале отмечены коды девушек из «Starlight». Против имени сестры стоит красная пометка: «Отказалась выходить. Передать куратору этажа»."
-			},
-			{
-				"id": "afterglow_warning",
-				"pos": Vector2(1180, 660),
-				"type": "ПЕРЕПИСКА",
-				"title": "Сообщение на терминале",
-				"body": "«Она пыталась предупредить остальных новеньких. Менеджер Starlight велел закрыть вопрос тихо, иначе Velvet Crown заберёт контракт»."
-			}
-		],
+		"note_pos": [Vector2(1160, 170),Vector2(1180, 660)],
 		"enemies": [
-			{
-				"type": "bouncer",
-				"pos": Vector2(180, 320),
-				"patrol": [Vector2(180, 320), Vector2(180, 180)],
-				"weapon": "bottle"
-			},
-			{
-				"type": "hunter",
-				"pos": Vector2(450, 310),
-				"patrol": [Vector2(450, 310), Vector2(450, 560)],
-				"weapon": "mirror_shard"
-			},
-			{
-				"type": "bouncer",
-				"pos": Vector2(780, 280),
-				"patrol": [Vector2(780, 280), Vector2(780, 540)],
-				"weapon": "mic_stand"
-			},
-			{
-				"type": "manager",
-				"pos": Vector2(810, 700),
-				"patrol": [Vector2(810, 700), Vector2(620, 730)],
-				"weapon": "smg"
-			},
-			{
-				"type": "manager",
-				"pos": Vector2(1080, 250),
-				"patrol": [Vector2(1080, 250), Vector2(1210, 250)],
-				"weapon": "pistol"
-			},
-			{
-				"type": "hunter",
-				"pos": Vector2(1050, 650),
-				"patrol": [Vector2(1050, 650), Vector2(1220, 560)],
-				"weapon": "mirror_shard"
-			},
-			{
-				"type": "heavy",
-				"pos": Vector2(1220, 690),
-				"patrol": [Vector2(1220, 690), Vector2(1120, 690)],
-				"weapon": "shotgun"
-			}
+			_enemy("bouncer","bottle",180,320,180,180),
+			_enemy("hunter","mirror_shard",214,431,87,418),
+			_enemy("bouncer","pistol",253,185,66,182),
+			_enemy("hunter","mirror_shard",450,310,452,560),
+			_enemy("bouncer","mic_stand",781,280,780,540),
+			_enemy("manager","smg",810,700,747,751),
+			_enemy("bouncer","bottle",744,107,411,104),
+			_enemy("manager","pistol",848,159,853,312),
+			_enemy("hunter","bottle",545,414,553,537),
+			_enemy("bouncer","mic_stand",561,774,389,761),
+			_enemy("bouncer","mic_stand",386,601,452,752),
+			_enemy("hunter","mirror_shard",749,391,745,575),
+			_enemy("manager","pistol",1080,250,1210,250),
+			_enemy("hunter","mirror_shard",1050,650,1220,560),
+			_enemy("heavy","shotgun",1220,690,1120,690),
+			_enemy("bouncer","mic_stand",1256,237,1130,300),
+			_enemy("manager","smg",1141,168,1295,251)
 		]
 	}
 
 static func _build_level_03() -> Dictionary:
 	return {
-		"index": 2,
-		"code": "03",
-		"name": "Офис «Starlight» (3-й этаж)",
-		"subtitle": "Контракты и списание • Правда о системе",
-		"music": "starlight",
-		"strobe": false,
 		"bounds": Vector2(1440, 900),
 		"palette": {
 			"floor_a": Color("2C3540"),
@@ -562,10 +391,16 @@ static func _build_level_03() -> Dictionary:
 			"prop": Color("475569"),
 			"blood": Color("C81D25")
 		},
-		"curator_intro": "«04»: Третий этаж Starlight. Тяжёлая охрана носит броню — бей в упор, сбивай или добивай.",
-		"next_cutscene": "CS_04",
 		"player_spawn": Vector2(110, 450),
 		"exit_rect": Rect2(44, 380, 110, 150),
+		"safe": Rect2(24,24,317,853), "gates": [7,8], "last_group": 5, "boss_hp": 6,
+		"goals": [Vector2(1106,292),Vector2(1349,209)],
+		"rooms": [[Rect2(24,24,316,852),"ОХРАНА",0],[Rect2(364,24,656,276),"ОТДЕЛ КАДРОВ",5],
+			[Rect2(364,324,656,276),"ГАЛЕРЕЯ",1],[Rect2(364,624,656,252),"АРХИВ",5],
+			[Rect2(1044,24,372,426),"ДИРЕКТОР",3],[Rect2(1044,474,372,402),"ПЕРЕГОВОРЫ",5]],
+		"terminals": [Vector2(926,85),Vector2(443,785)],
+		"panels": [Vector2(423,250),Vector2(928,768)],
+		"tapes": [Vector2(196,350),Vector2(901,538),Vector2(1355,578)],
 		"walls": [
 			Rect2(0, 0, 1440, 24),
 			Rect2(0, 876, 1440, 24),
@@ -601,6 +436,12 @@ static func _build_level_03() -> Dictionary:
 			Rect2(680, 624, 14, 96)
 		],
 		"props": [
+			{"rect":Rect2(55,580,56,169),"label":"ШКАФЧИКИ"},
+			{"rect":Rect2(259,282,43,104),"label":"ЛАВКА"},
+			{"rect":Rect2(417,63,92,35),"label":"СТОЛ"},
+			{"rect":Rect2(925,375,62,36),"label":"КОФЕ"},
+			{"rect":Rect2(793,800,173,37),"label":"АРХИВ"},
+			{"rect":Rect2(1114,765,170,45),"label":"VIP-ДИВАН"},
 			{"rect": Rect2(80, 100, 160, 40), "label": "ОХРАНА", "color": Color("475569")},
 			{"rect": Rect2(460, 740, 200, 44), "label": "АРХИВ", "color": Color("5E81AC")},
 			{"rect": Rect2(1140, 90, 200, 52), "label": "ДИРЕКТОР", "color": Color("334155")},
@@ -619,69 +460,30 @@ static func _build_level_03() -> Dictionary:
 			{"pos": Vector2(1194, 462), "vertical": false, "length": 80.0}
 		],
 		"weapons": [
-			{"id": "mic_stand", "pos": Vector2(210, 260)},
+			{"id": "mic_stand", "pos": Vector2(155, 447)},
 			{"id": "pistol", "pos": Vector2(240, 660)},
 			{"id": "smg", "pos": Vector2(670, 520)},
-			{"id": "mirror_shard", "pos": Vector2(1120, 790)}
+			{"id": "mirror_shard", "pos": Vector2(1085, 787)}
 		],
-		"clues": [
-			{
-				"id": "starlight_writeoff",
-				"pos": Vector2(740, 760),
-				"type": "СПИСАНИЕ АКТИВА",
-				"title": "Приказ №14-Б",
-				"body": "«Артистку списать как проблемную. Долг закрыть через фонды Aurelia. Документы о конфликте изъять из общего архива»."
-			},
-			{
-				"id": "starlight_defiance",
-				"pos": Vector2(1280, 180),
-				"type": "УЛИКА ОБ ОТПОРЕ",
-				"title": "Аудиорасшифровка инцидента",
-				"body": "Она выбила дверь, ударила сопровождающего и успела крикнуть другим девушкам бежать. Её убрали показательно — не как жертву, а как угрозу рынку."
-			}
-		],
+		"note_pos": [Vector2(740, 760),Vector2(1280, 180)],
 		"enemies": [
-			{
-				"type": "bouncer",
-				"pos": Vector2(450, 210),
-				"patrol": [Vector2(450, 210), Vector2(660, 210)],
-				"weapon": "pistol"
-			},
-			{
-				"type": "manager",
-				"pos": Vector2(880, 170),
-				"patrol": [Vector2(880, 170), Vector2(660, 210)],
-				"weapon": "smg"
-			},
-			{
-				"type": "heavy",
-				"pos": Vector2(780, 450),
-				"patrol": [Vector2(780, 450), Vector2(460, 450)],
-				"weapon": "shotgun"
-			},
-			{
-				"type": "hunter",
-				"pos": Vector2(510, 720),
-				"patrol": [Vector2(510, 720), Vector2(860, 720)],
-				"weapon": "mirror_shard"
-			},
-			{
-				"type": "bouncer",
-				"pos": Vector2(1130, 560),
-				"patrol": [Vector2(1130, 560), Vector2(1290, 560)],
-				"weapon": "mic_stand"
-			},
-			{
-				"type": "manager",
-				"pos": Vector2(1140, 280),
-				"patrol": [Vector2(1140, 280), Vector2(1290, 320)],
-				"weapon": "smg"
-			},
-			{
-				"type": "heavy",
-				"pos": Vector2(1280, 220),
-				"patrol": [Vector2(1280, 220), Vector2(1140, 200)],
-				"weapon": "shotgun"
-			}
+			_enemy("bouncer","pistol",450,210,660,210),
+			_enemy("manager","smg",880,170,706,209),
+			_enemy("heavy","shotgun",780,516,468,518),
+			_enemy("hunter","mirror_shard",510,689,470,650),
+			_enemy("bouncer","mic_stand",468,384,668,391),
+			_enemy("hunter","bottle",574,236,427,235),
+			_enemy("manager","pistol",970,514,852,513),
+			_enemy("bouncer","bottle",980,244,760,244),
+			_enemy("bouncer","pistol",412,672,461,665),
+			_enemy("bouncer","mic_stand",940,667,912,762),
+			_enemy("hunter","mirror_shard",815,747,744,669),
+			_enemy("bouncer","pistol",638,847,421,839),
+			_enemy("hunter","mic_stand",806,355,792,555),
+			_enemy("bouncer","mic_stand",1130,560,1290,560),
+			_enemy("manager","smg",1140,280,1290,320),
+			_enemy("heavy","shotgun",1280,236,1140,200),
+			_enemy("hunter","mirror_shard",1348,818,1300,792),
+			_enemy("manager","pistol",1353,363,1161,364)
 		]
 	}

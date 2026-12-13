@@ -1,415 +1,457 @@
 extends CharacterBody2D
 
 signal died(enemy: Node2D)
-
 enum State { PATROL, INVESTIGATE, ATTACK, SEARCH, DOWNED, DEAD }
 
-var enemy_type: String = "bouncer"
-var weapon_id: String = "mic_stand"
+const Ink := preload("res://scripts/entities/character_ink.gd")
+var enemy_type := "bouncer"
+var weapon_id := "mic_stand"
 var patrol_points: Array[Vector2] = []
-var state: State = State.PATROL
-
+var state := State.PATROL
+var sleeping := false
+var boss := false
+var armor := false
+var max_health := 1
+var panicked := false
 var _stats: Dictionary = {}
-var _hp: int = 1
-var _patrol_idx: int = 0
-var _target_pos: Vector2 = Vector2.ZERO
-var _state_timer: float = 0.0
-var _reaction_timer: float = 0.0
-var _attack_cooldown: float = 0.0
-var _downed_timer: float = 0.0
-var _hit_flash: float = 0.0
-var _ai_boot_delay: float = 0.12
-var _alert_icon: String = ""
-var _alert_timer: float = 0.0
-var _swing_visual_timer: float = 0.0
-
-var _world: Node = null
-var _player: Node2D = null
+var _hp := 1
+var _ammo := -1
+var _patrol_idx := 0
+var _target_pos := Vector2.ZERO
+var _state_timer := 0.0
+var _reaction_timer := 0.0
+var _attack_cooldown := 0.0
+var _downed_timer := 0.0
+var _hit_flash := 0.0
+var _ai_boot_delay := 0.10
+var _alert_icon := ""
+var _alert_timer := 0.0
+var _swing_visual_timer := 0.0
+var _stagger := 0.0
+var _step := 0.0
+var _recoil := 0.0
+var _shield := 0.0
+var _warn := 0.0
+var _locked := Vector2.ZERO
+var _move_pending := false
+var _turn_to_vel := true
+var _memory := {}
+var _severed := false
+var _world: Node
+var _player: Node2D
 var _nav_agent: NavigationAgent2D
 
-func setup(p_type: String, p_weapon: String, p_patrol: Array, world_ref: Node, player_ref: Node2D) -> void:
+func setup(p_type: String,p_weapon: String,p_patrol: Array,world_ref: Node,player_ref: Node2D) -> void:
 	enemy_type = p_type
-	weapon_id = p_weapon
+	weapon_id = p_weapon if p_weapon in LevelData.WEAPONS else "fists"
+	_ammo = LevelData.WEAPONS[weapon_id]["ammo"]
 	patrol_points.clear()
 	for pt in p_patrol:
 		patrol_points.append(pt)
 	_world = world_ref
 	_player = player_ref
-	_stats = LevelData.ENEMY_TYPES.get(enemy_type, LevelData.ENEMY_TYPES["bouncer"])
-	_hp = _stats.get("hp", 1)
+	_stats = LevelData.ENEMY_TYPES.get(enemy_type,LevelData.ENEMY_TYPES.bouncer)
+	_hp = _stats.hp
+	max_health = _hp
 	if patrol_points.is_empty():
 		patrol_points.append(global_position)
 	_target_pos = patrol_points[0]
+	if patrol_points.size()>1:
+		rotation = global_position.angle_to_point(patrol_points[1])
+	queue_redraw()
 
 func _ready() -> void:
 	add_to_group("enemies")
-	collision_layer = 4 # Layer 3: Enemies
-	collision_mask = 1 | 4 | 8 # Walls, other enemies, doors
+	collision_layer = 4
+	collision_mask = 1 | 4 | 8 | 32 | 64
+	motion_mode = MOTION_MODE_FLOATING
 	z_index = 4
-
 	var col := CollisionShape2D.new()
-	var shape := CircleShape2D.new()
-	shape.radius = 15.0
-	col.shape = shape
+	col.shape = CircleShape2D.new()
+	col.shape.radius = 15.0
 	add_child(col)
-
 	_nav_agent = NavigationAgent2D.new()
-	_nav_agent.path_desired_distance = 14.0
-	_nav_agent.target_desired_distance = 18.0
-	_nav_agent.path_max_distance = 40.0
+	_nav_agent.path_desired_distance = 8.5
+	_nav_agent.target_desired_distance = 14.0
+	_nav_agent.path_max_distance = 42
+	_nav_agent.avoidance_enabled = true
+	_nav_agent.radius = 15.0
+	_nav_agent.max_speed = 295.0
+	_nav_agent.neighbor_distance = 98.0
+	_nav_agent.time_horizon_agents = 0.32
+	_nav_agent.max_neighbors = 6
+	_nav_agent.avoidance_priority = 0.36+0.046*float(get_index()%8)
 	add_child(_nav_agent)
-
+	_nav_agent.velocity_computed.connect(_on_safe_velocity)
 	if _stats.is_empty():
-		_stats = LevelData.ENEMY_TYPES.get(enemy_type, LevelData.ENEMY_TYPES["bouncer"])
-		_hp = _stats.get("hp", 1)
-	if patrol_points.is_empty():
-		patrol_points.append(global_position)
+		setup(enemy_type,weapon_id,[global_position],_world,_player)
 
-func _physics_process(delta: float) -> void:
-	if state == State.DEAD:
-		return
-
-	if _hit_flash > 0.0:
-		_hit_flash -= delta
-	if _alert_timer > 0.0:
-		_alert_timer -= delta
-	if _swing_visual_timer > 0.0:
-		_swing_visual_timer -= delta
-	if _attack_cooldown > 0.0:
-		_attack_cooldown -= delta
-
-	if _ai_boot_delay > 0.0:
-		_ai_boot_delay -= delta
-		queue_redraw()
-		return
-
-	if state == State.DOWNED:
-		_downed_timer -= delta
-		velocity = velocity.move_toward(Vector2.ZERO, 800.0 * delta)
-		move_and_slide()
-		if _downed_timer <= 0.0:
-			state = State.SEARCH
-			_state_timer = 3.0
-			_alert_icon = "?"
-			_alert_timer = 1.0
-		queue_redraw()
-		return
-
-	# Check player visibility
-	var sees_player := _can_see_player()
-	if sees_player and is_instance_valid(_player) and not _player.is_dead:
-		if state != State.ATTACK:
-			state = State.ATTACK
-			_reaction_timer = _stats.get("reaction_time", 0.28)
-			_alert_icon = "!"
-			_alert_timer = 0.9
-			AudioSynth.play_sfx("alert", 0.06, -6.0)
-		_target_pos = _player.global_position
-	elif state == State.ATTACK:
-		# Lost sight -> search last known position
-		state = State.SEARCH
-		_state_timer = 4.0
-		_alert_icon = "?"
-		_alert_timer = 1.0
-		_nav_agent.target_position = _target_pos
-
-	# Also check nearby fallen allies while patrolling
-	if state == State.PATROL:
-		_check_for_bodies()
-
-	match state:
-		State.PATROL:
-			_process_patrol(delta)
-		State.INVESTIGATE:
-			_process_investigate(delta)
-		State.ATTACK:
-			_process_attack(delta)
-		State.SEARCH:
-			_process_search(delta)
-
+func promote(health: int) -> void:
+	boss = true
+	_hp = health
+	max_health = health
+	_nav_agent.avoidance_priority = 0.95
 	queue_redraw()
 
+func _physics_process(delta: float) -> void:
+	if state==State.DEAD or sleeping or not _world or not GameState.run.entered or not is_instance_valid(_player) or _player.is_dead:
+		return
+	_move_pending = false
+	_hit_flash = maxf(0,_hit_flash-delta)
+	_alert_timer = maxf(0,_alert_timer-delta)
+	_swing_visual_timer = maxf(0,_swing_visual_timer-delta)
+	_attack_cooldown = maxf(0,_attack_cooldown-delta)
+	_shield = maxf(0,_shield-delta)
+	_stagger = maxf(0,_stagger-delta)
+	_recoil = maxf(0,_recoil-delta*8)
+	_step += velocity.length()*0.057*delta
+	queue_redraw()
+	if _ai_boot_delay>0:
+		_ai_boot_delay -= delta
+		return
+	if state==State.DOWNED or _stagger>0:
+		velocity = velocity.move_toward(Vector2.ZERO,900.0*delta)
+		move_and_slide()
+		if state==State.DOWNED:
+			_downed_timer -= delta
+			if _downed_timer<=0:
+				state = State.SEARCH
+				_state_timer = 3.0
+				_alert("?",0.8)
+				_nav_agent.target_position = _target_pos
+		return
+	if _can_see_player():
+		if enemy_type=="sponsor" and not panicked and _isolated():
+			panic()
+		if state!=State.ATTACK:
+			state = State.ATTACK
+			_reaction_timer = float(_stats.reaction_time)
+			_alert("!",0.71)
+			AudioSynth.play_sfx("alert",0.06,-8.0)
+		_target_pos = _player.global_position
+	elif state==State.ATTACK:
+		state = State.SEARCH
+		_state_timer = 4.0
+		_warn = 0.0
+		_alert("?",0.78)
+		_nav_agent.target_position = _target_pos
+	if state==State.PATROL:
+		_check_for_bodies()
+	match state:
+		State.PATROL: _process_patrol(delta)
+		State.INVESTIGATE,State.SEARCH: _process_search(delta)
+		State.ATTACK: _process_attack(delta)
+	if not _move_pending:
+		_nav_agent.velocity = Vector2.ZERO
+
+func _alert(icon: String,seconds: float) -> void:
+	_alert_icon = icon
+	_alert_timer = seconds
+
 func _process_patrol(delta: float) -> void:
-	if patrol_points.size() <= 1:
+	if patrol_points.size()<=1:
 		velocity = Vector2.ZERO
-		rotation = wrapf(rotation + delta * 0.45, -PI, PI)
+		rotation = wrapf(rotation+delta*0.43,-PI,PI)
 		return
 	var wp := patrol_points[_patrol_idx]
-	if global_position.distance_to(wp) < 20.0:
-		_patrol_idx = (_patrol_idx + 1) % patrol_points.size()
+	if global_position.distance_to(wp)<19.0:
+		_patrol_idx = (_patrol_idx+1)%patrol_points.size()
 		wp = patrol_points[_patrol_idx]
-		_nav_agent.target_position = wp
-	elif _nav_agent.target_position.distance_to(wp) > 8.0:
-		_nav_agent.target_position = wp
-
-	_move_along_nav(_stats.get("patrol_speed", 85.0), delta)
-
-func _process_investigate(delta: float) -> void:
-	_state_timer -= delta
-	if global_position.distance_to(_target_pos) > 26.0 and not _nav_agent.is_navigation_finished():
-		_move_along_nav(_stats.get("speed", 160.0) * 0.78, delta)
-	else:
-		velocity = Vector2.ZERO
-		rotation += delta * 2.2
-	if _state_timer <= 0.0:
-		state = State.PATROL
+	_target(wp)
+	_move_along_nav(_stats.patrol_speed,delta)
 
 func _process_search(delta: float) -> void:
 	_state_timer -= delta
-	if global_position.distance_to(_target_pos) > 24.0 and not _nav_agent.is_navigation_finished():
-		_move_along_nav(_stats.get("speed", 160.0) * 0.9, delta)
+	if global_position.distance_to(_target_pos)>24.0 and not _nav_agent.is_navigation_finished():
+		_move_along_nav(_stats.speed*(0.94 if state==State.SEARCH else 0.74),delta)
 	else:
 		velocity = Vector2.ZERO
-		rotation += delta * 2.8
-	if _state_timer <= 0.0:
+		rotation += delta*2.57
+	if _state_timer<=0.0:
 		state = State.PATROL
+
+func _target(p: Vector2) -> void:
+	if _nav_agent.target_position.distance_squared_to(p)>14*14:
+		_nav_agent.target_position = p
 
 func _process_attack(delta: float) -> void:
-	if not is_instance_valid(_player) or _player.is_dead:
-		state = State.PATROL
+	var diff := _player.global_position-global_position
+	var dist := diff.length()
+	var data: Dictionary = LevelData.WEAPONS[weapon_id]
+	var gun: bool = data.type=="gun"
+	if boss:
+		_world.start_finale()
+	if _shield>0:
+		var goal: Vector2 = _world.boss_waypoint(global_position)
+		_target(goal)
+		_move_along_nav(227.0,delta)
 		return
-
-	var to_player := _player.global_position - global_position
-	var dist := to_player.length()
-	var desired_angle := to_player.angle()
-	rotation = lerp_angle(rotation, desired_angle, minf(1.0, delta * 14.0))
-
-	if _reaction_timer > 0.0:
+	if _warn>0:
+		_warn = maxf(0,_warn-delta)
+		if _warn>0.17:
+			_locked = diff.normalized()
+		rotation = _locked.angle()
+		velocity = Vector2.ZERO
+		if _warn==0:
+			if gun:
+				_fire_gun(data,_locked)
+			else:
+				_swing_melee(data)
+		return
+	rotation = lerp_angle(rotation,diff.angle(),1-exp(-delta*15.0))
+	if _reaction_timer>0:
 		_reaction_timer -= delta
-		velocity = velocity.move_toward(Vector2.ZERO, 900.0 * delta)
-		move_and_slide()
+		velocity = velocity.move_toward(Vector2.ZERO,950.0*delta)
 		return
-
-	var w_data: Dictionary = LevelData.WEAPONS.get(weapon_id, LevelData.WEAPONS["mic_stand"])
-	var is_gun: bool = str(w_data.get("type", "melee")) == "gun"
-
-	if is_gun:
-		var ideal_dist := 230.0
-		if dist > ideal_dist:
-			_nav_agent.target_position = _player.global_position
-			_move_along_nav(_stats.get("speed", 160.0) * 0.75, delta, false)
-		else:
-			velocity = velocity.move_toward(Vector2.ZERO, 900.0 * delta)
-			move_and_slide()
-		if _attack_cooldown <= 0.0:
-			_fire_gun(w_data, to_player.normalized())
-	else:
-		if dist > w_data.get("range", 52.0) * 0.85:
-			_nav_agent.target_position = _player.global_position
-			_move_along_nav(_stats.get("speed", 180.0), delta, false)
-		else:
-			velocity = Vector2.ZERO
-			if _attack_cooldown <= 0.0:
-				_swing_melee(w_data)
-
-func _move_along_nav(spd: float, delta: float, turn_to_vel: bool = true) -> void:
-	if _nav_agent.is_navigation_finished():
-		velocity = velocity.move_toward(Vector2.ZERO, 900.0 * delta)
-		move_and_slide()
+	var blocked := not gun and not _clear_contact(_player.global_position)
+	var preferred := 245.0 if gun else float(data.range)*0.85
+	if (dist>preferred or blocked) and not (panicked and _state_timer>0):
+		_target(_player.global_position)
+		var speed := float(_stats.speed)*(0.76 if gun else 1.0)
+		if weapon_id=="fists":
+			speed = maxf(speed,231)
+		_move_along_nav(speed,delta,false)
+	elif panicked and _state_timer>0:
+		_state_timer -= delta
+		_target(global_position-diff.normalized()*122)
+		_move_along_nav(142.0,delta,false)
 		return
-	var next_pt := _nav_agent.get_next_path_position()
-	var dir := (next_pt - global_position).normalized()
-	if dir.length_squared() > 0.01:
-		velocity = dir * spd
-		if turn_to_vel:
-			rotation = lerp_angle(rotation, dir.angle(), minf(1.0, delta * 10.0))
 	else:
 		velocity = Vector2.ZERO
+	if _attack_cooldown<=0 and not blocked and dist<=float(data.range)+(0.0 if gun else 5.0):
+		_locked = diff.normalized()
+		_warn = (0.19 if weapon_id=="smg" else 0.26) if gun else 0.155
+		rotation = diff.angle()
+
+func _move_along_nav(spd: float,delta: float,turn_to_vel: bool=true) -> void:
+	var dir := Vector2.ZERO
+	if not _nav_agent.is_navigation_finished():
+		dir = global_position.direction_to(_nav_agent.get_next_path_position())
+	elif state==State.ATTACK:
+		dir = global_position.direction_to(_target_pos)
+	_move_pending = true
+	_turn_to_vel = turn_to_vel
+	var desired := dir*spd if dir!=Vector2.ZERO else velocity.move_toward(Vector2.ZERO,delta*1050)
+	_nav_agent.velocity = desired
+
+# NavigationAgent2D delivers the actual avoidance velocity after all agents
+# submit their preferred direction. Do not move the body twice in one tick.
+func _on_safe_velocity(safe: Vector2) -> void:
+	if not _move_pending or sleeping or state in [State.DEAD,State.DOWNED] or not is_inside_tree() or get_tree().paused:
+		return
+	_move_pending = false
+	velocity = safe
+	if _turn_to_vel and velocity.length_squared()>1.0:
+		rotation = lerp_angle(rotation,velocity.angle(),0.19)
 	move_and_slide()
+	for i in get_slide_collision_count():
+		var col := get_slide_collision(i).get_collider()
+		if not col:
+			continue
+		if col.has_method("shatter"):
+			if state in [State.ATTACK,State.SEARCH]:
+				col.shatter(safe.normalized())
+			elif state==State.PATROL:
+				_patrol_idx = (_patrol_idx+1)%patrol_points.size()
+		elif col.has_meta("door_root"):
+			var door = col.get_meta("door_root")
+			if not door._is_open:
+				door.kick_open(safe.normalized(),false,true)
 
-func _fire_gun(w_data: Dictionary, dir: Vector2) -> void:
-	_attack_cooldown = w_data.get("cooldown", 0.35) * 1.45 # Slightly fairer cadence than player
-	if _world and _world.has_method("fire_gun_ray"):
-		var muzzle := global_position + dir * 20.0
-		_world.fire_gun_ray(muzzle, dir, w_data, false)
-	if _world and _world.has_method("emit_noise"):
-		_world.emit_noise(global_position, w_data.get("noise", 600.0))
+func _fire_gun(data: Dictionary,dir: Vector2) -> void:
+	if _ammo<=0:
+		weapon_id = "fists"
+		return
+	_ammo -= 1
+	_recoil = 1
+	_attack_cooldown = float(data.cooldown)*1.46
+	_world.fire_gun_ray(global_position,dir,data,false)
+	_world.emit_noise(global_position,data.noise)
+	if _ammo==0:
+		weapon_id = "fists"
+		_attack_cooldown = 0.18
+	queue_redraw()
 
-func _swing_melee(w_data: Dictionary) -> void:
-	_attack_cooldown = w_data.get("cooldown", 0.35) * 1.4
-	_swing_visual_timer = 0.14
-	AudioSynth.play_sfx("melee_swing", 0.1, -3.0)
-	if is_instance_valid(_player) and not _player.is_dead:
-		var dist := global_position.distance_to(_player.global_position)
-		if dist <= w_data.get("range", 56.0) + 12.0:
-			if _has_line_of_sight_to(_player.global_position):
-				var hit_dir := (_player.global_position - global_position).normalized()
-				if _player.has_method("take_damage"):
-					_player.take_damage(1, hit_dir)
-				else:
-					_player.die(hit_dir)
+func _swing_melee(data: Dictionary) -> void:
+	_attack_cooldown = float(data.cooldown)*1.42
+	_swing_visual_timer = 0.15
+	AudioSynth.play_sfx("melee_swing",0.10,-3)
+	if not is_instance_valid(_player) or _player.is_dead:
+		return
+	var dir := _player.global_position-global_position
+	if dir.length()<=float(data.range)+12.0 and _clear_contact(_player.global_position) and absf(_locked.angle_to(dir))<1.15:
+		_player.take_damage(1,dir.normalized())
 
 func _can_see_player() -> bool:
-	if not is_instance_valid(_player) or _player.is_dead:
+	if sleeping or not is_instance_valid(_player) or _player.is_dead:
 		return false
-	var to_player := _player.global_position - global_position
+	var to_player := _player.global_position-global_position
 	var dist := to_player.length()
-	var sight_range: float = _stats.get("sight_range", 440.0)
-	if dist > sight_range:
+	if dist>float(_stats.sight_range):
 		return false
-	# Close proximity awareness even outside narrow cone
-	if dist > 48.0:
-		var half_fov: float = deg_to_rad(float(_stats.get("sight_fov", 120.0)) * 0.5)
-		var angle_diff := absf(angle_difference(rotation, to_player.angle()))
-		if angle_diff > half_fov:
+	if dist>22.0:
+		var half_fov := deg_to_rad(float(_stats.sight_fov)*0.5)
+		if absf(angle_difference(rotation,to_player.angle()))>half_fov:
 			return false
 	return _has_line_of_sight_to(_player.global_position)
 
-func _has_line_of_sight_to(pos: Vector2) -> bool:
-	var space := get_world_2d().direct_space_state
-	var query := PhysicsRayQueryParameters2D.create(global_position, pos, 1 | 8) # Walls + closed doors
-	var hit := space.intersect_ray(query)
-	return hit.is_empty()
+func _has_line_of_sight_to(p: Vector2) -> bool:
+	var query := PhysicsRayQueryParameters2D.create(global_position,p,1|8)
+	return get_world_2d().direct_space_state.intersect_ray(query).is_empty()
+
+func _clear_contact(p: Vector2) -> bool:
+	var query := PhysicsRayQueryParameters2D.create(global_position,p,1|8|32|64)
+	return get_world_2d().direct_space_state.intersect_ray(query).is_empty()
 
 func _check_for_bodies() -> void:
 	for other in get_tree().get_nodes_in_group("enemies"):
-		if other == self or not is_instance_valid(other):
+		if other==self or other.get_instance_id() in _memory or other.state not in [State.DEAD,State.DOWNED]:
 			continue
-		if other.state == State.DEAD or other.state == State.DOWNED:
-			var dist := global_position.distance_to(other.global_position)
-			if dist < 240.0 and _has_line_of_sight_to(other.global_position):
-				hear_noise(other.global_position, 300.0)
-				return
+		if global_position.distance_squared_to(other.global_position)<240*240 and _has_line_of_sight_to(other.global_position):
+			_memory[other.get_instance_id()] = true
+			hear_noise(other.global_position,300.0)
+			return
 
-func hear_noise(noise_pos: Vector2, radius: float) -> void:
-	if state == State.DEAD or state == State.DOWNED or state == State.ATTACK:
+func hear_noise(noise_pos: Vector2,radius: float) -> void:
+	if sleeping or state in [State.DEAD,State.DOWNED,State.ATTACK]:
 		return
-	if global_position.distance_to(noise_pos) <= radius:
+	var distance := global_position.distance_to(noise_pos)
+	if distance>radius:
+		return
+	if not _has_line_of_sight_to(noise_pos):
+		radius *= 0.45
+		if GameState.run.chapter==5:
+			radius *= 0.38
+	if distance<=radius:
 		state = State.INVESTIGATE
 		_target_pos = noise_pos
 		_state_timer = 4.0
-		_alert_icon = "?"
-		_alert_timer = 0.8
-		if _nav_agent:
-			_nav_agent.target_position = noise_pos
+		_alert("?",0.8)
+		_nav_agent.target_position = noise_pos
 
-func apply_knockdown(dir: Vector2, duration: float = 3.2) -> void:
-	if state == State.DEAD:
+func _isolated() -> bool:
+	for guard in get_tree().get_nodes_in_group("enemies"):
+		if guard!=self and not guard.sleeping and guard.state!=State.DEAD and guard.enemy_type!="sponsor" and guard.global_position.distance_squared_to(global_position)<230*230:
+			return false
+	return true
+
+func panic() -> void:
+	if sleeping or panicked or state in [State.DEAD,State.DOWNED]:
+		return
+	panicked = true
+	_state_timer = 1.73
+	_warn = 0
+	_alert("!",0.81)
+	_reaction_timer = 0.44
+
+func apply_knockdown(dir: Vector2,duration: float=3.2) -> void:
+	if sleeping or state==State.DEAD or _shield>0:
+		return
+	_move_pending = false
+	_warn = 0
+	_alert("!",0.48)
+	if boss:
+		_stagger = minf(0.46,duration)
+		velocity = dir.normalized()*132
 		return
 	state = State.DOWNED
 	_downed_timer = duration
-	velocity = dir.normalized() * 240.0
-	_alert_icon = "!"
-	_alert_timer = 0.5
-	if _world and _world.has_method("spawn_blood"):
-		_world.spawn_blood(global_position, dir, 6, 10.0)
+	velocity = dir.normalized()*247
+	_nav_agent.velocity = Vector2.ZERO
+	if _world:
+		_world.spawn_blood(global_position,dir,7,7.5)
 	queue_redraw()
 
-func take_hit(damage: int, dir: Vector2, lethal_melee: bool = false, source: String = "gun") -> bool:
-	if state == State.DEAD:
+func take_hit(damage: int,dir: Vector2,lethal_melee: bool=false,source: String="gun") -> bool:
+	if state==State.DEAD or sleeping or _shield>0:
 		return false
-
-	if state == State.DOWNED:
-		_die(dir)
-		return true
-
-	if damage <= 0:
-		apply_knockdown(dir, 3.4)
+	_move_pending = false
+	_warn = 0
+	if armor and state!=State.DOWNED:
+		armor = false
+		_world.spark(global_position,-dir,11)
+		AudioSynth.play_sfx("crack")
+		damage = maxi(0,damage-1)
+		if damage==0:
+			_stagger = 0.21
+			velocity = dir*142
+			_hit_flash = 0.13
+			GameState.run.rhythm()
+			return false
+	if damage<=0 and state!=State.DOWNED:
+		apply_knockdown(dir,3.1)
 		return false
-
-	_hp -= damage
-	_hit_flash = 0.12
-	if _hp <= 0:
-		_die(dir)
+	_hp -= maxi(1,damage)
+	_hit_flash = 0.11
+	if _hp<=0 or state==State.DOWNED:
+		_die(dir,source in ["strong","finish","thrown"] or damage>=2 or boss)
 		return true
+	_stagger = 0.13
+	velocity = dir.normalized()*138
+	rotation = (-dir).angle()
+	_world.spawn_blood(global_position,dir,16,8)
+	AudioSynth.play_sfx("melee_hit",0.16,-3)
+	if boss:
+		_world.boss_hit(self)
+	elif lethal_melee:
+		apply_knockdown(dir,2.2)
 	else:
-		# Armored heavy took partial hit: stagger & immediately turn toward attacker!
-		AudioSynth.play_sfx("door_kick", 0.15, -2.0)
-		velocity = dir.normalized() * 140.0
-		rotation = (-dir).angle()
-		if state != State.ATTACK:
-			state = State.INVESTIGATE
-			_target_pos = global_position - dir.normalized() * 220.0
-			_state_timer = 4.0
-			_alert_icon = "!"
-			_alert_timer = 0.8
-		if lethal_melee:
-			apply_knockdown(dir, 2.2)
-		return false
+		hear_noise(global_position-dir.normalized()*112,340)
+	return false
 
 func execute(dir: Vector2) -> void:
-	if state == State.DEAD:
+	if state!=State.DOWNED:
 		return
 	AudioSynth.play_sfx("execute")
-	if _world and _world.has_method("trigger_hitstop"):
-		_world.trigger_hitstop(0.055, 8.0)
-	_die(dir, 22, 22.0)
+	_world.trigger_hitstop(0.055,8.0)
+	_die(dir,true)
 
-func _die(dir: Vector2, blood_count: int = 16, pool_r: float = 17.0) -> void:
+func _die(dir: Vector2,sever:=false) -> void:
+	if state==State.DEAD:
+		return
 	state = State.DEAD
+	_hp = 0
+	_move_pending = false
+	_nav_agent.avoidance_enabled = false
 	z_index = 1
 	collision_layer = 0
 	collision_mask = 0
 	velocity = Vector2.ZERO
 	_alert_icon = ""
-
-	if _world and _world.has_method("spawn_blood"):
-		_world.spawn_blood(global_position, dir, blood_count, pool_r)
-	if _world and _world.has_method("drop_weapon_from_enemy") and weapon_id != "" and weapon_id != "fists":
-		_world.drop_weapon_from_enemy(weapon_id, global_position + dir.normalized() * 14.0)
-
+	_severed = sever
+	rotation = dir.angle()
+	_world.spawn_blood(global_position,dir,56 if sever else 29,27.0 if sever else 19.0)
+	if sever:
+		_world.scatter_parts(global_position,dir,_stats.body_color)
+		AudioSynth.play_sfx("splash",0.14,-3)
+	if weapon_id!="" and weapon_id!="fists":
+		_world.drop_weapon_from_enemy(weapon_id,global_position,_ammo)
 	died.emit(self)
 	queue_redraw()
 
 func _draw() -> void:
-	var body_col: Color = _stats.get("body_color", Color("334155"))
-	var acc_col: Color = _stats.get("accent_color", Color("F4A6C1"))
-
-	if state == State.DEAD:
-		# Fallen body silhouette
-		draw_circle(Vector2.ZERO, 13.0, Color(body_col.r * 0.6, body_col.g * 0.6, body_col.b * 0.6))
-		draw_rect(Rect2(-12, -6, 24, 12), Color("7F1D1D", 0.7))
-		draw_circle(Vector2(10, 0), 7.0, Color("E2E8F0", 0.7))
+	if _stats.is_empty():
 		return
-
-	if state == State.DOWNED:
-		draw_circle(Vector2.ZERO, 14.0, body_col.darkened(0.25))
-		draw_arc(Vector2.ZERO, 17.0, 0.0, TAU, 20, Color("FBBF24"), 2.0)
-		draw_circle(Vector2(-8, 0), 7.0, Color("FDE68A"))
+	var body: Color = _stats.body_color
+	var accent: Color = _stats.accent_color
+	if boss:
+		body = [Color("F4DCD5"),Color("ED48A3"),Color("8DC2DF"),Color("FAE1AC"),Color("478B9A"),Color("262332")][GameState.run.chapter-1]
+		accent = Color("FFD17C")
+	if state==State.DEAD or state==State.DOWNED:
+		Ink.fallen(self,body,_severed,false,state==State.DOWNED)
+		if state==State.DOWNED:
+			draw_arc(Vector2.ZERO,25,-PI/2,TAU*clampf(_downed_timer/3.0,0,1)-PI/2,28,Color("FFD276"),3.0)
 		return
-
-	# Subtle vision cone hint when patrolling/investigating
-	if state == State.PATROL or state == State.INVESTIGATE:
-		var half_fov: float = deg_to_rad(float(_stats.get("sight_fov", 120.0)) * 0.5)
-		var cone_len := 130.0
-		var cone_col := Color(acc_col.r, acc_col.g, acc_col.b, 0.08)
-		var pts := PackedVector2Array([
-			Vector2.ZERO,
-			Vector2.from_angle(-half_fov) * cone_len,
-			Vector2.from_angle(0.0) * cone_len,
-			Vector2.from_angle(half_fov) * cone_len
-		])
-		draw_colored_polygon(pts, cone_col)
-
-	# Telegraph laser when about to shoot
-	if state == State.ATTACK and _reaction_timer > 0.0:
-		draw_line(Vector2(14, 0), Vector2(220, 0), Color("EF4444", 0.65), 1.8)
-
-	# Swing arc visual
-	if _swing_visual_timer > 0.0:
-		draw_arc(Vector2.ZERO, 40.0, -0.85, 0.85, 12, Color("F8FAFC", 0.8), 4.0)
-
-	# Shoulders & body
-	var draw_col := Color.WHITE if _hit_flash > 0.0 else body_col
-	draw_circle(Vector2(0, -10), 7.0, draw_col)
-	draw_circle(Vector2(0, 10), 7.0, draw_col)
-	draw_circle(Vector2.ZERO, 12.5, draw_col)
-
-	# Armor rim for Heavy
-	if enemy_type == "heavy" and _hp > 1:
-		draw_arc(Vector2.ZERO, 14.0, 0.0, TAU, 20, Color("F59E0B"), 2.5)
-
-	# Weapon barrel/held item
-	draw_line(Vector2(8, 5), Vector2(21, 5), acc_col, 3.5)
-
-	# Head
-	draw_circle(Vector2(3, 0), 7.5, Color("F1F5F9"))
-	draw_circle(Vector2(5, 0), 4.0, acc_col)
-
-	# Floating alert icon (! or ?)
-	if _alert_timer > 0.0 and _alert_icon != "":
-		var inv := -rotation
-		var offset := Vector2(0, -28).rotated(inv)
-		var badge_col := Color("EF4444") if _alert_icon == "!" else Color("FBBF24")
-		draw_circle(offset, 8.0, badge_col)
-		draw_circle(offset, 3.0, Color.WHITE)
+	if _warn>0 and LevelData.WEAPONS[weapon_id].type=="gun":
+		draw_line(Vector2(18,0),Vector2(minf(490,global_position.distance_to(_target_pos)),0),Color("FF2F63D8"),2.4)
+	if _swing_visual_timer>0:
+		draw_arc(Vector2.ZERO,41,-0.89,0.89,14,Color("F8918F"),4)
+	if boss:
+		draw_arc(Vector2.ZERO,27,0,TAU,8,accent if _shield<=0 else Color("FFFFFF"),4.0 if _shield>0 else 2.0)
+	Ink.person(self,"boss" if boss else enemy_type,body,accent,weapon_id,_step,velocity.length()/220,_recoil,_swing_visual_timer,_hit_flash,_warn)
+	if armor or (enemy_type=="heavy" and _hp>1):
+		for side in [-1,1]:
+			draw_rect(Rect2(-8,15*side-3,15,6),Color("FFE283"))
+			draw_rect(Rect2(-2,15*side-3,3,6),Color("5C3E36"))
+	if _alert_timer>0 and _alert_icon!="":
+		Ink.badge(self,_alert_icon,rotation)

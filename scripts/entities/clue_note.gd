@@ -7,7 +7,7 @@ var _pulse: float = 0.0
 
 func setup(p_data: Dictionary) -> void:
 	clue_data = p_data
-	collected = GameState.discovered_clues.has(clue_data.get("id", ""))
+	collected = false  # A page in the journal still counts towards this attempt.
 	queue_redraw()
 
 func _ready() -> void:

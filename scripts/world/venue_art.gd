@@ -1,0 +1,356 @@
+extends Node2D
+# Everything except animated lights is recorded into the canvas once at load.
+const FONT := preload("res://assets/pink_step/russoone.ttf")
+const PIXEL := preload("res://assets/pink_step/pixelifysans.ttf")
+const Fixtures := preload("res://scripts/world/fixtures.gd")
+const INK := Color("100D1E")
+const MINT := Color("7CE8D5")
+const ROSE := Color("EE86AB")
+const CREAM := Color("FFECDB")
+var data: Dictionary
+var accent: Color
+var edge: Color
+var chapter: int
+var rng := RandomNumberGenerator.new()
+var live := Node2D.new()
+var beat := 0.0
+var cleared := false
+var pulsate := true
+var shadows := true
+var view := Rect2()
+var led: Array[Vector2] = []
+var vents: Array[Vector2] = []
+
+func init(level: Dictionary) -> void:
+	data = level
+	chapter = data.index+1
+	accent = level.palette.wall_trim
+	edge = level.palette.neon
+	if chapter==2:
+		edge = Color("7660DD")
+	if chapter==6:
+		edge = Color("8EA8CD")
+
+func _ready() -> void:
+	shadows = GameState.prefs.shadows
+	live.draw.connect(_lights)
+	queue_redraw()
+
+func animate(t: float,done: bool,lights: bool,center: Vector2) -> void:
+	var changed := cleared!=done or pulsate!=lights or view.get_center().distance_squared_to(center)>3600.0
+	if shadows!=GameState.prefs.shadows:
+		shadows = not shadows
+		get_viewport().render_target_update_mode = SubViewport.UPDATE_ONCE
+		queue_redraw()
+	cleared = done
+	pulsate = lights
+	if lights and int(t*20)!=int(beat*20) or changed:
+		view = Rect2(center-Vector2(572,357),Vector2(1144,714))
+		live.queue_redraw()
+	beat = t
+
+func _draw() -> void:
+	rng.seed = 7307+chapter*43
+	led.clear()
+	vents.clear()
+	_rooftops()
+	draw_rect(Rect2(Vector2.ZERO,data.bounds),data.palette.floor_a)
+	if chapter>=4:
+		var entry: Rect2 = data.safe
+		draw_rect(Rect2(0,entry.position.y,entry.position.x,entry.size.y+12),Color("0B0814"))
+		draw_rect(Rect2(entry.end.x,entry.position.y,data.bounds.x-entry.end.x,entry.size.y+12),Color("0B0814"))
+	for room in data.rooms:
+		_room(room)
+	_brand()
+	for d in data.doors:
+		var center: Vector2 = d.pos+(Vector2.DOWN if d.vertical else Vector2.RIGHT)*d.length*0.5
+		_pool(self,center,74,Color(accent,0.15))
+		var size := Vector2(44,d.length) if d.vertical else Vector2(d.length,44)
+		draw_rect(Rect2(center-size*0.5,size),Color(INK,0.38))
+		for side in [-1,1]:
+			var at: Vector2 = center+(Vector2.RIGHT if d.vertical else Vector2.DOWN)*side*18
+			var v: Vector2 = (Vector2.DOWN if d.vertical else Vector2.RIGHT)*d.length*0.42
+			draw_line(at-v,at+v,Color(edge,0.48),2)
+	for r in data.walls:
+		_shadow(r)
+	for prop in data.props:
+		_shadow(prop.rect)
+	_exit()
+	for r in data.walls:
+		_wall(r)
+	for prop in data.props:
+		Fixtures.paint(self,prop,rng,accent,edge)
+	_scatter()
+
+func _shadow(r: Rect2) -> void:
+	if not shadows:
+		return
+	draw_rect(Rect2(r.position+Vector2(5,8),r.size),Color("0D08175B"))
+	draw_rect(r.grow(6),Color("0D08173F"))
+	draw_rect(r.grow(3),Color("06040C90"))
+
+func _pool(canvas: CanvasItem,at: Vector2,r: float,light: Color) -> void:
+	for i in range(1,11):
+		canvas.draw_circle(at,r*(0.036+i*0.096),Color(light,light.a*0.115))
+
+func _wall(r: Rect2) -> void:
+	draw_rect(r,Color("0E0B18"))
+	draw_rect(r.grow(-2),Color("38263C") if chapter in [1,2,4] else Color("2A2E3F"))
+	draw_rect(r.grow(-4),data.palette.wall)
+	draw_rect(r.grow(-7),Color("161222") if chapter!=6 else Color("0D0E17"))
+	var mid := r.get_center()
+	var hor := r.size.x>r.size.y
+	var span: float = maxf(r.size.x,r.size.y)
+	var across: float = minf(r.size.x,r.size.y)
+	var v := Vector2.RIGHT if hor else Vector2.DOWN
+	var n := v.orthogonal()
+	for d in [-1,1]:
+		var u: Vector2 = mid+n*d*(across*0.5-2)
+		draw_line(u-v*(span*0.5-2),u+v*(span*0.5-2),Color(accent,0.54),2.4)
+	for k in range(0,int(span),76):
+		var pt := mid+v*(k-span*0.5+3)
+		draw_line(pt-n*8,pt+n*8,Color("403245"),3)
+	if span<65:
+		return
+	for i in maxi(1,int(span/192)):
+		var at := mid+v*(i*192.0-span*0.5+minf(span*0.48,75))
+		var tint := accent if rng.randf()>0.29 else edge
+		draw_line(at-v*26,at+v*26,tint.darkened(0.66),9)
+		draw_line(at-v*21,at+v*21,tint,3)
+		_pool(self,at,73,Color(tint,0.125))
+		if rng.randf()<0.34:
+			led.append(at)
+
+func _room(room: Array) -> void:
+	var r: Rect2 = room[0]
+	var pattern: int = room[2]
+	var base: Color = room[3] if room.size()>=4 else data.palette.floor_a
+	if chapter==1 and pattern==2:
+		base = Color("553845")
+	elif chapter==2 and pattern==4:
+		base = Color("251B3F")
+	elif chapter==2:
+		base = Color("342344")
+	elif chapter==3:
+		base = Color("36414D")
+	elif chapter==6:
+		base = base.lerp(Color("10121A"),0.21)
+	if pattern==3:
+		base = base.lerp(accent,0.065)
+	draw_rect(r,base)
+	if pattern==2:
+		for j in range(0,int(r.size.y),16):
+			var start := -rng.randi_range(0,90)
+			var y := r.position.y+j
+			while start<r.size.x:
+				var w := rng.randi_range(77,149)
+				var tile := Rect2(r.position.x+start,y,w-1.55,14.5).intersection(r)
+				var col := base.lightened(rng.randf_range(-0.038,0.058))
+				if tile.has_area():
+					draw_rect(tile,col)
+					draw_line(tile.position,Vector2(tile.end.x,tile.position.y),Color("130D1E62"),1.8)
+				start += w
+	else:
+		var width := 35 if pattern==4 else 56 if pattern==5 else 43
+		for y in range(0,int(r.size.y),width):
+			for x in range(0,int(r.size.x),width):
+				var tile := Rect2(r.position.x+x,r.position.y+y,width,width).intersection(r)
+				var shift := (x/width+y/width)%2
+				var col := base.lightened(rng.randf_range(-0.029,0.014)+shift*0.031)
+				if pattern==4:
+					col = base.lerp(accent if rng.randf()>.54 else edge,rng.randf_range(0.02,0.31))
+				draw_rect(tile,col)
+				draw_rect(tile,Color("110C204D"),false,1.9)
+				if pattern==3 and shift==0:
+					var mid := tile.get_center()
+					draw_arc(mid,6,0,TAU,4,Color(accent,0.14),1.7)
+	if pattern in [2,3,4]:
+		draw_rect(r.grow(-19),Color(accent,0.32),false,2.2)
+		draw_rect(r.grow(-25),Color(accent,0.18),false,1.8)
+	for x in range(32,int(r.size.x),185):
+		var at := r.position+Vector2(x,16)
+		_pool(self,at,161,Color(accent if pattern!=0 else edge,0.14))
+	for i in int(r.get_area()/958):
+		var at := r.position+Vector2(rng.randf()*r.size.x,rng.randf()*r.size.y)
+		var dir := Vector2.from_angle(rng.randf()*TAU)
+		draw_line(at,at+dir*rng.randf_range(1.8,9.0),Color("0A031338") if i%2 else Color("FFDAD913"),1.8)
+	for i in int(r.get_area()/11293):
+		var at := r.position+Vector2(rng.randf()*r.size.x,rng.randf()*r.size.y)
+		var dir := Vector2.from_angle(rng.randf()*TAU)
+		draw_line(at,at+dir*rng.randf_range(4.5,22.0),Color("14122240"),4.0)
+		draw_line(at+dir.orthogonal()*11,at+dir.orthogonal()*11+dir*10,Color("1412222F"),3.5)
+	# Feathered shadows along the edge of each room.
+	for k in 6:
+		draw_rect(r.grow(-3.0-k*6.0),Color("0905120F"),false,7)
+	if pattern!=0 and room[1] not in ["ПАРКЕТ","ГАЛЕРЕЯ","ТАНЦПОЛ","БАНКЕТ","ВОКАЛ","КАБИНЕТ"]:
+		var at := r.get_center()+Vector2(0,r.size.y*0.31)
+		_name(room[1],at,14,Color(CREAM,0.32))
+
+func _name(s: String,p: Vector2,n: int,col: Color,font:=FONT) -> void:
+	draw_string(font,p-Vector2(230,-n*0.34),s,HORIZONTAL_ALIGNMENT_CENTER,460,n,col)
+
+func _brand() -> void:
+	match chapter:
+		1:
+			var center := Vector2(600,389)
+			draw_set_transform(center,-0.102)
+			for d in [98,104]:
+				draw_arc(Vector2.ZERO,d,0.32,PI-0.32,48,Color(ROSE,0.39),2.4)
+				draw_arc(Vector2.ZERO,d,PI+0.32,TAU-0.32,48,Color(ROSE,0.39),2.4)
+			_name("PINK",Vector2(-24,-24),57,Color("E6A3B980"))
+			_name("STEP",Vector2(24,24),55,Color("8FFAE57E"))
+			_star(Vector2(68,-32),13,Color("FFD0D79E"))
+			draw_set_transform(Vector2.ZERO)
+			for y in [139,291,491,643]:
+				for x in [416,532,650,763]:
+					if x==416 and y==643:
+						continue
+					draw_line(Vector2(x-8,y),Vector2(x+8,y),Color(MINT,0.41),2.1)
+					draw_line(Vector2(x,y-8),Vector2(x,y+8),Color(MINT,0.41),2.1)
+			_name("D A N C E    S T U D I O",Vector2(586,80),16,Color(MINT,0.64),PIXEL)
+		2:
+			_name("AFTERGLOW",Vector2(639,98),52,Color("F953B3B0"))
+			_name("G U E S T    L I S T",Vector2(1145,299),20,Color("F391C4A6"),PIXEL)
+			for x in [485,793]:
+				for r in [66,74,80]:
+					draw_arc(Vector2(x,441),r,0,TAU,40,Color("F160C754"),2)
+		3:
+			_name("STARLIGHT",Vector2(707,365),35,Color("BAEAF48A"))
+			_name("A R T I S T    M A N A G E M E N T",Vector2(707,397),13,Color("BBDDE472"),PIXEL)
+			_star(Vector2(545,363),19,Color("90CAE1A3"))
+			for x in range(415,922,62):
+				draw_line(Vector2(x,550),Vector2(x+31,550),Color("83ACCE91"),4)
+		4,5,6:
+			for room in data.rooms:
+				var r: Rect2 = room[0]
+				var center := r.get_center()
+				if room[1]=="БАНКЕТ":
+					for rad in [185,197,212]:
+						draw_arc(center,rad,0,TAU,48,Color(accent,0.34),3)
+					for i in 24:
+						_star(center+Vector2.from_angle(i*PI/12)*197,7,Color(accent,0.72))
+					_name("AURELIA",center,42,Color(accent,0.83))
+				elif room[1]=="ВОКАЛ":
+					_name("PRISM",center-Vector2(0,25),54,Color(edge,0.85))
+					for i in 41:
+						var h := 11.0+19*absf(sin(i*0.52))+11*absf(sin(i*1.41))
+						draw_line(center+Vector2(7*i-140,32-h/2),center+Vector2(7*i-140,32+h/2),Color(accent,0.64),4)
+				elif room[1]=="КАБИНЕТ":
+					center.y += 42
+					for rad in [113,126]:
+						draw_arc(center,rad,0,TAU,48,Color(accent,0.54),2.4)
+					var line := PackedVector2Array()
+					for v in [Vector2(-56,-31),Vector2(-30,-10),Vector2(0,-49),Vector2(30,-10),Vector2(56,-31),Vector2(42,19),Vector2(-42,19),Vector2(-56,-31)]:
+						line.append(center+v)
+					draw_polyline(line,Color(accent,0.66),6)
+					_name("VELVET CROWN",center+Vector2(0,47),19,Color(accent,0.70))
+					for d in data.enemies.slice(-3,-1):
+						var at: Vector2 = d.pos.lerp(d.patrol[1],0.5)
+						draw_rect(Rect2(at-Vector2(73,27),Vector2(146,54)),Color("151622"))
+						draw_rect(Rect2(at-Vector2(71,25),Vector2(142,50)),Color("877152"),false,2)
+						_name("SERVICE",at,14,Color("977D56"),PIXEL)
+
+func _star(pos: Vector2,r: float,color: Color) -> void:
+	var points := PackedVector2Array()
+	for k in 10:
+		points.append(pos+Vector2.UP.rotated(k*PI/5)*r*(1 if k%2==0 else 0.44))
+	draw_colored_polygon(points,color)
+
+func _exit() -> void:
+	var area: Rect2 = data.exit_rect
+	var at := area.get_center()
+	draw_rect(area,Color("71DACD0E"))
+	draw_rect(area,Color("71DACD57"),false,2)
+	for side in [-1,1]:
+		for i in 4:
+			draw_line(Vector2(area.position.x+12+i*10,at.y+side*9),Vector2(area.position.x+6+i*10,at.y),Color("78E0CB57"),2.3)
+	var sign_pos := Vector2(16,at.y) if chapter<4 else Vector2(area.position.x-9,at.y)
+	draw_set_transform(sign_pos,-PI/2)
+	draw_rect(Rect2(-48,-14,96,28),Color("1A3843"))
+	draw_rect(Rect2(-46,-12,92,24),Color(MINT,0.67),false,2)
+	_name("EXIT",Vector2.ZERO,19,MINT,PIXEL)
+	draw_set_transform(Vector2.ZERO)
+	var safe: Rect2 = data.safe
+	if chapter<=3:
+		_name("%02d  /  STAFF ONLY"%chapter,Vector2(179,676 if chapter==1 else 776 if chapter==2 else 507),14,Color(accent,0.71),PIXEL)
+	else:
+		_name("%02d  /  STAFF ONLY"%chapter,safe.get_center()+Vector2(0,52),15,Color(accent,0.63),PIXEL)
+
+func _scatter() -> void:
+	for room in data.rooms:
+		var r: Rect2 = room[0]
+		for n in 3:
+			var center := r.position+Vector2(rng.randf_range(47,r.size.x-47),rng.randf_range(48,r.size.y-48))
+			if n==0:
+				for j in 7:
+					var at := center+Vector2.from_angle(rng.randf()*TAU)*rng.randf_range(1,29)
+					draw_circle(at,rng.randf_range(3,13),Color("13091858"))
+				draw_set_transform(center+Vector2(14,-8),rng.randf()*TAU)
+				draw_rect(Rect2(-8,-5,16,10),Color("97516C"))
+				draw_rect(Rect2(-8,-5,4,10),Color("B5B1BC"))
+				draw_set_transform(Vector2.ZERO)
+			else:
+				for j in rng.randi_range(1,4 if chapter in [1,3] else 2):
+					var pt := center+Vector2.from_angle(rng.randf()*TAU)*rng.randf_range(1,33)
+					draw_set_transform(pt,rng.randf()*PI)
+					draw_rect(Rect2(-7,-8,17,20),Color("13091865"))
+					draw_rect(Rect2(-8,-11,16,20),Color("A78698") if j%2 else Color("968C9C"))
+					for k in 3:
+						draw_rect(Rect2(-5,-7+4*k,10 if k else 6,2),Color("66576E"))
+					draw_set_transform(Vector2.ZERO)
+		if chapter in [2,4]:
+			for n in 55:
+				var at := r.position+Vector2(rng.randf()*r.size.x,rng.randf()*r.size.y)
+				draw_line(at,at+Vector2.from_angle(rng.randf()*TAU)*4,Color(accent if n%3 else edge,0.52),2)
+
+func _rooftops() -> void:
+	draw_rect(Rect2(-1200,-1200,data.bounds.x+2400,data.bounds.y+2400),Color("080610"))
+	for x in range(-980,int(data.bounds.x)+1120,198):
+		for y in range(-920,int(data.bounds.y)+1010,179):
+			var at := Vector2(x,y)
+			var size := Vector2(rng.randf_range(115,178),rng.randf_range(123,157))
+			if Rect2(Vector2.ZERO,data.bounds).encloses(Rect2(at,size)):
+				continue
+			var col := Color("111022") if rng.randf()<0.6 else Color("0E0A1A")
+			draw_rect(Rect2(at,size),col)
+			draw_rect(Rect2(at+Vector2.ONE*5,size-Vector2.ONE*10),Color("171328"),false,4)
+			for s in 7:
+				draw_rect(Rect2(at+Vector2(9+s*14,1),Vector2(10,5)),Color(accent if rng.randf()<0.5 else MINT,rng.randf_range(0.014,0.14)))
+			if rng.randf()>0.59:
+				var vent := at+size*0.5
+				vents.append(vent)
+				draw_rect(Rect2(vent-Vector2(38,38),Vector2(76,76)),Color("1B172A"))
+				draw_circle(vent,31,Color("080610"))
+			else:
+				for j in 6:
+					draw_rect(Rect2(at+Vector2(21,25+12*j),Vector2(size.x-47,6)),Color("1A162C"))
+	for i in 18:
+		var a := Vector2(78*i-375,-240)
+		draw_line(a,Vector2(data.bounds.x+247,i*58-132),Color("151024"),3)
+
+func _lights() -> void:
+	for i in vents.size():
+		var p := vents[i]
+		if not view.has_point(p):
+			continue
+		for j in 4:
+			var v := Vector2.from_angle(beat*0.32+i+j*PI/2)
+			live.draw_line(p,p+v*26,Color("1A1729"),8)
+	var kick := 0.0 if cleared or not pulsate else pow(1-fmod(beat,1.0),2)
+	for i in led.size():
+		if not view.has_point(led[i]):
+			continue
+		var level := 0.55+0.35*sin(i+beat*1.52) if pulsate else 0.68
+		live.draw_circle(led[i],3.3,Color(edge,level))
+	if chapter==2 and not cleared:
+		for i in 6:
+			var x := 396.0+i*96
+			var c := edge if i%2 else accent
+			var sway := (sin(beat*0.47+i)*211) if pulsate else 0.0
+			var pts := PackedVector2Array([Vector2(x-9,37),Vector2(x+9,37),Vector2(x+sway+50,808),Vector2(x+sway-50,808)])
+			live.draw_colored_polygon(pts,Color(c,0.053+kick*0.055))
+			_pool(live,Vector2(x+sway,689),160,Color(c,0.13+kick*0.095))
+	if cleared:
+		live.draw_rect(data.exit_rect,Color("7CE8D52E"))
+		live.draw_rect(data.exit_rect,Color("71EED1"),false,4)
+		live.draw_string(FONT,data.exit_rect.get_center()-Vector2(75,-8),"EXIT",HORIZONTAL_ALIGNMENT_CENTER,150,21,MINT)

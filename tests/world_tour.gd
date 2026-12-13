@@ -1,0 +1,69 @@
+extends SceneTree
+var game
+var state
+var count := 0
+var save_images := false
+var failures := 0
+
+func _initialize() -> void:
+	start.call_deferred()
+
+func wait_frames(n:=4) -> void:
+	for i in n:
+		await process_frame
+
+func shot(tag: String) -> void:
+	await wait_frames(6)
+	if not save_images:
+		return
+	await RenderingServer.frame_post_draw
+	var path := ProjectSettings.globalize_path("res://.godot/flat-"+tag+".png")
+	var err := root.get_texture().get_image().save_png(path)
+	if err!=OK:
+		failures += 1
+	count += 1
+
+func start() -> void:
+	state = root.get_node("GameState")
+	state.use_profile("")
+	state.prefs.source = ""
+	state.prefs.restore_keys()
+	save_images = DisplayServer.get_name()!="headless"
+	for n in range(1,7):
+		state.start_level(n-1)
+		await scene_changed
+		game = current_scene
+		await wait_frames(10)
+		var player: CharacterBody2D = game._player
+		var nav = game._nav_region
+		var viewport: SubViewport = game.get_node("Field/Pixels")
+		print("Chapter ",n," actors ",game._enemies.size()," polygons ",nav.navigation_polygon.get_polygon_count()," pixels ",viewport.size," override ",viewport.size_2d_override," hero at ",player.get_global_transform_with_canvas().origin," zoom ",player._camera.zoom)
+		if game._enemies.size()!=game._total_enemies or player.hp!=4 or state.run.entered or nav.navigation_polygon.get_polygon_count()==0 or viewport.size!=Vector2i(640,360):
+			failures += 1
+		await shot(str(n)+"entry")
+		if not save_images:
+			continue
+		for e in game._enemies:
+			e.set_physics_process(false)
+		player.set_physics_process(false)
+		game.begin_combat()
+		var places := [[Vector2(574,346),Vector2(1022,517)],[Vector2(540,425),Vector2(1100,360)],[Vector2(741,472),Vector2(1100,295)],[Vector2(812,699),Vector2(238,706)],[Vector2(760,591),Vector2(420,582)],[Vector2(848,552),Vector2(909,1024)]]
+		for j in 2:
+			player.global_position = places[n-1][j]
+			player._camera.offset = Vector2.ZERO
+			player._camera.reset_smoothing()
+			player._camera.force_update_scroll()
+			await shot(str(n)+"map"+str(j))
+			if j==0:
+				state.run.mono = true
+				await shot(str(n)+"mono")
+				state.run.mono = false
+	root.get_node("AudioSynth").stop_music()
+	for i in 32:
+		OS.delay_msec(6)
+		await process_frame
+	if failures:
+		print("FAIL ",failures," scenes")
+	else:
+		print("PASS 6 stage starts and ",count," rendered frames")
+	quit(int(failures>0))

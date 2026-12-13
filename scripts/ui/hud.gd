@@ -3,316 +3,513 @@ extends CanvasLayer
 signal restart_requested
 signal menu_requested
 signal pause_toggled(is_paused: bool)
+signal scorecard_continued
 
-var _level_label: Label
-var _hp_label: Label
-var _enemies_label: Label
-var _clues_label: Label
-var _weapon_label: Label
-var _combo_label: Label
-var _prompt_label: Label
-var _curator_panel: PanelContainer
-var _curator_label: Label
-var _curator_timer: float = 0.0
-var _damage_flash: ColorRect
-var _damage_flash_alpha: float = 0.0
+const UI := preload("res://scripts/ui/neon_ui.gd")
+const Campaign := preload("res://scripts/pink_step/campaign.gd")
+const Run := preload("res://scripts/pink_step/run.gd")
+const Ink := UI.INK
+const Milk := UI.MILK
+const Hot := UI.HOT
+const Mint := UI.MINT
+const Gold := UI.GOLD
+const Pink := UI.PINK
+const Muted := UI.MUTED
+const Border := UI.BORDER
+const Dark := Color("100D20EE")
 
-var _clear_banner: PanelContainer
-var _death_overlay: ColorRect
-var _pause_overlay: ColorRect
-
-var _clue_modal: PanelContainer
-var _clue_type_lbl: Label
-var _clue_title_lbl: Label
-var _clue_body_lbl: Label
-var _clue_open: bool = false
+var ui := UI.new()
+var _score_label := Label.new()
+var _scorecard_overlay := UI.new()
+var _pause_overlay := UI.new()
+var _death_overlay := UI.new()
+var _clue_modal := UI.new()
+var _clue_open := false
+var _world
+var _mode := "play"
+var _level := ""
+var _health := 4
+var _capacity := 4
+var _alive := 0
+var _total := 0
+var _found := 0
+var _pages := 0
+var _equipment := "fists"
+var _rounds := -1
+var _combo := 0
+var _prompt := ""
+var _toast := ""
+var _toast_time := 0.0
+var _damage := 0.0
+var _card := {}
+var _clue := {}
+var _waiting := false
+var _notice := 0.0
+var _tiny := 0.0
+var _boss_panel_low := false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_build_ui()
+	ui.name = "Readout"
+	add_child(ui)
+	ui.draw.connect(_draw_status)
+	_score_label.name = "Score"
+	_score_label.position = Vector2(1116,22)
+	_score_label.size = Vector2(107,37)
+	_score_label.add_theme_font_override("font",UI.PIXEL)
+	_score_label.add_theme_font_size_override("font_size",27)
+	_score_label.add_theme_color_override("font_color",Mint)
+	_score_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	add_child(_score_label)
+	for overlay in [_scorecard_overlay,_pause_overlay,_death_overlay,_clue_modal]:
+		add_child(overlay)
+		overlay.hide()
+	_scorecard_overlay.name = "Scorecard"
+	_scorecard_overlay.draw.connect(_draw_card)
+	_pause_overlay.draw.connect(_draw_pause)
+	_death_overlay.draw.connect(_draw_death)
+	_clue_modal.draw.connect(_draw_clue)
 
-func _build_ui() -> void:
-	var root := Control.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(root)
-
-	_damage_flash = ColorRect.new()
-	_damage_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_damage_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_damage_flash.color = Color(0.85, 0.06, 0.12, 0.0)
-	root.add_child(_damage_flash)
-
-	# Top-left status bar
-	var tl_panel := _make_panel(Color(0.05, 0.04, 0.09, 0.84), Color("E0218A"))
-	tl_panel.position = Vector2(18, 16)
-	root.add_child(tl_panel)
-	var tl_box := VBoxContainer.new()
-	tl_box.add_theme_constant_override("separation", 4)
-	tl_panel.add_child(tl_box)
-
-	_level_label = _make_label("01 // PINK STEP", 17, Color("F4A6C1"))
-	tl_box.add_child(_level_label)
-
-	_hp_label = _make_label("ЖИЗНИ: ♥ ♥ ♥ ♥ ♥ (5/5)", 16, Color("FB7185"))
-	tl_box.add_child(_hp_label)
-
-	var stats_row := HBoxContainer.new()
-	stats_row.add_theme_constant_override("separation", 18)
-	tl_box.add_child(stats_row)
-	_enemies_label = _make_label("ВРАГИ: 0", 15, Color("F8FAFC"))
-	_clues_label = _make_label("УЛИКИ: 0/0", 15, Color("FBBF24"))
-	stats_row.add_child(_enemies_label)
-	stats_row.add_child(_clues_label)
-
-	# Top-right combo
-	_combo_label = _make_label("", 28, Color("7CE8D5"))
-	_combo_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_combo_label.offset_left = -260
-	_combo_label.offset_top = 18
-	_combo_label.offset_right = -24
-	_combo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	root.add_child(_combo_label)
-
-	# Top-center curator toast
-	_curator_panel = _make_panel(Color(0.07, 0.05, 0.12, 0.92), Color("7CE8D5"))
-	_curator_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_curator_panel.offset_left = -270
-	_curator_panel.offset_right = 270
-	_curator_panel.offset_top = 18
-	_curator_panel.offset_bottom = 86
-	root.add_child(_curator_panel)
-	_curator_label = _make_label("", 14, Color("E2E8F0"))
-	_curator_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_curator_panel.add_child(_curator_label)
-	_curator_panel.visible = false
-
-	# Stage clear banner
-	_clear_banner = _make_panel(Color(0.04, 0.12, 0.14, 0.9), Color("7CE8D5"))
-	_clear_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_clear_banner.offset_left = -220
-	_clear_banner.offset_right = 220
-	_clear_banner.offset_top = 92
-	_clear_banner.offset_bottom = 136
-	root.add_child(_clear_banner)
-	var clear_lbl := _make_label("ЗАЧИЩЕНО — ИДИТЕ К ЗОНЕ ВЫХОДА", 16, Color("7CE8D5"))
-	clear_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_clear_banner.add_child(clear_lbl)
-	_clear_banner.visible = false
-
-	# Bottom-left weapon & controls
-	var bl_panel := _make_panel(Color(0.05, 0.04, 0.09, 0.86), Color("7CE8D5"))
-	bl_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	bl_panel.offset_left = 18
-	bl_panel.offset_top = -94
-	bl_panel.offset_right = 560
-	bl_panel.offset_bottom = -16
-	root.add_child(bl_panel)
-	var bl_box := VBoxContainer.new()
-	bl_panel.add_child(bl_box)
-	_weapon_label = _make_label("КУЛАКИ // БЛИЖНИЙ БОЙ", 19, Color("F8FAFC"))
-	var help_lbl := _make_label("WASD: Ход  |  ЛКМ: Удар/Выстрел  |  ПКМ: Бросить/Взять  |  E/Пробел: Добить/Улика  |  R: Рестарт", 12, Color("94A3B8"))
-	bl_box.add_child(_weapon_label)
-	bl_box.add_child(help_lbl)
-
-	# Bottom-center interaction prompt
-	_prompt_label = _make_label("", 18, Color("FDE047"))
-	_prompt_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_prompt_label.offset_left = -240
-	_prompt_label.offset_right = 240
-	_prompt_label.offset_top = -138
-	_prompt_label.offset_bottom = -104
-	_prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	root.add_child(_prompt_label)
-
-	# Clue modal
-	_clue_modal = _make_panel(Color(0.06, 0.05, 0.11, 0.96), Color("FBBF24"))
-	_clue_modal.set_anchors_preset(Control.PRESET_CENTER)
-	_clue_modal.offset_left = -280
-	_clue_modal.offset_top = -150
-	_clue_modal.offset_right = 280
-	_clue_modal.offset_bottom = 150
-	_clue_modal.visible = false
-	root.add_child(_clue_modal)
-
-	var clue_vbox := VBoxContainer.new()
-	clue_vbox.add_theme_constant_override("separation", 10)
-	_clue_modal.add_child(clue_vbox)
-	_clue_type_lbl = _make_label("УЛИКА", 13, Color("FBBF24"))
-	_clue_title_lbl = _make_label("Заголовок", 22, Color("F8FAFC"))
-	_clue_body_lbl = _make_label("Текст", 16, Color("CBD5E1"))
-	_clue_body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_clue_body_lbl.custom_minimum_size = Vector2(510, 120)
-	var close_btn := Button.new()
-	close_btn.text = "ЗАКРЫТЬ [E / ПРОБЕЛ]"
-	close_btn.pressed.connect(close_clue_modal)
-	clue_vbox.add_child(_clue_type_lbl)
-	clue_vbox.add_child(_clue_title_lbl)
-	clue_vbox.add_child(_clue_body_lbl)
-	clue_vbox.add_child(close_btn)
-
-	# Death overlay
-	_death_overlay = ColorRect.new()
-	_death_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_death_overlay.color = Color(0.45, 0.02, 0.05, 0.42)
-	_death_overlay.visible = false
-	root.add_child(_death_overlay)
-	var death_lbl := _make_label("ПОГИБЛА\nНАЖМИТЕ [R] ДЛЯ РЕСТАРТА", 34, Color("FEE2E2"))
-	death_lbl.set_anchors_preset(Control.PRESET_CENTER)
-	death_lbl.offset_left = -340
-	death_lbl.offset_right = 340
-	death_lbl.offset_top = -70
-	death_lbl.offset_bottom = 70
-	death_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	death_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_death_overlay.add_child(death_lbl)
-
-	# Pause overlay
-	_pause_overlay = ColorRect.new()
-	_pause_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_pause_overlay.color = Color(0.03, 0.02, 0.06, 0.78)
-	_pause_overlay.visible = false
-	root.add_child(_pause_overlay)
-
-	var pause_box := VBoxContainer.new()
-	pause_box.set_anchors_preset(Control.PRESET_CENTER)
-	pause_box.offset_left = -160
-	pause_box.offset_right = 160
-	pause_box.offset_top = -120
-	pause_box.offset_bottom = 120
-	pause_box.add_theme_constant_override("separation", 12)
-	_pause_overlay.add_child(pause_box)
-
-	var p_title := _make_label("ПАУЗА", 28, Color("F4A6C1"))
-	p_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	pause_box.add_child(p_title)
-
-	var btn_resume := Button.new()
-	btn_resume.text = "ПРОДОЛЖИТЬ"
-	btn_resume.pressed.connect(func(): set_pause_visible(false))
-	pause_box.add_child(btn_resume)
-
-	var btn_restart := Button.new()
-	btn_restart.text = "РЕСТАРТ УРОВНЯ [R]"
-	btn_restart.pressed.connect(func():
-		set_pause_visible(false)
-		restart_requested.emit()
-	)
-	pause_box.add_child(btn_restart)
-
-	var btn_menu := Button.new()
-	btn_menu.text = "В ГЛАВНОЕ МЕНЮ"
-	btn_menu.pressed.connect(func():
-		set_pause_visible(false)
-		menu_requested.emit()
-	)
-	pause_box.add_child(btn_menu)
+func setup(world: Node) -> void:
+	_world = world
 
 func _process(delta: float) -> void:
-	if _damage_flash_alpha > 0.0:
-		_damage_flash_alpha = maxf(0.0, _damage_flash_alpha - delta * 1.4)
-		_damage_flash.color = Color(0.85, 0.06, 0.12, _damage_flash_alpha)
-	if _curator_timer > 0.0:
-		_curator_timer -= delta
-		if _curator_timer <= 0.0:
-			_curator_panel.visible = false
+	if not _world:
+		return
+	if _mode=="play":
+		_toast_time -= delta
+		_damage = maxf(0,_damage-delta*4.2)
+		_tiny += delta
+		ui.queue_redraw()
+	else:
+		_notice += delta
+		_top().queue_redraw()
 
-func _unhandled_input(event: InputEvent) -> void:
-	if _clue_open and (event.is_action_pressed("interact") or event.is_action_pressed("pause")):
-		close_clue_modal()
+func _top() -> UI:
+	match _mode:
+		"pause","settings": return _pause_overlay
+		"dead": return _death_overlay
+		"clue": return _clue_modal
+		"score": return _scorecard_overlay
+	return ui
+
+func _change(next: String) -> void:
+	_mode = next
+	_notice = 0
+	_clue_open = next=="clue"
+	ui.visible = next=="play"
+	_score_label.visible = ui.visible
+	_pause_overlay.visible = next in ["pause","settings"]
+	_scorecard_overlay.visible = next=="score"
+	_clue_modal.visible = _clue_open
+	_death_overlay.visible = next=="dead"
+	_top().changed()
+	get_tree().paused = next in ["pause","settings","score","clue"]
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if next=="play" else Input.MOUSE_MODE_VISIBLE
+	if next!="dead" and next!="score":
+		pause_toggled.emit(next!="play")
+
+func _input(event: InputEvent) -> void:
+	if not _world or _waiting:
+		return
+	_world._player.observe_input(event)
+	if _mode=="settings" and _pause_overlay.capturing(event):
 		get_viewport().set_input_as_handled()
 		return
-	if event.is_action_pressed("pause") and not _death_overlay.visible:
-		set_pause_visible(not _pause_overlay.visible)
+	var k := UI.code(event)
+	if event.is_action_pressed("restart") and _mode!="settings":
+		_action("restart")
+		return
+	if _mode=="play":
+		if event.is_action_pressed("pause") or event is InputEventJoypadButton and event.pressed and event.button_index==JOY_BUTTON_START:
+			get_viewport().set_input_as_handled()
+			set_pause_visible(true)
+		return
+	if k==KEY_ESCAPE:
 		get_viewport().set_input_as_handled()
+		match _mode:
+			"pause","clue": _change("play")
+			"settings": _change("pause")
+			"dead","score": _action("menu")
+		return
+	if _mode=="clue" and event.is_action_pressed("interact"):
+		get_viewport().set_input_as_handled()
+		close_clue_modal()
+		return
+	if _mode=="score":
+		if k in [KEY_1,KEY_2,KEY_3]:
+			_action("perk_"+str(k-KEY_1))
+			return
+		if k==KEY_TAB:
+			_action("reroll")
+			return
+	if _mode=="dead" and k in [KEY_ENTER,KEY_SPACE]:
+		_action("restart")
+		return
+	var command := _top().command(event)
+	if command:
+		_action(command)
 
-func set_level_info(code: String, level_name: String) -> void:
-	_level_label.text = "%s // %s" % [code, level_name.to_upper()]
+func _action(id: String) -> void:
+	get_viewport().set_input_as_handled()
+	if _mode=="settings":
+		if id=="done":
+			_change("pause")
+		else:
+			_pause_overlay.option_click(id)
+		return
+	if id.begins_with("perk_"):
+		if _mode=="score" and GameState.run.offers:
+			GameState.run.pick(id.trim_prefix("perk_").to_int())
+			_scorecard_overlay.changed()
+			AudioSynth.play_sfx("pickup")
+		return
+	match id:
+		"restart","menu","continue","home":
+			_waiting = true
+			get_tree().paused = false
+			match id:
+				"restart": restart_requested.emit()
+				"menu": menu_requested.emit()
+				"continue": scorecard_continued.emit()
+				"home": GameState.go_to_main_menu("home")
+		"resume": _change("play")
+		"options": _change("settings")
+		"reroll":
+			if _mode=="score" and GameState.run.reroll():
+				_scorecard_overlay.changed()
+				AudioSynth.play_sfx("clue")
+		"palette": GameState.run.toggle_palette()
 
-func set_hp(hp_val: int, max_hp: int) -> void:
-	var hearts := ""
-	for i in range(max_hp):
-		hearts += "♥ " if i < hp_val else "♡ "
-	_hp_label.text = "ЖИЗНИ: %s(%d/%d)" % [hearts, hp_val, max_hp]
-	if hp_val <= 1:
-		_hp_label.add_theme_color_override("font_color", Color("EF4444"))
-	elif hp_val <= 2:
-		_hp_label.add_theme_color_override("font_color", Color("FBBF24"))
-	else:
-		_hp_label.add_theme_color_override("font_color", Color("FB7185"))
+func set_level_info(code: String,level_name: String) -> void:
+	_level = code+"   /   "+level_name.to_upper()
+
+func set_hp(hp_val: int,max_hp: int) -> void:
+	_health = hp_val
+	_capacity = max_hp
 
 func flash_damage() -> void:
-	_damage_flash_alpha = 0.34
-	_damage_flash.color = Color(0.85, 0.06, 0.12, _damage_flash_alpha)
+	_damage = 1.0
 
-func set_enemies_remaining(alive: int, total: int) -> void:
-	_enemies_label.text = "ВРАГИ: %d/%d" % [alive, total]
-	_clear_banner.visible = (alive == 0 and total > 0)
+func set_enemies_remaining(alive: int,total: int) -> void:
+	_alive = alive
+	_total = total
 
-func set_clues_count(found: int, total: int) -> void:
-	_clues_label.text = "УЛИКИ: %d/%d" % [found, total]
+func set_clues_count(found: int,total: int) -> void:
+	_found = found
+	_pages = total
 
-func set_weapon(weapon_id: String, ammo: int) -> void:
-	var data: Dictionary = LevelData.WEAPONS.get(weapon_id, LevelData.WEAPONS["fists"])
-	var wname: String = data.get("name", weapon_id).to_upper()
-	if data.get("type", "melee") == "gun":
-		_weapon_label.text = "%s // ПАТРОНЫ: %d" % [wname, ammo]
-	else:
-		_weapon_label.text = "%s // БЛИЖНИЙ БОЙ" % wname
+func set_weapon(weapon_id: String,ammo: int) -> void:
+	_equipment = weapon_id
+	_rounds = ammo
 
-func set_combo(combo: int) -> void:
-	if combo > 1:
-		_combo_label.text = "x%d КОМБО!" % combo
-	else:
-		_combo_label.text = ""
+func set_score(value: int) -> void:
+	_score_label.text = "%06d"%value
+
+func set_combo(value: int) -> void:
+	_combo = value
 
 func set_prompt(txt: String) -> void:
-	_prompt_label.text = txt
+	_prompt = txt
 
-func show_curator_toast(msg: String, duration: float = 6.5) -> void:
-	_curator_label.text = msg
-	_curator_panel.visible = true
-	_curator_timer = duration
+func show_curator_toast(msg: String,duration:=2.9) -> void:
+	_toast = msg
+	_toast_time = duration
 
 func show_clue_modal(data: Dictionary) -> void:
-	_clue_open = true
-	_clue_type_lbl.text = "УЛИКА // " + str(data.get("type", ""))
-	_clue_title_lbl.text = str(data.get("title", ""))
-	_clue_body_lbl.text = str(data.get("body", ""))
-	_clue_modal.visible = true
-	get_tree().paused = true
+	_clue = data
+	_change("clue")
 
 func close_clue_modal() -> void:
-	_clue_open = false
-	_clue_modal.visible = false
-	if not _pause_overlay.visible:
-		get_tree().paused = false
+	if _clue_open:
+		_change("play")
 
 func show_death() -> void:
-	_death_overlay.visible = true
+	_change("dead")
 
 func set_pause_visible(vis: bool) -> void:
-	_pause_overlay.visible = vis
-	get_tree().paused = vis
-	pause_toggled.emit(vis)
+	_change("pause" if vis else "play")
 
-func _make_panel(bg: Color, border: Color) -> PanelContainer:
-	var p := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.border_color = border
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(4)
-	sb.content_margin_left = 14
-	sb.content_margin_right = 14
-	sb.content_margin_top = 10
-	sb.content_margin_bottom = 10
-	p.add_theme_stylebox_override("panel", sb)
-	return p
+func show_scorecard(score: int,rank: String,clear_time: float,max_combo: int,clues: int,total: int) -> void:
+	_card = {"score":score,"rank":rank,"time":clear_time,"peak":max_combo,"clues":clues,"total":total}
+	_change("score")
 
-func _make_label(txt: String, size: int, col: Color) -> Label:
-	var l := Label.new()
-	l.text = txt
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", col)
-	return l
+# Keep the target visible at the top of the room. Use a wider release
+# margin so camera shake cannot flip the panel between edges each frame.
+func _boss_near_top() -> bool:
+	if _world._alarm<0:
+		return false
+	var target: Vector2 = _world._boss.get_global_transform_with_canvas().origin
+	var area := Rect2(275,-38,730,247)
+	if _boss_panel_low:
+		area = area.grow(48)
+	return area.has_point(target)
+
+func _draw_status() -> void:
+	if not _world or _mode!="play":
+		return
+	var r := GameState.run
+	var player: CharacterBody2D = _world._player
+	var mint := Milk if r.mono else Mint
+	var pink := Milk if r.mono else Pink
+	ui.slab(20,18,260,80,Dark)
+	ui.slab(20,97,176,4,Hot,2)
+	for i in _capacity:
+		ui.heart(44+i*38,31,_health>i)
+	ui.text("%02d / %02d"%[_total-_alive,_total],264,50,16,Milk,1)
+	if _world.surrender:
+		ui.text("ОРУЖИЕ НА ПОЛУ",36,83,16,mint)
+	else:
+		ui.text(str(LevelData.WEAPONS[_equipment].name).to_upper(),36,83,17,Milk,-1,UI.FACE,173)
+		ui.text("%02d"%_rounds if _rounds>=0 else "∞",253,84,24,mint if _rounds else Hot,1)
+	if player._attack_cooldown>0:
+		ui.bar(40,97,153*clampf(player._attack_cooldown/float(LevelData.WEAPONS[_equipment].cooldown),0,1),4,Gold)
+	ui.slab(982,18,262,80,Dark)
+	ui.slab(1132,98,113,4,mint,2)
+	ui.text("$%d"%r.wallet,1006,48,18,Gold,-1,UI.FACE,84)
+	ui.bar(1097,32,2,20,Border)
+	ui.star(1116,42,9,mint)
+	_score_label.add_theme_color_override("font_color",mint)
+	ui.text("УЛИКИ    %d/%d"%[_found,_pages],1004,82,16,Milk)
+	ui.text(UI.clock(r.elapsed),1220,83,21,Milk,1,UI.PIXEL)
+	if r.needed:
+		ui.slab(941,112,293,35,Ink)
+		ui.text("×2   $%d     Ещё %d без ран"%[r.stake*2,r.needed],1212,136,16,Gold,1)
+	if _combo>1 and not _world._exit_active:
+		var y := 204 if r.needed else 161
+		ui.draw_set_transform(Vector2(1204,y),-0.07)
+		ui.text("×%d"%_combo,3,5,60,Ink,1)
+		ui.text("×%d"%_combo,0,0,60,Hot if _combo>=5 else pink,1)
+		ui.bar(-150,11,157,9,Ink)
+		ui.bar(-147,13,151*r.remaining/r.window(),5,mint)
+		ui.draw_set_transform(Vector2.ZERO)
+	var perk: String = r.next_perk if not r.entered else r.perks[0] if r.perks else ""
+	if perk:
+		ui.slab(21,114,146,27,Ink,6)
+		ui.text(Run.PERKS[perk][0],37,133,15,pink)
+	_boss_panel_low = _boss_near_top()
+	var show_toast := _toast_time>0 and not _toast.is_empty()
+	if show_toast:
+		var toast_y := 581 if _boss_panel_low else 20
+		ui.slab(312,toast_y,644,41,Dark)
+		ui.text(_toast,640,toast_y+27,16,pink,0,UI.FACE,605)
+	if _world._alarm>=0:
+		var boss = _world._boss
+		if _boss_panel_low:
+			ui.draw_set_transform(Vector2(-118,566))
+		ui.slab(425,69,411,57,Ink)
+		ui.text("ЗАЩИТА" if boss._shield>0 else Campaign.TARGETS[r.chapter-1].to_upper(),450,93,17,Gold if boss._shield>0 else Milk)
+		var width := 218.0/int(boss.max_health)
+		for i in boss.max_health:
+			ui.slab(590+i*width,82,width-5,10,(Gold if boss._shield>0 else Hot) if i<boss._hp else Border,3)
+		ui.text("СТИРАНИЕ КОПИИ    %.1f с"%_world._alarm if _world._alarm>0 else "КОПИЯ СТЁРТА",640,116,15,pink,0)
+		if _boss_panel_low:
+			ui.draw_set_transform(Vector2.ZERO)
+	if _world._pulse>0:
+		var hint := ["ВЫЙДИ ИЗ КРУГА","УЙДИ С ЛИНИИ","ДВИГАЙСЯ ПО ДИАГОНАЛИ","ОСТАНЬСЯ В ЦЕНТРЕ","УЙДИ ОТ ДВУХ ИМПУЛЬСОВ","ВЫЙДИ ИЗ КРУГА"]
+		var origin := Vector2(730,649) if _boss_panel_low else Vector2(476,136)
+		ui.slab(origin.x,origin.y,315,29,Ink)
+		ui.text(hint[r.chapter-1],origin.x+164,origin.y+20,14,Gold,0)
+	if r.entered and not _world._exit_active:
+		ui.slab(20,560,248,60,Dark)
+		var title := "ВОСЕМЬ СЧЁТОВ" if not r.kills else "СМЕНЫ  %d   /   +$%d"%[r.moves,r.banked]
+		if r.rush>0:
+			title = "КУРАЖ   ×2     %.1f"%r.rush
+		elif r.charge==8:
+			title = GameState.prefs.label("rush")+"    КУРАЖ   ×2"
+		ui.text(title,41,585,16,mint if r.charge==8 or r.rush>0 else pink)
+		for i in 8:
+			var active := r.rush*(8.0/(6.0 if "loop" in r.perks else 4.0))>i or r.charge>i
+			ui.slab(38+i*26,597,20,10,mint if active else Border,3)
+	if r.chapter==2 and not _world._exit_active:
+		var lane := int(floor(_world._beat+0.2))%4
+		if _boss_panel_low:
+			ui.draw_set_transform(Vector2(-484,-142))
+		ui.slab(504,650,258,40,Dark)
+		for i in 4:
+			ui.slab(522+i*19,664,13,11,mint if lane==i and _world.on_beat() else Border,3)
+		ui.text("В ТАКТ   +60   ×%d"%r.beat_kills,610,676,15,mint if _world.on_beat() else Muted)
+		if _boss_panel_low:
+			ui.draw_set_transform(Vector2.ZERO)
+	ui.slab(20,630,249,62,Dark)
+	ui.text(_level,41,654,15,pink)
+	ui.text(_objective(),39,680,16,Milk,-1,UI.FACE,215)
+	_map_readout()
+	if not r.entered:
+		ui.slab(297,631 if r.chapter!=2 else 596,689,55,Dark)
+		var key := GameState.prefs
+		ui.text("%s%s%s%s   Ход     %s   Обзор     %s   Удар     %s   Пауза"%[key.label("move_up"),key.label("move_left"),key.label("move_down"),key.label("move_right"),key.label("look_ahead"),key.label("strong"),"ESC"],645,664 if r.chapter!=2 else 629,16,Milk,0,UI.FACE,652)
+	var prompt := _prompt
+	if _world._final_open and _equipment=="fists" and _world._boss._hp>0 and player.position.distance_to(_world._boss.position)<137.0:
+		prompt = GameState.prefs.label("strong")+"    Сильный удар по боссу"
+	if prompt:
+		var y := 536 if not r.entered and r.chapter==2 else 571 if not r.entered else 599
+		if _boss_panel_low:
+			y = 280 if show_toast else 581
+		var w := clampf(UI.FACE.get_string_size(prompt,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+60.0,182,568)
+		ui.slab(640-w/2,y,w,40,Dark)
+		ui.slab(640-w/2,y,8,40,mint)
+		ui.text(prompt,646,y+26,18,mint,0,UI.FACE,w-26)
+	var p: Vector2 = player.pointer
+	if player._pad_aim:
+		p = player.get_global_transform_with_canvas().origin+player._stick*248
+	var hit: float = _world._hit_confirm
+	for i in 4:
+		var v := Vector2.RIGHT.rotated(PI/2*i+(PI/4 if hit>0.1 else 0.0))
+		ui.draw_line(p+v*4,p+v*14,Ink,5)
+		ui.draw_line(p+v*5,p+v*13,Hot if hit>0.1 else Milk,2)
+	ui.draw_circle(p,1.9,Hot)
+
+func _objective() -> String:
+	var r := GameState.run
+	if _world._exit_active:
+		return "Вернись к выходу"
+	if not r.entered:
+		return "Войди в здание"
+	if _world._final_open:
+		return "Цель   /   "+Campaign.TARGETS[r.chapter-1] if _world._boss._hp>0 else "Охрана    %d"%_alive
+	if r.chapter in [3,5] and r.terminals<2:
+		return ("Дело" if r.chapter==3 else "Дорожки")+"   %d из 2"%r.terminals
+	if r.mix==3 and r.consoles<2:
+		return "Пульты    %d из 2"%r.consoles
+	return "Охрана    %d / %d"%[r.kills,_total-int(_world._level_data.last_group)]
+
+func _radar(p: Vector2) -> Vector2:
+	var bounds: Vector2 = _world._bounds
+	return Vector2(1160,629)+(p-bounds*0.5)*minf(166/bounds.x,115/bounds.y)
+
+func _map_readout() -> void:
+	var r := GameState.run
+	ui.bar(1065,561,188,134,Dark)
+	ui.bar(1065,561,48,3,Mint)
+	for wall in _world._level_data.walls:
+		ui.draw_rect(Rect2(_radar(wall.position),_radar(wall.end)-_radar(wall.position)),Color("73647C"))
+	for door in _world._gates:
+		ui.draw_circle(_radar(door.get_frame_center()),3.7,Hot if door.locked else Mint)
+	for guard in _world._enemies:
+		if guard.sleeping or guard.state==guard.State.DEAD:
+			continue
+		if r.mix==1 and guard.position.distance_to(_world._player.position)>205:
+			continue
+		ui.draw_circle(_radar(guard.position),4.0 if guard.boss else 2.7,Gold if guard.boss else Hot)
+	for obj in get_tree().get_nodes_in_group("pickups"):
+		if obj.weapon_id in ["tape","console","terminal"]:
+			var at := _radar(obj.position)
+			var c := Mint if obj.weapon_id=="terminal" else Pink if obj.weapon_id=="tape" else Gold
+			ui.draw_arc(at,4.5,0,TAU,6,c,2.2)
+	for clue in get_tree().get_nodes_in_group("clues"):
+		if not clue.collected:
+			ui.draw_rect(Rect2(_radar(clue.position)-Vector2(2,3),Vector2(4,6)),Gold)
+	if _world._exit_active:
+		ui.draw_arc(_radar(_world._exit_rect.get_center()),6.5+sin(_tiny*6),0,TAU,13,Mint,2.1)
+	var here := _radar(_world._player.position)
+	ui.draw_circle(here,5,Ink)
+	ui.draw_circle(here,3.5,Mint)
+	if r.job:
+		var status: String = ["","РАНЫ    %d"%r.wounds,"СМЕНЫ   %d / %d"%[r.moves,5+r.job_level(2)],"КОПИЯ   "+("ЕСТЬ" if r.papers else "НЕ НАЙДЕНА")][r.job]
+		if _world._exit_active and r.job_complete():
+			status = "КОНТРАКТ    +$%d"%r.job_fee(r.job)
+		ui.slab(1033,518,211,33,Ink,7)
+		ui.text(status,1228,540,14,Mint if r.job_complete() else Pink,1)
+	if r.mix or r.wager_live or r.wager_armed:
+		ui.slab(1026,478,216,33,Ink,7)
+		var item := "ПУЛЬТЫ  %d/2"%r.consoles if r.mix==3 else "ДЕМО   %d/3"%r.tapes if r.mix==2 else "ЗАТМЕНИЕ" if r.mix==1 else ""
+		ui.text(item+("    A   +$600" if r.wager_live else "    A   −$300" if r.wager_armed else ""),1226,500,14,Gold,1)
+
+func _draw_pause() -> void:
+	var c := _pause_overlay
+	c.buttons.clear()
+	if _mode=="settings":
+		c.options()
+		return
+	c.panel(372,122,536,472,Mint)
+	c.text("ПАУЗА",640,215,53,Milk,0)
+	c.text(_level,640,252,18,Pink,0)
+	c.button("resume","ПРОДОЛЖИТЬ",432,287,408,52,true)
+	c.button("restart",GameState.prefs.label("restart")+"   /   ЗАНОВО",432,353,408,48)
+	c.button("options","НАСТРОЙКИ",432,415,408,48)
+	c.button("menu","В МЕНЮ",432,477,408,48)
+	c.text("F2    /    Палитра       F11    /    Полный экран",640,568,15,Muted,0)
+
+func _draw_death() -> void:
+	var c := _death_overlay
+	c.buttons.clear()
+	c.panel(272,167,736,381,Hot)
+	c.text("ЕЩЁ ОДИН ДУБЛЬ",640,275,49,Hot,0)
+	c.text("%s     /     %02d ИЗ %02d     /     ×%d"%[_level,_total-_alive,_total,_world._max_combo],640,330,19,Milk,0)
+	c.button("restart",GameState.prefs.label("restart")+"    НАЧАТЬ ЗАНОВО",339,381,345,55,true)
+	c.button("menu","В МЕНЮ",716,381,209,55)
+	c.text("В кошельке    $%d"%GameState.run.wallet,640,493,19,Gold,0)
+
+func _draw_clue() -> void:
+	var c := _clue_modal
+	c.buttons.clear()
+	c.panel(205,126,870,468,Gold)
+	c.text("УЛИКА   /   "+_clue.type,257,194,18,Mint)
+	c.text(_clue.title,255,267,37,Pink,-1,UI.FACE,768)
+	c.para(_clue.body,258,320,758,21)
+	c.button("resume",GameState.prefs.label("interact")+"   /   ЗАКРЫТЬ",251,494,334,48,true)
+
+func _draw_card() -> void:
+	var c := _scorecard_overlay
+	var r := GameState.run
+	c.buttons.clear()
+	c.panel(105,34,1070,652,Mint)
+	c.text(_level,152,87,22,Mint,-1,UI.PIXEL)
+	c.text(Campaign.CLEAR[r.chapter-1].to_upper(),148,142,45,Milk,-1,UI.FACE,548)
+	c.text("НОВЫЙ РЕКОРД" if r.new_record else "РАНГ",919,88,19,Gold,0)
+	c.draw_set_transform(Vector2(915,244),-0.09)
+	c.text(_card.rank,-8,8,175,Hot,0)
+	c.text(_card.rank,0,0,175,Pink,0)
+	c.draw_set_transform(Vector2.ZERO)
+	c.text("%06d ОЧКОВ"%_card.score,919,290,26,Milk,0)
+	c.text("B  %d   /   A  %d   /   A+  %d   /   S  %d"%[r.b_goal(),r.a_goal(),r.plus_goal(),r.s_goal()],919,320,15,Muted,0)
+	c.text("Без ран или со сменой приёма    /    A+  1    S  3",919,342,14,Muted,0)
+	var rows := [
+		["Время боя   /   макс. комбо",UI.clock(_card.time,true)+"    ×%d"%_card.peak],
+		["Ранения   /   улики","%d   /   %d из %d"%[r.wounds,_card.clues,_card.total]],
+		["Смены   /   кураж   /   контракт","%d   /   %d   /   $%d"%[r.moves,r.shows,r.paid_job]],
+		["Заработано   /   кошелёк","$%d   /   $%d"%[r.earned,r.wallet]]]
+	for i in rows.size():
+		c.text(rows[i][0],151,187+i*40,18,Muted)
+		c.text(rows[i][1],663,187+i*40,19,Mint if i==3 else Milk,1)
+		c.bar(152,199+i*40,511,1,Border)
+	var receipt := "Копия спасена" if r.papers else "Копия стёрта"
+	if r.wager_live:
+		receipt += "    /    "+("Пари +$600" if r.wager_return else "Пари проиграно")
+	if r.paid_mix:
+		receipt += "    /    Режим +$%d"%r.paid_mix
+	if r.earned_badges:
+		receipt += "    /    Новые награды"
+	c.text(receipt,151,356,16,Gold)
+	# Continue is always first and does not require buying or picking anything.
+	c.button("continue","ДАЛЬШЕ    /    СЮЖЕТ",149,596,306,51,true)
+	c.button("restart",GameState.prefs.label("restart")+"    ЕЩЁ РАЗ",480,596,207,51)
+	c.button("home","КВАРТИРА",710,596,203,51)
+	c.button("menu","В МЕНЮ",936,596,174,51)
+	if not r.offers:
+		var perk: Array = Run.PERKS[r.next_perk]
+		c.bar(151,410,962,139,UI.PANEL)
+		c.text("СЛЕДУЮЩИЙ ЗАХОД    /    "+perk[0],178,463,25,Mint)
+		c.text(perk[1],178,511,19,Milk)
+		c.star(1054,478,30,Pink)
+		return
+	c.text("ПЕРК НА СЛЕДУЮЩИЙ ЗАХОД",151,413,21)
+	c.text("Можно пропустить",534,412,16,Muted)
+	if r.wallet>=r.price():
+		c.button("reroll","TAB    СМЕНИТЬ   −$%d"%r.price(),852,381,260,41,false,Gold,16)
+	for i in r.offers.size():
+		var id: String = r.offers[i]
+		var info: Array = Run.PERKS[id]
+		var x := 151+i*327
+		var active := c.zone("perk_"+str(i),Rect2(x,435,309,130))
+		var accent := Gold if id in Run.RARE else Mint if active else Pink
+		c.bar(x,435,309,130,Color("392641") if active else UI.PANEL)
+		c.bar(x,435,309,4,accent)
+		c.text("%d    %s"%[i+1,info[0]],x+17,475,22,accent)
+		if id in Run.RARE:
+			c.text("РЕДКИЙ",x+292,474,13,Gold,1)
+		elif r.matched(id):
+			c.heart(x+256,450,true)
+		c.para(info[1],x+17,505,279,16,Milk)

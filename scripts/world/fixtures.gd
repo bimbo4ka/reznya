@@ -1,0 +1,118 @@
+extends RefCounted
+const DARK := Color("120F20")
+const LIGHT := Color("DDD0BA")
+
+static func paint(c: Node2D,data: Dictionary,rng: RandomNumberGenerator,pink: Color,mint: Color) -> void:
+	var r: Rect2 = data.rect
+	var vertical := r.size.y>r.size.x
+	var w := maxf(r.size.x,r.size.y)
+	var h := minf(r.size.x,r.size.y)
+	var base: Color = data.get("color",Color("594556"))
+	c.draw_set_transform(r.get_center(),PI*0.5 if vertical else 0.0)
+	c.draw_rect(Rect2(-w/2,-h/2,w,h),DARK)
+	c.draw_rect(Rect2(3-w/2,3-h/2,w-6,h-6),base.darkened(0.25))
+	c.draw_rect(Rect2(3-w/2,2-h/2,w-6,3),base.lightened(0.12))
+	match data.label:
+		"ЛАВКА","VIP-ДИВАН":
+			var n := maxi(2,roundi(w/43))
+			var width := (w-10)/n
+			var seat := Color("833E5B") if data.label=="VIP-ДИВАН" else Color("795062")
+			for i in n:
+				var at := Vector2(6-w/2+width*i,8-h/2)
+				c.draw_rect(Rect2(at,Vector2(width-2,h-14)),seat)
+				c.draw_rect(Rect2(at+Vector2.ONE*3,Vector2(width-8,h-20)),seat.lightened(0.14))
+				c.draw_circle(at+Vector2(width-2,h-14)*0.5,2,seat)
+			c.draw_rect(Rect2(-w/2+2,-h/2+2,w-4,7),seat.lightened(0.29))
+			if rng.randf()>0.35:
+				c.draw_rect(Rect2(-w*0.28,-h*0.42,23,h*0.7),Color("29233D"))
+				c.draw_rect(Rect2(-w*0.28+2,-h*0.4,6,h*0.65),mint.darkened(0.53))
+		"АРХИВ","ШКАФЧИКИ","ВИНОТЕКА","ГАРДЕРОБ":
+			for x in range(6,int(w)-13,19):
+				var left := x-w/2
+				c.draw_rect(Rect2(left,4-h/2,17,h-8),Color("33283D"))
+				c.draw_rect(Rect2(left+1,6-h/2,14,h-15),base.lightened(0.04))
+				if data.label=="ШКАФЧИКИ":
+					c.draw_rect(Rect2(left+3,h/2-9,10,3),pink if x==25 else Color("968B9C"))
+				elif data.label=="ВИНОТЕКА":
+					c.draw_circle(Vector2(left+7,0),6,Color("201D26"))
+					c.draw_circle(Vector2(left+7,0),3,Color("AB6163"))
+				else:
+					for j in 3:
+						var v := Color("7C6176").lerp(mint,rng.randf()*0.44) if j else LIGHT.darkened(0.3)
+						c.draw_rect(Rect2(left+1+j*5,5-h/2,4,h-16+rng.randi_range(-2,3)),v)
+		"КОФЕ","БАР":
+			c.draw_rect(Rect2(5-w/2,5-h/2,w-10,h-10),Color("704654"))
+			c.draw_line(Vector2(5-w/2,h/2-3),Vector2(w/2-5,h/2-3),pink,4)
+			for i in int(w/17):
+				var pt := Vector2(-w/2+10+i*16,rng.randi_range(-6,6))
+				c.draw_circle(pt,6,DARK)
+				c.draw_circle(pt-Vector2.ONE*1.2,4,LIGHT if i%3 else mint)
+				c.draw_circle(pt-Vector2.ONE*1.2,3,Color("472733"))
+		"ЗЕРКАЛО","ГРИМЁРКА":
+			c.draw_rect(Rect2(2-w/2,2-h/2,w-4,h*0.66),Color("547F94"))
+			for i in range(10,int(w)-12,21):
+				var pos := Vector2(i-w/2,0)
+				c.draw_line(pos-Vector2(6,-3),pos+Vector2(6,-4),Color("8BD6DD"),3)
+				c.draw_circle(pos+Vector2(1,-h/2+2),4,Color("FFDB90"))
+			if h>26:
+				for i in 7:
+					c.draw_rect(Rect2(rng.randf_range(10-w/2,w/2-10),h/2-12,5,8),pink if i%2 else LIGHT)
+		"ПУЛЬТ","СЕРВЕР":
+			var audio: bool = data.label=="ПУЛЬТ"
+			c.draw_rect(Rect2(3-w/2,3-h/2,w-6,h-6),Color("171627"))
+			for x in range(8,int(w)-6,9):
+				var pos := Vector2(x-w/2,0)
+				c.draw_line(pos-Vector2(0,h/2-7),pos+Vector2(0,h/2-7),Color("544F65"),3)
+				c.draw_rect(Rect2(pos.x-2,h/2-8,5,4),mint if (x/9)%3 else Color("F23744"))
+				c.draw_rect(Rect2(pos.x-3,rng.randf_range(8-h/2,h/2-12),6,3),LIGHT if audio else pink)
+		"БАНКЕТ":
+			var radius := h*0.54
+			for i in 6:
+				var seat := Vector2.RIGHT.rotated(i*PI/3)*radius
+				c.draw_circle(seat,13,DARK)
+				c.draw_circle(seat,10,Color("894352"))
+			c.draw_circle(Vector2.ZERO,radius,Color("4A1829"))
+			c.draw_arc(Vector2.ZERO,radius-3,0,TAU,28,pink,3)
+			for i in 6:
+				var plate := Vector2.RIGHT.rotated(i*PI/3)*(radius-15)
+				c.draw_circle(plate,9,LIGHT)
+				c.draw_circle(plate,6,Color("AF998E"))
+				c.draw_circle(plate+Vector2(8,7),3,Color("F3CE98"))
+			c.draw_circle(Vector2.ZERO,12,Color("D99B5D"))
+			c.draw_circle(Vector2(-3,-3),5,Color("FAEDAC"))
+		"КОЛОНКИ","УСТАНОВКА":
+			var n := maxi(2,int(w/h))
+			for i in n:
+				var pt := Vector2(-w/2+(i+0.5)*w/n,0)
+				c.draw_circle(pt,h*0.43,DARK)
+				c.draw_arc(pt,h*0.34,0,TAU,18,pink.darkened(0.30),3)
+				c.draw_circle(pt,h*0.19,Color("534360"))
+			if data.label=="УСТАНОВКА":
+				for side in [-1,1]:
+					c.draw_circle(Vector2(side*39,-24),15,Color("DDA153"))
+					c.draw_circle(Vector2(side*39,-24),4,Color("674443"))
+		"КОЛОННА","ЛИФТ","КОФР","СЕЙФ":
+			c.draw_rect(Rect2(6-w/2,6-h/2,w-12,h-12),Color("222132"))
+			c.draw_rect(Rect2(6-w/2,6-h/2,w-12,h-12),Color("727086"),false,2)
+			if data.label=="ЛИФТ":
+				c.draw_line(Vector2(0,5-h/2),Vector2(0,h/2-5),pink,4)
+			else:
+				c.draw_rect(Rect2(-6,-2,12,4),pink)
+		_:
+			# Reception desks have a monitor, a low keyboard, loose paperwork,
+			# or a headset. They are intentionally low cover.
+			c.draw_rect(Rect2(2-w/2,3-h/2,w-4,h-6),Color("724A54") if data.label=="СТОЛ" else Color("55526A"))
+			c.draw_rect(Rect2(3-w/2,3-h/2,w-6,3),pink)
+			c.draw_rect(Rect2(-20,6-h/2,40,11),DARK)
+			c.draw_rect(Rect2(-18,12-h/2,36,3),mint)
+			c.draw_rect(Rect2(-14,4,28,10),DARK)
+			for i in 6:
+				c.draw_rect(Rect2(-12+4*i,6,2,6),Color("98949C"))
+			for i in 3:
+				var pt := Vector2(-w*0.33+rng.randf_range(-4,4),rng.randf_range(-4,4))
+				c.draw_rect(Rect2(pt-Vector2(8,9),Vector2(16,18)),Color("D6B8B1"))
+				for j in 3:
+					c.draw_line(pt+Vector2(-5,-6+j*4),pt+Vector2(4,-6+j*4),Color("926F86"),1)
+			c.draw_circle(Vector2(w*0.34,5),7,LIGHT)
+			c.draw_circle(Vector2(w*0.34,5),4,Color("543547"))
+	c.draw_set_transform(Vector2.ZERO)

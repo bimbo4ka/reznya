@@ -1,0 +1,183 @@
+extends SceneTree
+
+var state
+var audio
+var profile := "user://vc_ui_%s_%s.cfg"%[OS.get_process_id(),Time.get_ticks_usec()]
+var fails := 0
+var checks := 0
+var graphics := false
+
+func _initialize() -> void:
+	start.call_deferred()
+
+func _finalize() -> void:
+	if FileAccess.file_exists(profile):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(profile))
+
+func check(result: bool,what: String) -> void:
+	checks += 1
+	if not result:
+		print("FAIL ",what)
+		fails += 1
+
+func wait_frames(n:=4) -> void:
+	for i in n:
+		await process_frame
+
+func shot(id: String) -> void:
+	if not graphics:
+		return
+	await RenderingServer.frame_post_draw
+	var path := ProjectSettings.globalize_path("res://.godot/ui-"+id+".png")
+	check(root.get_texture().get_image().save_png(path)==OK,"screenshot "+id)
+
+func press(key: Key) -> void:
+	for down in [true,false]:
+		var event := InputEventKey.new()
+		event.physical_keycode = key
+		event.keycode = key
+		event.pressed = down
+		root.push_input(event,true)
+	await wait_frames()
+
+func click(id: String) -> void:
+	check(id in current_scene.buttons,"control "+id)
+	if id not in current_scene.buttons:
+		return
+	var at: Vector2 = current_scene.buttons[id].get_center()
+	for down in [true,false]:
+		var ev := InputEventMouseButton.new()
+		ev.position = at
+		ev.global_position = ev.position
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = down
+		root.push_input(ev,true)
+	await wait_frames()
+
+func is_page(id: String) -> void:
+	check(current_scene.get("page")==id,"expected "+id+" actual "+str(current_scene.get("page")))
+	await shot(id)
+
+func start() -> void:
+	state = root.get_node("GameState")
+	audio = root.get_node("AudioSynth")
+	state.use_profile(profile)
+	state.prefs.source = ""
+	state.prefs.restore_keys()
+	graphics = DisplayServer.get_name()!="headless"
+	state.go_to_main_menu()
+	await wait_frames(8)
+	await is_page("menu")
+	check(audio._current_track=="lobby" and audio._music_player.stream.loop,"looping theme")
+	await press(KEY_TAB)
+	await is_page("chapters")
+	await press(KEY_DOWN)
+	check(current_scene.cursor==3,"cassette grid")
+	await press(KEY_ESCAPE)
+	await click("help")
+	await is_page("help")
+	await press(KEY_ESCAPE)
+	await click("settings")
+	await is_page("settings")
+	await click("key_look_ahead")
+	await press(KEY_P)
+	check(state.prefs.capture=="look_ahead","refuse duplicate")
+	await press(KEY_Z)
+	check(state.prefs.bound.look_ahead==KEY_Z,"new binding")
+	await click("restore")
+	check(state.prefs.bound.look_ahead==KEY_SHIFT,"default shift")
+	await click("palette")
+	check(state.run.mono,"mono button")
+	await press(KEY_F2)
+	check(not state.run.mono,"F2")
+	await press(KEY_ESCAPE)
+	await press(KEY_ENTER)
+	check(state.current_cutscene_id=="CS_01" and current_scene.name=="CutsceneScreen","story entry")
+	await wait_frames(16)
+	await shot("intro")
+	await press(KEY_ENTER)
+	check(current_scene.index==1,"advance")
+	await press(KEY_LEFT)
+	check(current_scene.index==0,"previous page")
+	await press(KEY_ESCAPE)
+	check(current_scene.name=="World" and state.current_level_index==0,"skip intro to game")
+	await press(KEY_ESCAPE)
+	check(paused and current_scene._hud._mode=="pause","pause")
+	await shot("pause")
+	await press(KEY_ESCAPE)
+	check(not paused,"resume")
+	state.go_to_main_menu("home")
+	await wait_frames(8)
+	await is_page("home")
+	await press(KEY_1)
+	await is_page("closet")
+	await click("wear_sport")
+	check(state.run.look=="daily","can't overdraw")
+	state.run.wallet = 6200
+	await click("wear_sport")
+	check(state.run.look=="sport" and state.run.wallet==4950,"purchase once")
+	await click("wear_sport")
+	check(state.run.wallet==4950,"wear owned")
+	await click("room")
+	await press(KEY_2)
+	await is_page("phone")
+	await click("job_2")
+	await click("wager")
+	await click("mix")
+	check(state.run.mix==1 and state.run.job==2 and state.run.wager_armed,"contract, wager and mix")
+	await click("messages")
+	await is_page("messages")
+	await press(KEY_ESCAPE)
+	await click("awards")
+	await is_page("awards")
+	await press(KEY_ESCAPE)
+	await press(KEY_ESCAPE)
+	await press(KEY_3)
+	await is_page("journal")
+	await press(KEY_LEFT)
+	check(current_scene.diary==6 and "replay_film" not in current_scene.buttons,"journal wraps, hides spoilers")
+	state.run.finds = 4095
+	state.run.cleared = 63
+	state.run.found(0)
+	await wait_frames(2)
+	await shot("full")
+	await click("bonus")
+	await is_page("bonus")
+	await press(KEY_ESCAPE)
+	for n in range(1,7):
+		await press(KEY_RIGHT)
+		await click("replay_film")
+		check(state.replay and current_scene.name=="CutsceneScreen","replay chapter "+str(n))
+		var size: int = current_scene.frames.size()
+		for i in size:
+			if graphics:
+				await wait_frames(11)
+				await shot("scene-%d-%d"%[n,i])
+			if n==6 and i==2:
+				check(audio._current_track=="sirens","siren cue")
+			await press(KEY_ENTER)
+		check(current_scene.get("page")=="journal" and current_scene.diary==n and audio._current_track=="lobby","return to diary")
+	await press(KEY_ESCAPE)
+	await press(KEY_TAB)
+	await press(KEY_5)
+	check(current_scene.page=="home" and state.run.chapter==5,"load cassette in apartment")
+	await shot("home2")
+	await press(KEY_4)
+	check(state.current_level_index==4 and current_scene.name=="World","leave apartment")
+	check(state.run.look=="sport" and state.run.job==2 and state.run.mix==1 and state.run.wager_armed,"persistent choices")
+	state.go_to_main_menu()
+	await wait_frames(8)
+	await shot("resume")
+	await press(KEY_TAB)
+	await press(KEY_6)
+	check(state.current_level_index==5 and current_scene.name=="World","direct start chapter 6")
+	audio.stop_music()
+	audio.scene_cue()
+	for s in audio.get_children():
+		if s.has_method("stop"):
+			s.stop()
+	for i in 32:
+		OS.delay_msec(6)
+		await process_frame
+	print("PASS " if fails==0 else "FAIL ",checks," checks, title to game, settings, apartment, archive, finale replays")
+	quit(int(fails>0))

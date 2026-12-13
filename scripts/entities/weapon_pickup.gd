@@ -27,6 +27,7 @@ func launch(dir: Vector2, speed: float = 880.0, by_player: bool = true) -> void:
 	monitoring = false
 
 func _ready() -> void:
+	add_to_group("pickups")
 	collision_layer = 16 # Layer 5: Pickups
 	collision_mask = 0
 	var shape := CircleShape2D.new()
@@ -38,50 +39,55 @@ func _ready() -> void:
 		ammo = LevelData.WEAPONS[weapon_id].get("ammo", -1)
 
 func _physics_process(delta: float) -> void:
-	_pulse += delta * 4.5
+	_pulse += delta*4.5
+	queue_redraw()
 	if not is_thrown:
-		queue_redraw()
 		return
-
-	rotation += delta * 18.0
+	rotation += delta*18
 	var space := get_world_2d().direct_space_state
-	var from_pos := global_position
-	var to_pos := from_pos + throw_velocity * delta
-
-	# Raycast against walls (1), enemies (4) or player (2), doors (8)
-	var mask := 1 | 8 | (4 if thrown_by_player else 2)
-	var query := PhysicsRayQueryParameters2D.create(from_pos, to_pos, mask)
-	query.collide_with_areas = true
-	query.collide_with_bodies = true
-	var hit := space.intersect_ray(query)
-	if not hit.is_empty():
-		var collider: Object = hit["collider"]
-		global_position = hit["position"] - throw_velocity.normalized() * 6.0
-		if collider.has_method("kick_open"):
-			collider.kick_open(throw_velocity.normalized())
-			throw_velocity *= 0.45
-			_stop_throw()
-			return
+	var mask := 1 | 8 | 32 | 64 | (4 if thrown_by_player else 2)
+	var dir := throw_velocity.normalized()
+	var left := throw_velocity.length()*delta
+	var excluded: Array[RID] = []
+	# Consume only the unspent part of this tick on the far side of a pane.
+	while left>0.01:
+		var to := global_position+dir*left
+		var q := PhysicsRayQueryParameters2D.create(global_position,to,mask,excluded)
+		q.hit_from_inside = true
+		var hit := space.intersect_ray(q)
+		if hit.is_empty():
+			global_position = to
+			break
+		var collider: Object = hit.collider
+		if collider.has_method("shatter"):
+			excluded.append(hit.rid)
+			left = maxf(0,left-global_position.distance_to(hit.position))*0.6
+			global_position = hit.position
+			collider.shatter(dir)
+			throw_velocity *= 0.6
+			continue
+		global_position = hit.position-dir*6
+		if collider.has_meta("door_root"):
+			collider.get_meta("door_root").kick_open(dir,thrown_by_player,true)
 		elif collider.has_method("apply_knockdown") and thrown_by_player:
-			if weapon_id == "mirror_shard":
-				collider.take_hit(2, throw_velocity.normalized(), true, "thrown")
+			if weapon_id=="mirror_shard" or ("vinyl" in GameState.run.perks and collider.enemy_type=="bouncer" and not collider.boss):
+				if collider.take_hit(2,dir,true,"thrown"):
+					_world.register_combo_kill("throw")
 			else:
-				collider.apply_knockdown(throw_velocity.normalized(), 3.2)
+				collider.apply_knockdown(dir,3.2)
 			AudioSynth.play_sfx("melee_hit")
-			if _world and _world.has_method("emit_noise"):
-				_world.emit_noise(global_position, 220.0)
-			_stop_throw()
-			return
+			_world.trigger_hitstop(0.036,3.2)
+		elif collider.has_method("take_damage") and not thrown_by_player:
+			collider.take_damage(1,dir)
 		else:
-			AudioSynth.play_sfx("door_kick", 0.15, -4.0)
-			if _world and _world.has_method("emit_noise"):
-				_world.emit_noise(global_position, 180.0)
-			_stop_throw()
-			return
-
-	global_position = to_pos
-	throw_velocity = throw_velocity.move_toward(Vector2.ZERO, 1500.0 * delta)
-	if throw_velocity.length() < 90.0:
+			AudioSynth.play_sfx("door_kick",0.15,-4)
+			_world.spark(global_position,-dir,5)
+		if _world:
+			_world.emit_noise(global_position,215)
+		_stop_throw()
+		return
+	throw_velocity = throw_velocity.move_toward(Vector2.ZERO,1470.0*delta)
+	if throw_velocity.length()<90:
 		_stop_throw()
 
 func _stop_throw() -> void:
@@ -91,15 +97,33 @@ func _stop_throw() -> void:
 	queue_redraw()
 
 func get_display_label() -> String:
+	match weapon_id:
+		"console": return "Включить пульт"
+		"terminal": return "Извлечь дело" if GameState.run.chapter==3 else "Забрать дорожку"
+		"tape": return "Забрать демо"
 	var data: Dictionary = LevelData.WEAPONS.get(weapon_id, {})
 	var base: String = data.get("name", weapon_id)
 	if data.get("type", "melee") == "gun":
-		return "%s (%d)" % [base, ammo]
-	return base
+		return "Взять   /   %s   %d" % [base, ammo]
+	return "Взять   /   "+base
 
 func _draw() -> void:
 	var data: Dictionary = LevelData.WEAPONS.get(weapon_id, LevelData.WEAPONS["pistol"])
 	var col: Color = data.get("color", Color.WHITE)
+	if weapon_id in ["tape","console","terminal"]:
+		var flag := Color("4CEEDA") if weapon_id=="terminal" else Color("F977AF") if weapon_id=="tape" else Color("FED264")
+		draw_circle(Vector2.ZERO,21.0,Color(flag,0.35 if highlighted else 0.15))
+		draw_arc(Vector2.ZERO,22+2*sin(_pulse),0,TAU,6,flag,3.0)
+		draw_rect(Rect2(-15,-10,30,21),Color("110E1E"))
+		draw_rect(Rect2(-13,-8,26,16),flag)
+		draw_rect(Rect2(-11,-5,22,10),Color("2E2848"))
+		if weapon_id=="tape":
+			for side in [-1,1]:
+				draw_circle(Vector2(side*6,0),3,flag)
+		else:
+			for x in [-8,-2,4]:
+				draw_rect(Rect2(x,-3,4,6),flag)
+		return
 	var glow_alpha := 0.28 + 0.16 * sin(_pulse)
 	if highlighted:
 		draw_circle(Vector2.ZERO, 20.0, Color(1.0, 1.0, 1.0, 0.25))

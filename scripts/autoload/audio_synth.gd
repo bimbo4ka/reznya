@@ -8,25 +8,116 @@ var _sfx_players: Array[AudioStreamPlayer] = []
 var _music_player: AudioStreamPlayer
 var _current_track: String = ""
 
+# Local bus for the half-second shock. Muting and filters stay off the Master bus.
+const STUDIO_BUS := &"Pink Step"
+var _filter := AudioEffectLowPassFilter.new()
+var _bus := -1
+var _space: Array[AudioStreamPlayer2D] = []
+var _room := AudioEffectReverb.new()
+var _beat_player := AudioStreamPlayer.new()
+var _scene_player := AudioStreamPlayer.new()
+var _output_latency := 0.0
+var _refresh_at := 0
+var _heartbeat := 0.0
+var _music_gain := 0.0
+var _effect_gain := 0.0
+var _muted_room := false
+
+func mix_levels(music: int, effects: int) -> void:
+	_music_gain = linear_to_db(maxf(0.00001,music/100.0))
+	_effect_gain = linear_to_db(maxf(0.00001,effects/100.0))
+	_beat_player.volume_db = -13.5+_music_gain
+	set_muffled(_muted_room)
+
+func ambience(large: bool,rush: bool,low: bool,delta: float) -> void:
+	_room.room_size = 0.65 if large else 0.31
+	_room.wet = 0.092 if large else 0.038
+	_heartbeat -= delta
+	if low and _heartbeat<=0.0:
+		_heartbeat = 0.68
+		play_sfx("pulse",0.023,-7)
+	if rush and _current_track=="side_a" and not _beat_player.playing:
+		_beat_player.play()
+	elif not rush:
+		_beat_player.stop()
+
+func spatial(id: String,pan: float,level: float) -> void:
+	if id not in _sfx_streams:
+		return
+	var center := get_viewport().get_visible_rect().get_center()
+	for player in _space:
+		if not player.playing:
+			player.position = center+Vector2.RIGHT*pan*center.x
+			player.stream = _sfx_streams[id]
+			player.volume_db = level-4.0+_effect_gain
+			player.pitch_scale = randf_range(0.946,1.054)
+			player.play()
+			return
+	play_sfx(id,0.06,level)
+
+
+func shock(amount: float) -> void:
+	if _bus<0:
+		return
+	var strength := smoothstep(0.0,0.83,amount)
+	_filter.cutoff_hz = lerpf(18500.0,750.0,pow(strength,0.28))
+	AudioServer.set_bus_effect_enabled(_bus,0,amount>0.0)
+	AudioServer.set_bus_volume_db(_bus,-5.5*strength)
+
 func _ready() -> void:
+	_bus = AudioServer.bus_count
+	AudioServer.add_bus()
+	AudioServer.set_bus_name(_bus,STUDIO_BUS)
+	AudioServer.add_bus_effect(_bus,_filter)
+	_room.dry = 1.0
+	_room.wet = 0.0
+	AudioServer.add_bus_effect(_bus,_room)
+	for i in 16:
+		var player := AudioStreamPlayer2D.new()
+		player.bus = STUDIO_BUS
+		player.max_distance = 4096
+		player.panning_strength = 1.6
+		add_child(player)
+		_space.append(player)
+	_beat_player.bus = STUDIO_BUS
+	_beat_player.volume_db = -13.5
+	add_child(_beat_player)
+	_scene_player.bus = STUDIO_BUS
+	add_child(_scene_player)
+	shock(0)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for i in range(10):
 		var p := AudioStreamPlayer.new()
+		p.bus = STUDIO_BUS
 		p.volume_db = -4.0
 		add_child(p)
 		_sfx_players.append(p)
 
 	_music_player = AudioStreamPlayer.new()
 	_music_player.volume_db = -10.0
+	_music_player.bus = STUDIO_BUS
 	add_child(_music_player)
 
 	_build_sfx()
 	_build_music_loops()
+	_beat_player.stream = _music_streams["pink_step"]
 
 func _build_sfx() -> void:
-	_sfx_streams["pistol"] = _make_gunshot(0.16, 480.0, 90.0, 0.85)
-	_sfx_streams["shotgun"] = _make_gunshot(0.28, 300.0, 55.0, 1.0)
-	_sfx_streams["smg"] = _make_gunshot(0.09, 620.0, 140.0, 0.65)
+	_sfx_streams["crack"] = _foley(0.29,0)
+	_sfx_streams["cry"] = _foley(0.32,1)
+	_sfx_streams["gasp"] = _foley(0.43,2)
+	_sfx_streams["memory"] = _make_chime(1.45,[329.63,493.88,659.25,622.25,493.88])
+	_sfx_streams["sms"] = _make_chime(0.42,[880.0,1174.66])
+	_sfx_streams["payout"] = _make_chime(0.71,[440.0,554.37,659.25,880.0,1108.7])
+	_sfx_streams["tile"] = _make_impact(0.079,360.0,94.0,0.31)
+	_sfx_streams["wood"] = _make_impact(0.124,209.0,59.0,0.45)
+	_sfx_streams["pulse"] = _make_impact(0.34,88.0,42.0,0.78)
+	_sfx_streams["thump"] = _make_impact(0.27,131.0,43.0,0.86)
+	_sfx_streams["pistol"] = _make_gunshot(0.36, 420.0, 79.0, 0.89)
+	_sfx_streams["shotgun"] = _make_gunshot(0.49, 280.0, 53.0, 1.0)
+	_sfx_streams["smg"] = _make_gunshot(0.215, 610.0, 104.0, 0.73)
+	_sfx_streams["shock"] = _make_impact(0.38,119.0,31.0,0.98)
+	_sfx_streams["splash"] = _make_splash()
 	_sfx_streams["melee_swing"] = _make_whoosh(0.11, 420.0, 140.0)
 	_sfx_streams["melee_hit"] = _make_impact(0.14, 150.0, 50.0, 0.9)
 	_sfx_streams["execute"] = _make_impact(0.22, 120.0, 38.0, 1.0)
@@ -42,10 +133,11 @@ func _build_sfx() -> void:
 	_sfx_streams["glass_break"] = _make_glass_shatter(0.28)
 
 func _build_music_loops() -> void:
-	# Three short pulsing synthwave loops (4 bars / ~3.6-4.0s seamless loop)
+	_music_streams["side_a"] = preload("res://assets/pink_step/side_a.ogg")
+	for id in ["after_hours","carbon","gilded","take_07","crown","sirens","lobby"]:
+		_music_streams[id] = load("res://assets/pink_step/"+id+".ogg")
+	# Extra percussion layer for the first chapter.
 	_music_streams["pink_step"] = _make_synth_loop(124.0, [110.0, 110.0, 130.81, 146.83, 110.0, 110.0, 164.81, 146.83], true)
-	_music_streams["afterglow"] = _make_synth_loop(132.0, [98.0, 98.0, 116.54, 130.81, 98.0, 146.83, 130.81, 116.54], true)
-	_music_streams["starlight"] = _make_synth_loop(118.0, [82.41, 82.41, 98.0, 82.41, 110.0, 98.0, 73.42, 82.41], false)
 
 func play_sfx(sfx_name: String, pitch_jitter: float = 0.08, volume_offset_db: float = 0.0) -> void:
 	if not _sfx_streams.has(sfx_name):
@@ -54,14 +146,22 @@ func play_sfx(sfx_name: String, pitch_jitter: float = 0.08, volume_offset_db: fl
 		if not p.playing:
 			p.stream = _sfx_streams[sfx_name]
 			p.pitch_scale = randf_range(1.0 - pitch_jitter, 1.0 + pitch_jitter)
-			p.volume_db = -4.0 + volume_offset_db
+			p.volume_db = -4.0 + volume_offset_db + _effect_gain
 			p.play()
 			return
 	# Fallback if all busy
 	_sfx_players[0].stream = _sfx_streams[sfx_name]
 	_sfx_players[0].pitch_scale = randf_range(1.0 - pitch_jitter, 1.0 + pitch_jitter)
-	_sfx_players[0].volume_db = -4.0 + volume_offset_db
+	_sfx_players[0].volume_db = -4.0 + volume_offset_db + _effect_gain
 	_sfx_players[0].play()
+
+# Keep the last cutscene cue out of the next screen when a page is skipped.
+func scene_cue(id: String="") -> void:
+	_scene_player.stop()
+	if _sfx_streams.has(id):
+		_scene_player.stream = _sfx_streams[id]
+		_scene_player.volume_db = -9.0+_effect_gain
+		_scene_player.play()
 
 func play_music(track_id: String) -> void:
 	if track_id == "":
@@ -73,10 +173,28 @@ func play_music(track_id: String) -> void:
 		return
 	_current_track = track_id
 	_music_player.stream = _music_streams[track_id]
-	_music_player.volume_db = -10.0
+	set_muffled(false)
 	_music_player.play()
 
+# Use the audible beat even after pausing, resizing or looping the club track.
+func sync_beats(fallback: float,bpm: float) -> float:
+	if not _music_player.playing or DisplayServer.get_name()=="headless" or OS.has_feature("movie"):
+		return fallback
+	var now := Time.get_ticks_msec()
+	if now>=_refresh_at:
+		_output_latency = AudioServer.get_output_latency()
+		_refresh_at = now+1500
+	var seconds := _music_player.get_playback_position()+AudioServer.get_time_since_last_mix()-_output_latency
+	var measured := maxf(0.0,seconds*bpm/60.0)
+	return fallback+wrapf(measured-fallback,-64.0,64.0)
+
+func set_muffled(active: bool) -> void:
+	_muted_room = active
+	_music_player.volume_db = (-20.0 if active else -10.0)+_music_gain
+
 func stop_music() -> void:
+	_beat_player.stop()
+	_room.wet = 0.0
 	_current_track = ""
 	_music_player.stop()
 
@@ -103,14 +221,37 @@ func _make_gunshot(dur: float, f_start: float, f_end: float, punch: float) -> Au
 	var samples := PackedFloat32Array()
 	samples.resize(count)
 	var phase := 0.0
-	for i in range(count):
-		var t := float(i) / float(count)
-		var env := pow(1.0 - t, 2.2)
-		var freq := lerpf(f_start, f_end, pow(t, 0.35))
-		phase += TAU * freq / SAMPLE_RATE
-		var body := sin(phase) * exp(-t * 14.0) * punch
-		var noise := randf_range(-1.0, 1.0) * env * 0.75
-		samples[i] = clampf((body + noise) * 0.85, -1.0, 1.0)
+	var rumble := 0.0
+	var smooth := 0.0
+	var early := int(SAMPLE_RATE*0.054)
+	var late := int(SAMPLE_RATE*0.091)
+	for i in count:
+		var t := float(i)/SAMPLE_RATE
+		var u := t/dur
+		var noise := randf_range(-1.0,1.0)
+		smooth = lerpf(smooth,noise,0.29)
+		rumble = lerpf(rumble,noise,0.064)
+		phase += TAU*(f_end+(f_start-f_end)*exp(-t*102.0))/SAMPLE_RATE
+		var attack := (noise-smooth)*1.46*exp(-t*116.0)
+		var thud := (sin(phase)*0.87+rumble*1.6)*exp(-u*7.2)
+		var air := (noise*0.29+smooth*1.53)*exp(-u*5.0)
+		var room := samples[i-early]*0.28 if i>=early else 0.0
+		if i>=late:
+			var click := sin(t*TAU*2750.0)+sin(t*TAU*1865.0)
+			room += samples[i-late]*0.16+click*0.085*exp(-float(i-late)/330.0)
+		samples[i] = tanh((attack+thud+air)*1.41+room)*punch*(1.0-smoothstep(0.67,1.0,u))
+	return _pack_wav(samples)
+
+func _make_splash() -> AudioStreamWAV:
+	var samples := PackedFloat32Array()
+	samples.resize(int(0.24*SAMPLE_RATE))
+	var wet := 0.0
+	var phase := 0.0
+	for i in samples.size():
+		var t := float(i)/samples.size()
+		wet = lerpf(wet,randf_range(-1.0,1.0),0.42)
+		phase += TAU*(160.0+sin(37.0*t)*125.0)/SAMPLE_RATE
+		samples[i] = (0.31*sin(phase)+wet*(0.65+0.35*cos(82.0*t)))*pow(1.0-t,2.0)
 	return _pack_wav(samples)
 
 func _make_impact(dur: float, f_start: float, f_end: float, punch: float) -> AudioStreamWAV:
@@ -239,3 +380,36 @@ func _make_synth_loop(bpm: float, bass_notes: Array, bright_lead: bool) -> Audio
 
 		samples[i] = clampf(bass + kick + hat + lead, -0.95, 0.95)
 	return _pack_wav(samples, true)
+
+
+# Short synthetic effort sounds. A noise source excites a pair of formants.
+func _foley(duration: float,kind: int) -> AudioStreamWAV:
+	var count := int(duration*SAMPLE_RATE)
+	var samples := PackedFloat32Array()
+	samples.resize(count)
+	var noise := RandomNumberGenerator.new()
+	noise.seed = 2309+kind
+	var phase := 0.0
+	var a := 0.0
+	var b := 0.0
+	var prev_a := 0.0
+	var prev_b := 0.0
+	for i in count:
+		var t := float(i)/count
+		var hiss := noise.randf_range(-1.0,1.0)
+		var env := smoothstep(0.0,0.064,t)*pow(1.0-t,1.6)
+		if kind==0:
+			samples[i] = (hiss*0.74+sin(t*647.0)*0.31)*pow(1.0-fmod(t*4.0,1.0),3.3)*(1.0-t)
+			continue
+		var pitch := (244.0 if kind==2 else 146.0)*(1.0+0.32*sin(6.1*t)-t*0.52)
+		phase = fmod(phase+pitch/SAMPLE_RATE,1.0)
+		var excitation := pow(phase,7.0)+hiss*(0.027+t*0.17)
+		var f1 := 570.0+sin(t*4.3)*228.0
+		var next_a := excitation+1.91*cos(TAU*f1/SAMPLE_RATE)*a-0.914*prev_a
+		var next_b := excitation+1.86*cos(TAU*(1370.0-t*325.0)/SAMPLE_RATE)*b-0.87*prev_b
+		prev_a = a
+		prev_b = b
+		a = next_a
+		b = next_b
+		samples[i] = tanh((a*0.17+b*0.09)*env*0.87)
+	return _pack_wav(samples)

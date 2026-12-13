@@ -1,46 +1,121 @@
 extends Node
 
-var current_level_index: int = 0
-var current_cutscene_id: String = "CS_01"
-var discovered_clues: Dictionary = {} # clue_id -> Dictionary
-var unlocked_level: int = 2 # All 3 prototype levels accessible in level select; progression advances naturally too
-var use_isometric: bool = true
-
+const Run := preload("res://scripts/pink_step/run.gd")
+const Prefs := preload("res://scripts/pink_step/preferences.gd")
+const Campaign := preload("res://scripts/pink_step/campaign.gd")
 const SCENE_MAIN_MENU := "res://scenes/ui/main_menu.tscn"
 const SCENE_WORLD := "res://scenes/world/world.tscn"
-const SCENE_WORLD_ISO := "res://scenes/world/world_iso.tscn"
 const SCENE_CUTSCENE := "res://scenes/ui/cutscene_screen.tscn"
 
-func start_new_campaign() -> void:
+var current_level_index := 0
+var current_cutscene_id := "CS_01"
+var discovered_clues: Dictionary = {}
+var unlocked_level := Campaign.COUNT-1
+var prefs := Prefs.new()
+var run: Run
+var menu_page := "menu"
+var replay := false
+var journal_page := 1
+var closing := false
+var profile := Run.PROFILE
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	get_tree().auto_accept_quit = false
+	prefs.open()
+	prefs.apply(get_window(),prefs.fullscreen)
+	use_profile(profile)
+
+func _notification(what: int) -> void:
+	if what==NOTIFICATION_WM_CLOSE_REQUEST:
+		close_game()
+
+func close_game() -> void:
+	if closing:
+		return
+	closing = true
+	get_viewport().set_input_as_handled()
+	get_tree().paused = true
+	Engine.time_scale = 1.0
+	AudioSynth.stop_music()
+	AudioSynth.scene_cue()
+	# Let the mixer finish the last block before unloading Vorbis streams.
+	await get_tree().create_timer(0.15,true,false,true).timeout
+	get_tree().quit()
+
+func _exit_tree() -> void:
+	prefs.close()
+
+func use_profile(path: String) -> void:
+	profile = path
+	run = Run.new(profile)
+	current_level_index = run.chapter-1
 	discovered_clues.clear()
+	for n in Campaign.COUNT:
+		var notes := Campaign.notes(n+1)
+		for i in notes.size():
+			if run.has_page(n+1,i):
+				discovered_clues[notes[i].id] = notes[i]
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and prefs.capture.is_empty():
+		var key: Key = event.physical_keycode if event.physical_keycode else event.keycode
+		if key==KEY_F11:
+			prefs.change("fullscreen")
+			prefs.apply(get_window(),true)
+		elif key==KEY_F2:
+			run.toggle_palette()
+		else:
+			return
+		get_viewport().set_input_as_handled()
+
+func start_new_campaign() -> void:
+	# Experience the story from the beginning without wiping the album.
 	current_level_index = 0
 	play_cutscene("CS_01")
 
-func start_level(index: int) -> void:
-	var levels := LevelData.get_levels()
-	current_level_index = clampi(index, 0, levels.size() - 1)
-	if current_level_index > unlocked_level:
-		unlocked_level = current_level_index
-	get_tree().change_scene_to_file(SCENE_WORLD_ISO if use_isometric else SCENE_WORLD)
+func prepare_run(index: int) -> void:
+	var armed := run.wager_armed
+	var queued := run.next_perk
+	var monochrome := run.mono
+	current_level_index = clampi(index,0,LevelData.get_levels().size()-1)
+	run = Run.new(profile)
+	run.choose(current_level_index+1)
+	run.next_perk = queued
+	run.wager_armed = armed
+	run.mono = monochrome
 
-func play_cutscene(cutscene_id: String) -> void:
+func start_level(index: int) -> void:
+	prepare_run(index)
+	get_tree().paused = false
+	get_tree().change_scene_to_file(SCENE_WORLD)
+
+func play_cutscene(cutscene_id: String,from_journal:=false) -> void:
+	get_tree().paused = false
+	replay = from_journal
 	current_cutscene_id = cutscene_id
 	AudioSynth.stop_music()
 	get_tree().change_scene_to_file(SCENE_CUTSCENE)
 
-func go_to_main_menu() -> void:
+func go_to_main_menu(page: String="menu") -> void:
+	get_tree().paused = false
+	menu_page = page
 	AudioSynth.stop_music()
+	if run.entered or run.settled:
+		prepare_run(current_level_index)
 	get_tree().change_scene_to_file(SCENE_MAIN_MENU)
 
-func start_iso_prototype() -> void:
-	AudioSynth.stop_music()
-	get_tree().change_scene_to_file(SCENE_WORLD_ISO)
-
 func record_clue(clue_data: Dictionary) -> void:
-	var id: String = clue_data.get("id", "")
-	if id != "":
-		discovered_clues[id] = clue_data
+	var id: String = clue_data.get("id","")
+	if id.is_empty():
+		return
+	discovered_clues[id] = clue_data
+	var notes := Campaign.notes(current_level_index+1)
+	for i in notes.size():
+		if notes[i].id==id:
+			run.found(i)
+			break
 
 func get_current_level_data() -> Dictionary:
 	var levels := LevelData.get_levels()
-	return levels[clampi(current_level_index, 0, levels.size() - 1)]
+	return levels[clampi(current_level_index,0,levels.size()-1)]

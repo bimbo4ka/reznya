@@ -1,0 +1,338 @@
+extends SceneTree
+
+# Physics probes exercise the production scenes. Extra obstructions/panes are
+# built outside the map for repeatable tests with no nearby random patrol.
+const DATA := preload("res://scripts/data/level_data.gd")
+const Lane := Vector2(2400,1200)
+var world
+var hero
+var state
+var audio
+var checks := 0
+var failures := 0
+
+func _initialize() -> void:
+	begin.call_deferred()
+
+func check(ok: bool,what: String) -> void:
+	checks += 1
+	if not ok:
+		failures += 1
+		print("FAIL ",what)
+
+func frame(n:=1) -> void:
+	for i in n:
+		await process_frame
+
+func key(k: Key) -> void:
+	for down in [true,false]:
+		var event := InputEventKey.new()
+		event.keycode = k
+		event.physical_keycode = k
+		event.pressed = down
+		root.push_input(event,true)
+
+func point(pos: Vector2) -> void:
+	var mouse := InputEventMouseMotion.new()
+	mouse.position = pos
+	mouse.global_position = pos
+	mouse.relative = Vector2(2,1)
+	root.push_input(mouse,true)
+
+func reset() -> void:
+	state.start_level(0)
+	await scene_changed
+	await frame(6)
+	world = current_scene
+	hero = world._player
+	for enemy in world._enemies:
+		enemy.set_physics_process(false)
+		enemy._move_pending = false
+
+func add_glass(at: Vector2) -> StaticBody2D:
+	var pane: StaticBody2D = load("res://scripts/entities/glass_wall.gd").new()
+	pane.setup(Rect2(at-Vector2(5,66),Vector2(10,132)),world)
+	world._map.add_child(pane)
+	return pane
+
+func begin() -> void:
+	state = root.get_node("GameState")
+	audio = root.get_node("AudioSynth")
+	state.use_profile("")
+	state.prefs.source = ""
+	state.prefs.restore_keys()
+	await reset()
+	await camera_and_restart()
+	await door_physics()
+	await perception()
+	await panes_and_props()
+	await interactions()
+	await audio_drain()
+	print("PASS " if failures==0 else "FAIL ",checks," checks, P restart, shift, inertia, wound, doors, perception, ammo, props, glass, finishers, clue safety")
+	quit(int(failures!=0))
+
+func camera_and_restart() -> void:
+	check(world.get_node("Field/Pixels").disable_3d and hero.get_world_2d()==world._nav_region.get_world_2d(),"same physics in pixels")
+	check(not state.run.entered and hero.hp==4 and hero.collision_mask==109,"safe corridor with four hearts")
+	check(get_nodes_in_group("glass").size()==world._level_data.glass_walls.size(),"spawn level panes")
+	check(get_nodes_in_group("pickups").size()==world._level_data.weapons.size(),"pickup group")
+	check(get_nodes_in_group("doors").size()==world._level_data.doors.size(),"doors group")
+	check(world._nav_region.navigation_polygon.parsed_collision_mask==65,"navigation solids")
+	for e in world._enemies:
+		check(e.collision_mask==109 and e._nav_agent.avoidance_enabled and e._nav_agent.radius==15.0,"actor collision and avoidance")
+	check(audio._music_player.playing and audio._current_track=="side_a","music starts")
+	var old: int = world.get_instance_id()
+	var track = audio._music_player.get_stream_playback()
+	key(KEY_R)
+	await frame(4)
+	check(current_scene.get_instance_id()==old,"R has no effect")
+	point(Vector2(1200,360))
+	var normal: Vector2 = hero._get_look_ahead_offset()
+	check(is_equal_approx(normal.length(),115.6),"normal camera cap")
+	var held := InputEventKey.new()
+	held.physical_keycode = KEY_SHIFT
+	held.keycode = KEY_SHIFT
+	held.pressed = true
+	held.shift_pressed = true
+	Input.parse_input_event(held)
+	Input.flush_buffered_events()
+	check(Input.is_action_pressed("look_ahead"),"Shift binding")
+	check(is_equal_approx(hero._get_look_ahead_offset().length(),hero._aim().limit_length(680).length()*0.58),"Shift formula")
+	await frame(32)
+	check(hero._camera.offset.x>320 and hero.get_global_transform_with_canvas().origin.x>50,"camera scrolls to cursor")
+	var release := held.duplicate()
+	release.pressed = false
+	release.shift_pressed = false
+	Input.parse_input_event(release)
+	Input.flush_buffered_events()
+	point(Vector2(640,360))
+	await frame(36)
+	check(hero._camera.offset.length()<7,"release camera")
+	Input.action_press("move_right")
+	await frame(2)
+	check(hero.velocity.x>0 and hero.velocity.x<hero.MOVE_SPEED,"ramp")
+	await frame(9)
+	check(is_equal_approx(hero.velocity.x,hero.MOVE_SPEED),"cruise")
+	Input.action_release("move_right")
+	await frame(2)
+	check(hero.velocity.x>0 and hero.velocity.x<hero.MOVE_SPEED,"inertia")
+	await frame(8)
+	check(hero.velocity==Vector2.ZERO,"stop")
+	hero.take_damage(1,Vector2.RIGHT)
+	hero.take_damage(1,Vector2.RIGHT)
+	check(hero.hp==3 and hero.velocity.x>0 and hero._shock==0.5 and is_equal_approx(hero._invuln_timer,0.28),"shock and immunity")
+	check(AudioServer.is_bus_effect_enabled(audio._bus,0),"shock filter")
+	Input.action_press("move_right")
+	point(Vector2(614,31))
+	await frame(13)
+	check(hero.velocity.length()<220 and sin(hero.rotation)<-0.8,"aim during slow movement")
+	Input.action_release("move_right")
+	await frame(25)
+	check(hero._shock==0 and not AudioServer.is_bus_effect_enabled(audio._bus,0),"shock ends")
+	key(KEY_P)
+	await frame(9)
+	check(current_scene.get_instance_id()!=old and current_scene._player.hp==4 and not paused,"P restarts")
+	check(audio._music_player.get_stream_playback()==track and audio._music_player.playing,"same music playback")
+	current_scene._player.take_damage(5,Vector2.LEFT)
+	await frame(3)
+	check(current_scene._hud._mode=="dead","defeat")
+	key(KEY_P)
+	await frame(6)
+	check(current_scene._player.hp==4 and audio._music_player.get_stream_playback()==track,"P after defeat")
+
+func door_physics() -> void:
+	await reset()
+	var d = world._doors[2]
+	var c: Vector2 = d.get_center_global()
+	check(c.is_equal_approx(d.position+Vector2(40,0)),"true middle")
+	var e = world._enemies[0]
+	e.position = c+Vector2.UP*51
+	var outside = world._enemies[1]
+	outside.position = c+Vector2.UP*88
+	hero.position = c+Vector2.DOWN*58
+	await frame(3)
+	Input.action_press("move_up")
+	await frame(25)
+	Input.action_release("move_up")
+	check(d._is_open and state.run.entered and e.state==e.State.DOWNED and e.velocity.y<0,"approach opens and knocks down")
+	check(outside.state!=outside.State.DOWNED,"no knockdown outside radius")
+	hero.position = c+Vector2.DOWN*90
+	hero.velocity = Vector2.ZERO
+	await frame(21)
+	var opened: Vector2 = d.get_center_global()
+	check(not c.is_equal_approx(opened) and is_equal_approx(d.position.distance_to(opened),40.0),"center rotates")
+	d._on_body_entered(hero)
+	check(d._is_open,"walking past leaves open")
+	d.toggle(Vector2.DOWN)
+	check(not d._is_open,"explicit closure")
+	await frame(21)
+	d.kick_open(Vector2.UP,true,true)
+	check(d._is_open and is_equal_approx(world._hitstop,0.025),"micro hitstop")
+	await frame(27)
+	d.kick_open(Vector2.DOWN,true,true)
+	check(d._is_open,"forced kick never closes")
+	var locked = world._gates[0]
+	locked.kick_open(Vector2.UP,true,true)
+	check(locked.locked and not locked._is_open,"boss gate")
+
+func perception() -> void:
+	await reset()
+	hero.set_physics_process(false)
+	var e = world._enemies[0]
+	hero.position = Lane+Vector2.LEFT*28
+	e.position = Lane
+	e.rotation = 0
+	await frame(2)
+	check(not e._can_see_player(),"28px behind")
+	hero.position = Lane+Vector2.LEFT*21
+	check(e._can_see_player(),"21px close")
+	hero.position = Lane+Vector2.RIGHT*100
+	check(e._can_see_player(),"front visible")
+	var wall = world._obstacle(Rect2(Lane+Vector2(50,-100),Vector2(14,200)),1)
+	await frame(2)
+	e.state = e.State.PATROL
+	e.hear_noise(Lane+Vector2.RIGHT*139,300)
+	check(e.state==e.State.PATROL,"concrete attenuates beyond 135")
+	e.hear_noise(Lane+Vector2.RIGHT*134,300)
+	check(e.state==e.State.INVESTIGATE,"concrete within 135")
+	wall.queue_free()
+	await frame(2)
+	e.state = e.State.PATROL
+	e.hear_noise(Lane+Vector2.RIGHT*242,300)
+	check(e.state==e.State.INVESTIGATE,"unobstructed noise")
+	var closed = world._doors[2]
+	e.position = closed.get_center_global()+Vector2.UP*53
+	await frame(2)
+	e.state = e.State.PATROL
+	e.hear_noise(e.position+Vector2.DOWN*110,217)
+	check(e.state==e.State.PATROL,"closed door attenuates")
+	var foe = world._enemies[6]
+	var data: Dictionary = DATA.WEAPONS.pistol
+	check(foe._ammo==data.ammo and foe.weapon_id=="pistol","actual magazine")
+	foe.position = Lane+Vector2(0,300)
+	foe._fire_gun(data,Vector2.RIGHT)
+	check(foe._ammo==data.ammo-1,"shot spends ammo")
+	foe.take_hit(4,Vector2.LEFT)
+	var item = get_nodes_in_group("pickups").back()
+	check(item.weapon_id=="pistol" and item.ammo==data.ammo-1,"drop remaining rounds")
+	foe = world._enemies[10]
+	foe.position = Lane+Vector2(0,600)
+	for i in data.ammo:
+		foe._fire_gun(data,Vector2.RIGHT)
+	check(foe.weapon_id=="fists" and foe._ammo==0,"out of ammo")
+
+func panes_and_props() -> void:
+	await reset()
+	world.begin_combat()
+	hero.set_physics_process(false)
+	hero.position = Lane
+	hero.rotation = 0
+	hero.weapon_id = "pistol"
+	var a = add_glass(Lane+Vector2(60,0))
+	var b = add_glass(Lane+Vector2(148,0))
+	var table = world._obstacle(Rect2(Lane+Vector2(87,-32),Vector2(33,64)),64)
+	var foe = world._enemies[0]
+	foe.position = Lane+Vector2(220,0)
+	await frame(3)
+	hero._update_laser()
+	check(hero._laser_color==hero.AIM_GLASS and hero._laser_end.x<60,"laser on glass")
+	var data := DATA.WEAPONS.pistol.duplicate()
+	data.spread_deg = 0
+	world.fire_gun_ray(Lane,Vector2.RIGHT,data,true)
+	check(a.broken and b.broken and foe.state==foe.State.DEAD,"shoot through both panes over table")
+	check(world._sparks.size()>=50 and world._decal_layer._glass_shards.size()>20,"splinters and sparks")
+	check(not foe._severed and world._decal_layer._blood_pools.size()>0 and world._parts.is_empty(),"light impact blood")
+	check(world.run.kills==1 and world.run.last_style=="gun","kill scored once")
+	await frame(7)
+	var next = world._enemies[1]
+	next.position = Lane+Vector2(190,0)
+	await frame(2)
+	hero._update_laser()
+	check(hero._laser_color==hero.AIM_FOE and hero._laser_end.x>130,"red laser ignores furniture")
+	check(hero.test_move(hero.global_transform,Vector2.RIGHT*96),"table blocks motion")
+	table.queue_free()
+	var cover = world._obstacle(Rect2(Lane+Vector2(55,-80),Vector2(12,160)),1)
+	await frame(3)
+	world.fire_gun_ray(Lane,Vector2.RIGHT,data,true)
+	check(next.state!=next.State.DEAD and world._tracers.back().to.x<Lane.x+60,"solid wall stops shots")
+	cover.queue_free()
+	var pane = add_glass(Lane+Vector2(43,0))
+	await frame(2)
+	hero.weapon_id = "mic_stand"
+	hero._perform_melee_hit(DATA.WEAPONS.mic_stand,Vector2.RIGHT)
+	check(pane.broken,"melee glass")
+	await frame(5)
+	next.position = Lane+Vector2(58,0)
+	hero._perform_melee_hit(DATA.WEAPONS.mic_stand,Vector2.RIGHT)
+	check(world.run.last_style=="melee" and world.run.kills==2,"melee tag")
+	var third = world._enemies[2]
+	third.position = Lane+Vector2(54,0)
+	await frame(4)
+	hero._perform_melee_hit(DATA.WEAPONS.mic_stand,Vector2.RIGHT,true)
+	check(third._severed and world._parts.size()>0 and world.run.kills==3,"strong hit detaches")
+	check(world._hud._mode=="play" and not paused and world.run.offers.is_empty(),"no perk mid-combat")
+	await frame(6)
+	pane = add_glass(Lane+Vector2(26,0))
+	var obj = world.spawn_weapon_pickup("bottle",Lane)
+	await frame(2)
+	obj.launch(Vector2.RIGHT,900,true)
+	await frame(4)
+	check(not is_instance_valid(pane) and obj.is_thrown and obj.position.x>Lane.x+26 and obj.throw_velocity.length()<540,"throw continues slower through glass")
+	var guard = world._enemies[3]
+	guard.position = Lane+Vector2(0,330)
+	var obstacle = add_glass(guard.position+Vector2.RIGHT*21)
+	guard.state = guard.State.SEARCH
+	await frame(3)
+	guard._move_pending = true
+	guard._on_safe_velocity(Vector2.RIGHT*218)
+	check(obstacle.broken,"pursuing enemy breaks pane on slide")
+
+func interactions() -> void:
+	await reset()
+	world.begin_combat()
+	hero.set_physics_process(false)
+	var note = get_nodes_in_group("clues")[0]
+	var foe = world._enemies[0]
+	hero.position = note.position
+	foe.position = hero.position+Vector2.LEFT*370
+	foe.state = foe.State.ATTACK
+	await frame(2)
+	hero._perform_interact()
+	check(not paused and not note.collected and not hero._hint.is_empty(),"no reading during nearby attack")
+	foe.position = hero.position+Vector2.LEFT*390
+	hero._perform_interact()
+	check(paused and note.collected and world._hud._mode=="clue" and world.run.clues==1,"read at safe distance")
+	key(KEY_E)
+	await frame(4)
+	check(not paused and not hero._find_nearest_clue(58),"close note")
+	var item = world.spawn_weapon_pickup("pistol",hero.position,3)
+	hero._perform_interact()
+	check(item.is_queued_for_deletion() and hero.weapon_id=="pistol" and hero.ammo==3,"read note never blocks pickup")
+	hero.position = Lane
+	hero.hp = 3
+	foe.position = Lane+Vector2.RIGHT*51
+	foe.apply_knockdown(Vector2.RIGHT)
+	# The finish line is clear, but the destination overlaps the corner.
+	var table = world._obstacle(Rect2(Lane+Vector2(28,5),Vector2(10,17)),64)
+	await frame(2)
+	hero._perform_interact()
+	check(foe.state==foe.State.DEAD and hero.position==Lane and hero.hp==3 and foe._severed,"finish without teleport into corner or healing")
+	table.queue_free()
+	var second = world._enemies[1]
+	second.position = Lane+Vector2.RIGHT*53
+	second.apply_knockdown(Vector2.RIGHT)
+	world._obstacle(Rect2(Lane+Vector2(24,-14),Vector2(6,35)),1)
+	await frame(3)
+	hero._perform_interact()
+	check(second.state==second.State.DOWNED and hero.position==Lane,"no finish through wall")
+
+func audio_drain() -> void:
+	audio.stop_music()
+	audio.scene_cue()
+	for s in audio.get_children():
+		if s.has_method("stop"):
+			s.stop()
+	paused = true
+	for i in 32:
+		OS.delay_msec(6)
+		await process_frame

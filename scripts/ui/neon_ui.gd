@@ -1,0 +1,220 @@
+extends Control
+
+# Shared drawing and input for the album, scorecards and pause screens.
+const FACE := preload("res://assets/pink_step/russoone.ttf")
+const PIXEL := preload("res://assets/pink_step/pixelifysans.ttf")
+const COVER := preload("res://assets/story/cover.png")
+const STORY := preload("res://assets/story/story.png")
+const DAWN := preload("res://assets/story/dawn.png")
+const INK := Color("100D20")
+const PANEL := Color("21172F")
+const BORDER := Color("493553")
+const MILK := Color("FFF4EE")
+const PINK := Color("F4A6C1")
+const HOT := Color("FE3F78")
+const MINT := Color("7CE8D5")
+const GOLD := Color("FFD274")
+const MUTED := Color("BAA9C8")
+const DIM := Color("0F0A1DE3")
+const BASE := Vector2(1280,720)
+var buttons := {}
+var hover := ""
+var cursor := 0
+var keyboard := true
+var time := 0.0
+var grid := false
+
+func _ready() -> void:
+	if anchor_left==anchor_right and anchor_top==anchor_bottom:
+		size = BASE
+	mouse_filter = MOUSE_FILTER_IGNORE
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+func changed(index:=0) -> void:
+	buttons.clear()
+	cursor = index
+	hover = ""
+	keyboard = true
+	grid = false
+	queue_redraw()
+
+func _hit(pos: Vector2) -> String:
+	for key in buttons:
+		if buttons[key].has_point(pos):
+			return key
+	return ""
+
+static func code(event: InputEvent) -> Key:
+	if event is InputEventKey and event.pressed and not event.echo:
+		return event.physical_keycode if event.physical_keycode else event.keycode
+	if event is InputEventJoypadButton and event.pressed:
+		return {JOY_BUTTON_DPAD_UP:KEY_UP,JOY_BUTTON_DPAD_DOWN:KEY_DOWN,JOY_BUTTON_DPAD_LEFT:KEY_LEFT,JOY_BUTTON_DPAD_RIGHT:KEY_RIGHT,JOY_BUTTON_A:KEY_ENTER,JOY_BUTTON_B:KEY_ESCAPE,JOY_BUTTON_START:KEY_ESCAPE,JOY_BUTTON_X:KEY_TAB}.get(event.button_index,KEY_NONE)
+	return KEY_NONE
+
+func command(event: InputEvent) -> String:
+	if event is InputEventMouseMotion:
+		if event.relative.length_squared()>0:
+			keyboard = false
+			hover = _hit(event.position)
+	elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
+		return _hit(event.position)
+	var k := code(event)
+	if buttons.is_empty():
+		return ""
+	if k in [KEY_UP,KEY_LEFT,KEY_DOWN,KEY_RIGHT]:
+		keyboard = true
+		if grid and k in [KEY_UP,KEY_DOWN]:
+			if cursor==6:
+				cursor = 5 if k==KEY_UP else 0
+			else:
+				var next := cursor+(-3 if k==KEY_UP else 3)
+				cursor = next if next>=0 and next<6 else 6
+		else:
+			cursor = posmod(cursor+(1 if k in [KEY_DOWN,KEY_RIGHT] else -1),buttons.size())
+		AudioSynth.play_sfx("ui_blip",0,-5)
+	if k in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE]:
+		return buttons.keys()[clampi(cursor,0,buttons.size()-1)]
+	return ""
+
+func zone(id: String,r: Rect2) -> bool:
+	var active := (keyboard and cursor==buttons.size()) or (not keyboard and hover==id)
+	buttons[id] = r
+	return active
+
+func text(s: String,x: float,y: float,n: int,col:=MILK,align: int=-1,font: Font=FACE,max_w:=0.0) -> void:
+	if s.is_empty():
+		return
+	var w := font.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,n).x
+	while max_w>0 and w>max_w and n>10:
+		n -= 1
+		w = font.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,n).x
+	if align!=-1:
+		x -= w*(0.5 if align==0 else 1.0)
+	draw_string(font,Vector2(roundf(x),roundf(y)),s,HORIZONTAL_ALIGNMENT_LEFT,-1,n,col)
+
+func para(s: String,x: float,y: float,w: float,n: int,col:=MILK,leading:=1.38) -> float:
+	for paragraph in s.split("\n"):
+		var line := ""
+		for word in paragraph.split(" "):
+			if FACE.get_string_size(line+" "+word,HORIZONTAL_ALIGNMENT_LEFT,-1,n).x>w and not line.is_empty():
+				text(line,x,y,n,col)
+				y += n*leading
+				line = ""
+			line = word if line=="" else line+" "+word
+		text(line,x,y,n,col)
+		y += n*leading
+	return y
+
+func bar(x: float,y: float,w: float,h: float,c: Color) -> void:
+	draw_rect(Rect2(x,y,w,h),c)
+
+func slab(x: float,y: float,w: float,h: float,c: Color,cut:=11.0) -> void:
+	draw_colored_polygon(PackedVector2Array([Vector2(x+cut,y),Vector2(x+w+cut,y),Vector2(x+w,y+h),Vector2(x,y+h)]),c)
+
+func star(x: float,y: float,r: float,color: Color) -> void:
+	var pts := PackedVector2Array()
+	for i in 10:
+		pts.append(Vector2(x,y)+Vector2.UP.rotated(i*PI/5.0)*r*(1 if i%2==0 else 0.45))
+	draw_colored_polygon(pts,color)
+
+func button(id: String,caption: String,x: float,y: float,w: float,h: float,primary:=false,accent:=MINT,n:=18) -> void:
+	var on := zone(id,Rect2(x,y,w,h))
+	if on:
+		slab(x-4,y+5,w,h,HOT,8)
+	var back := MILK if on else accent if primary else PANEL
+	slab(x,y,w,h,back,8)
+	if not primary and not on:
+		slab(x,y,4,h,accent,8)
+	var shade := INK if on or primary else MILK
+	text(caption,x+23,y+h*0.5+n*0.35,n,shade,-1,FACE,w-55)
+	if on:
+		draw_polyline(PackedVector2Array([Vector2(x+w-20,y+h*0.5-6),Vector2(x+w-14,y+h*0.5),Vector2(x+w-20,y+h*0.5+6)]),INK,3)
+
+func panel(x: float,y: float,w: float,h: float,tint:=PINK) -> void:
+	bar(0,0,1280,720,DIM)
+	bar(x-8,y+10,w,h,Color("1E0B25"))
+	bar(x,y,w,h,INK)
+	bar(x,y,w,4,tint)
+	bar(x,y,64,4,MINT)
+	for i in 10:
+		slab(x+w-15-i*13,y,6,13,tint,4)
+
+func heart(x: int,y: int,live: bool) -> void:
+	var glyph := ["0110110","1111111","1111111","0111110","0011100","0001000"]
+	for row in 6:
+		for col in 7:
+			if glyph[row][col]=="1":
+				bar(x+col*4,y+row*4,4,4,HOT if live else BORDER)
+	if live:
+		bar(x+4,y+4,6,4,MILK)
+
+static func clock(seconds: float,exact:=false) -> String:
+	var s := "%02d:%02d"%[int(seconds)/60,int(seconds)%60]
+	if exact:
+		s += ".%02d"%(int(seconds*100)%100)
+	return s
+
+func illustration(tag: String,r: Rect2,tint:=Color.WHITE) -> void:
+	var album := ["singer","contract","guest","debts","mirror","tape"]
+	var finale := ["room","phone","police","dawn"]
+	if tag=="cover":
+		draw_texture_rect(COVER,r,false,tint)
+		return
+	if tag=="log":
+		tag = "tape"
+	if tag=="hands":
+		tag = "mirror"
+	if tag=="window":
+		tag = "police"
+	var texture := STORY if tag in album else DAWN
+	var cols := 3 if texture==STORY else 2
+	var i := album.find(tag) if cols==3 else finale.find(tag)
+	var dims := texture.get_size()/Vector2(cols,2)
+	var source := Rect2(Vector2(i%cols,i/cols)*dims,dims).grow(-3)
+	draw_texture_rect_region(texture,r,source,tint)
+
+func options() -> void:
+	var cfg := GameState.prefs
+	panel(95,30,1090,660)
+	text("НАСТРОЙКИ",145,101,42)
+	text("ЗВУК И ЭКРАН",148,152,20,MINT)
+	text("УПРАВЛЕНИЕ",642,152,20,PINK)
+	var entries := [["music","Музыка",str(cfg.music)+"%"],["effects","Звуки",str(cfg.effects)+"%"],
+		["shake","Тряска",str(cfg.shake)+"%"],["lights","Пульсация света","Вкл" if cfg.lights else "Выкл"],
+		["shadows","Тени","Вкл" if cfg.shadows else "Выкл"],["fullscreen","Полный экран","Вкл" if cfg.fullscreen else "Выкл"],
+		["palette","Цвет","Моно" if GameState.run.mono else "Неон"]]
+	for i in entries.size():
+		var e: Array = entries[i]
+		button(e[0],e[1]+"    /    "+e[2],143,178+i*49,396,39,false,MINT,17)
+	var j := 0
+	for id in cfg.KEYS:
+		var active: bool = cfg.capture==id
+		var key := "Нажми клавишу" if active else cfg.label(id)
+		button("key_"+id,cfg.KEYS[id][0]+"    /    "+key,638,178+j*35,476,30,active,PINK,15)
+		j += 1
+	var hint := cfg.hint if cfg.hint else "Нажми на параметр, чтобы изменить.    Esc    /    Назад"
+	text(hint,148,585,16,MUTED)
+	button("done","ГОТОВО",142,610,395,48,true)
+	button("restore","ВЕРНУТЬ КЛАВИШИ",638,610,475,47,false,PINK)
+
+func option_click(id: String) -> void:
+	var cfg := GameState.prefs
+	if id=="restore":
+		cfg.restore_keys()
+	elif id.begins_with("key_"):
+		cfg.capture = id.trim_prefix("key_")
+		cfg.hint = ""
+	elif id=="palette":
+		GameState.run.toggle_palette()
+	else:
+		cfg.change(id)
+		cfg.apply(get_window(),id=="fullscreen")
+
+func capturing(event: InputEvent) -> bool:
+	if not GameState.prefs.capture:
+		return false
+	if event is InputEventKey or event is InputEventJoypadButton:
+		var k := code(event)
+		if k!=KEY_NONE:
+			GameState.prefs.rebind(k)
+	return true
