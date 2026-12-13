@@ -1,0 +1,165 @@
+# СЮЖЕТ
+
+## Формат
+10 глав + эпилог. Топ-даун, неон, синтвейв, смерть с одного-двух ударов, мгновенный рестарт. Между главами — телефонные звонки Куратора и короткие сны Рин.
+
+---
+
+## ПРОЛОГ — «Последний звонок»
+**Играем за Аю.** Офис «Синего журавля», ночь. Учим управление: идти, прятаться, открывать дверь. Ая крадёт бухгалтерскую книгу, пробирается мимо охранника. У выхода её ждут. Игрок может нажать всё, что угодно, — Аю всё равно убивают. Экран гаснет. Слышен голос Рин в трубке: «Ая? Ая, ответь». Титр: **МОМИДЗИ: 88 ЛЕПЕСТКОВ**.
+
+---
+
+## АКТ I — «Соболезнования»
+
+**Глава 1. «Ты ещё танцуешь?»**
+Квартира Рин. Год спустя. Она не танцует, не выходит из дома, разбирает вещи сестры. Звонок. Тот же вопрос. Адрес. На кровати — лисья маска, оставленная «кем-то». Первый уровень: квартира сутенёра, причастного к Ае. Обучение бою. После — звонок: «Хорошо. Завтра ещё одно собеседование».
+
+**Глава 2. «Караоке для двоих»**
+Клуб, где гуляла бухгалтерская книга. Вводим маски с перками. Находим первую накладную: графа «Ая, 19, товар». Впервые видим имя **Марико Хасэгава** — «кадровик». Рин думает, что это цель. Это не цель.
+
+**Глава 3. «Склад №4»**
+Логистический склад клана. Рин находит живых девушек в контейнерах. Одна из них узнаёт маску и говорит: «Ты из „Журавля“? Тебе сказали, что ты мстишь?». Первое сомнение. Куратор на звонке: «Не слушай активы. Они врут, чтобы выжить».
+
+---
+
+## АКТ II — «Кадровый резерв»
+
+**Глава 4. «Испытательный срок»**
+Цели уже не причастны к смерти Аи. Это конкуренты, свидетели, «неудобные активы». Куратор объясняет всё местью. На стене квартиры Рин появляется карта с маршрутом — и игрок видит, что маршрут складывается в чужую схему, а не в путь к убийцам сестры.
+
+**Глава 5. «Пожар в редакции» (флешбек)**
+Играем за мать Рин — журналистку. Она не умеет драться. Уровень про прятки, документы и огонь. Она погибает, но успевает спрятать папку, которую Рин потом найдёт. Здесь же — первое упоминание, что Марико «сливала» людей обеим сторонам.
+
+**Глава 6. «Аукцион»**
+Подпольный аукцион девушек. Впервые в игре появляется выбор: можно провести бойню тихо (никто из девушек не пострадает) или громко (быстро, но с потерями). Куратор требует «зачистить помещение полностью», включая «активы». Если игрок спасает девушек — Куратор холодно замечает: «Ты превышаешь полномочия».
+
+**Глава 7. «Дом синего журавля»**
+Тот самый уровень на 88 бойцов: караоке-кабинки → пачинко-зал → сцена и диско-пол. Жёлтый дождевик, лисьи глаза в темноте, кровь в цветных бликах. Босс с нагинатой: «Ты всего лишь девочка». Ответ: «Нет. Я то, что вы из неё сделали». Одного молодого охранника Рин оставляет живым и говорит передать клану: **«Момидзи цветёт»**.
+
+---
+
+## АКТ III — «Собеседование»
+
+**Глава 8. «Красная комната»**
+Караоке-бар. Два охранника для вида. Женщина в белом костюме, чай, папка. Не босс-файт — соблазн. Марико предлагает работу: новый список целей + опись живых девушек, которых надо «переоформить». Игра даёт кнопку «убить».
+
+- **Нажал** → бэд-энд «Новый Куратор»: Рин забирает папку, надевает маску, отвечает на звонок «Да». Цикл замкнулся.
+- **Не нажал (канон)** → Рин вынимает из папки список девушек, отправляет его редакторше матери, кладёт маску на стол, уходит в дождь. Марико остаётся жива — убить её значит принять её логику.
+
+---
+
+## ЭПИЛОГ — «Тишина после звонка»
+Лисья маска в луже. Телефон звонит. Рин не отвечает.
+**Пост-кредит:** другой шкафчик, другой телефон, другое сообщение: *«Ты ещё танцуешь?»* Система не сломана. Но одна девочка из неё вышла.
+
+---
+
+# ПРОМТЫ ДЛЯ ПРОТОТИПОВ ПЕРСОНАЖЕЙ
+
+## Базовый стиль (добавлять в начало каждого промта)
+
+```
+character concept art, neo-noir anime, cel shading, 1980s synthwave palette — magenta, cyan, hot pink, deep indigo, rain-slick surfaces, dramatic neon rim lighting, high contrast, clean bold lineart, cinematic, dark psychological thriller mood
+```
+
+**Негатив (общий):**
+```
+photorealistic, 3d render, blurry, extra fingers, deformed hands, low contrast, pastel, cheerful, watermark, text
+```
+
+Для Midjourney: `--ar 2:3 --stylize 250 --v 6`. Для консистентности — один сид на все портреты и одинаковый блок стиля.
+
+---
+
+## 1. РИН (героиня)
+
+**Бриф:** 19 лет, бывшая танцовщица кагура, ученица кэндо. Тихая, вежливая, почти незаметная вне боя. Чёрные волосы с рыжим подтоном (момидзи), шрам на предплечье, катана на спине, жёлтый дождевик поверх школьной формы.
+
+**Боевая версия:**
+```
+Rin, 19-year-old Japanese woman, lean athletic build, shoulder-length black hair with deep red underlayer, expressionless cold eyes, white kitsune fox mask with red markings pushed up on her forehead, yellow raincoat over dark school uniform, katana strapped to her back, blood spatter on cheek, standing in neon-lit rainy alley, full body turnaround sheet, front and side view
+```
+
+**Мирная версия (для контраста и флешбеков):**
+```
+Rin, 19-year-old Japanese woman, same face, hair down, oversized grey hoodie, sitting on apartment floor surrounded by cardboard boxes and old photos, pale blue TV light, hollow tired eyes, no mask, no weapon, quiet grief, half-body portrait
+```
+
+---
+
+## 2. АЯ (сестра, флешбек/призрак)
+
+**Бриф:** 22 года, старшая сестра. Идол-улыбка, но глаза уставшие. Белое идол-платье, ленты, микрофон. В снах Рин — в полупрозрачном свете, без крови.
+
+```
+Aya, 22-year-old Japanese woman, older sister, long straight black hair with ribbon, white idol stage dress with pale blue accents, holding a microphone, warm tired smile that doesn't reach her eyes, soft ghostly glow, floating cherry blossom petals, semi-transparent dreamlike rendering, half-body portrait
+```
+
+---
+
+## 3. МАРИКО ХАСЭГАВА (Куратор)
+
+**Бриф:** 47 лет, бывшая кадровичка синдиката. Не боец. Идеальная осанка, белый костюм, тонкие очки, чашка чая, папка. Улыбка как у HR на собеседовании. Ни одного пятна крови — и от этого страшнее.
+
+```
+Mariko Hasegawa, 47-year-old Japanese woman, elegant white tailored suit, short neat black hair with grey streaks, thin gold-rimmed glasses, calm corporate smile, holding a manila folder and a cup of tea, sitting in a red-lit karaoke room, two bodyguards blurred in the background, cold polite predator, waist-up portrait
+```
+
+---
+
+## 4. БОСС С НАГИНАТОЙ («Ты всего лишь девочка»)
+
+**Бриф:** 50+, старый клановый боец, татуировки irezumi, нагината, белая рубашка, кровь на руках. Верит в кодекс, которого больше нет.
+
+```
+Veteran yakuza boss, 50-year-old Japanese man, heavyset, full-body irezumi tattoos visible through open white shirt, holding a naginata, scarred face, blood on hands, standing on a neon-lit disco floor with shattered mirror ball, contemptuous expression, low angle, dramatic magenta and cyan lighting, full body
+```
+
+---
+
+## 5. МОЛОДОЙ ОХРАННИК («Момидзи цветёт»)
+
+**Бриф:** 20 лет, случайно оказался в клане. Испуган, но жив. Носитель сообщения. Его лицо — то, что Рин видит в зеркале: если бы она не остановилась.
+
+```
+Young Japanese security guard, 20 years old, slim, cheap black suit too big for him, trembling hands, terrified wide eyes, kneeling on blood-soaked floor, neon pink light from above, a fox mask reflected in his pupils, cinematic, close-up
+```
+
+---
+
+## 6. РЕДАКТОРША МАТЕРИ (эпилог)
+
+**Бриф:** 60 лет, уставшая, принципиальная. Принимает список девушек. Единственный взрослый человек в игре, который не врёт.
+
+```
+Japanese female newspaper editor, 60 years old, short grey hair, wrinkled kind face, cardigan, cigarette, cluttered newsroom at night, holding a printed list of names, tired determined eyes, warm desk lamp against cold blue window light, half-body portrait
+```
+
+---
+
+## 7. ЛИСТ МАСОК (иконки/предметы)
+
+```
+game item icon sheet, six Japanese festival masks — kitsune fox, oni demon, hannya, tengu, cat, noh theatre mask — neon-lit, dark background, flat vector-like cel shading, clean separation, UI asset, top-down lighting
+```
+
+**Маски и перки (для брифа художнику):**
+- **Кисуне** — стартовая. Тихие добивания.
+- **Они** — больше урона в ближнем бою, громче шаги.
+- **Хання** — враги дольше не замечают.
+- **Тэнгу** — рывок сквозь двери.
+- **Кошка** — можно лазить по вентиляции.
+- **Нох** — все звуки приглушены, но оружие не подбирается.
+
+---
+
+## 8. ФОНОВЫЙ ЛИСТ ЛОКАЦИЙ
+
+```
+environment concept art, three locations in one sheet: (1) cramped neon karaoke booth corridor, (2) pachinko parlor with rows of glowing machines and broken glass, (3) disco stage with mirror ball and blood on the dance floor, top-down and isometric view, 1980s synthwave neon, rain outside windows, hotline-miami-inspired color palette
+```
+
+---
+
+**Совет по консистентности:** держи один и тот же блок стиля + сид, генерируй по 4 варианта на персонажа, отбирай лучший, потом делай turnaround (вид спереди/сбоку/со спины) отдельным промтом с тем же описанием + `character turnaround sheet, three views, neutral pose, plain dark background`.

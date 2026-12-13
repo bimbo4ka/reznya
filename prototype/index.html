@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Момидзи: 88 лепестков — прототип</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div>
+        <div class="eyebrow">MOMIJI // VERTICAL SLICE</div>
+        <h1>Момидзи: <span>88 лепестков</span></h1>
+      </div>
+      <div class="build">PLAYABLE PROTOTYPE <b>0.1</b></div>
+    </header>
+
+    <section class="game-frame">
+      <canvas id="game" width="960" height="640" aria-label="Игровое поле"></canvas>
+      <div id="hud" class="hud hidden">
+        <div class="hud-left">
+          <div class="chapter">ГЛАВА 1 <span>·</span> ТЫ ЕЩЁ ТАНЦУЕШЬ?</div>
+          <div class="objective">ЦЕЛЬ: найти бухгалтерскую книгу и выбраться</div>
+        </div>
+        <div class="hud-right">
+          <div class="mask-label">МАСКА <strong id="maskName">КИСУНЕ</strong></div>
+          <div id="maskPerk" class="perk">тихие добивания</div>
+          <div class="mask-pips"><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+      </div>
+      <div id="callout" class="callout hidden">
+        <div class="callout-title">ВХОДЯЩИЙ ЗВОНОК // КУРАТОР</div>
+        <div id="calloutText"></div>
+        <div class="callout-hint">[ПРОБЕЛ] ответить</div>
+      </div>
+      <div id="dialogue" class="dialogue hidden">
+        <div id="dialogueSpeaker" class="dialogue-speaker">РИН</div>
+        <div id="dialogueText"></div>
+        <div class="dialogue-hint">[ПРОБЕЛ] продолжить</div>
+      </div>
+      <div id="intro" class="screen">
+        <div class="screen-kicker">OFFICE OF THE BLUE CRANE // 02:14</div>
+        <h2>Последний<br><em>звонок</em></h2>
+        <p>Год спустя. В городе всё ещё идёт дождь.<br>Кто-то знает, где была Ая.</p>
+        <button id="startBtn">НАЧАТЬ ГЛАВУ</button>
+        <div class="controls">WASD / стрелки — движение &nbsp;·&nbsp; ПРОБЕЛ — удар / разговор &nbsp;·&nbsp; E — подобрать &nbsp;·&nbsp; M — сменить маску</div>
+      </div>
+      <div id="ending" class="screen hidden"></div>
+    </section>
+
+    <footer class="footer">
+      <span>СИНТВЕЙВ // НЕОН // ОДИН УДАР</span>
+      <span id="status">СИСТЕМА ГОТОВА</span>
+    </footer>
+  </main>
+  <script src="game.js"></script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Rajdhani:wght@500;600;700&display=swap');
+:root{--bg:#070c17;--panel:#0b1421;--line:#24445b;--text:#e8f6ff;--muted:#7894a5;--cyan:#6af7ff;--pink:#ff3b9d;--yellow:#ffe35e}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(circle at 18% 8%,#3b0b4e 0,#180b2c 28%,#070c17 68%);color:var(--text);font-family:'IBM Plex Mono',monospace}
+.sheet{width:min(1180px,100%);margin:auto;padding:36px 24px 20px}
+.eyebrow{font-size:11px;letter-spacing:.16em;color:var(--cyan)}
+h1{margin:8px 0 5px;font:600 44px/1 Rajdhani,sans-serif;text-transform:uppercase;letter-spacing:.05em;text-shadow:0 0 24px #ff3b9d55}
+h1 span{color:var(--pink)}
+.sheet-head p{font-size:11px;color:var(--muted);margin:0 0 28px}
+.rin-hero{display:grid;grid-template-columns:minmax(360px,576px) 1fr;gap:26px;margin-bottom:22px;border:1px solid #ff3b9d88;background:linear-gradient(105deg,#120d25,#090f1c 70%);box-shadow:0 0 34px #ff3b9d22;padding:14px}
+.hero-art{min-height:520px;display:grid;place-items:center;overflow:hidden;background:#090816;border:1px solid #4f275f}
+.hero-art img{display:block;width:100%;height:auto;image-rendering:auto;filter:drop-shadow(0 0 18px #ff3b9d66)}
+.hero-copy{align-self:center;padding:12px 18px 20px 4px}.hero-kicker{font-size:11px;letter-spacing:.16em;color:var(--cyan)}.hero-copy h2{font:700 76px/1 Rajdhani,sans-serif;margin:13px 0 12px;color:var(--pink);letter-spacing:.08em;text-shadow:4px 4px 0 #5a174d}.hero-lead{max-width:430px;font-size:13px;line-height:1.75;color:#d3e0e6}.hero-specs{display:flex;flex-wrap:wrap;gap:7px;margin:24px 0}.hero-specs span{padding:6px 8px;border:1px solid #5b405f;color:var(--yellow);font-size:10px;letter-spacing:.08em}.hero-note{border-left:3px solid var(--cyan);padding-left:12px;max-width:420px;color:var(--muted);font-size:10px;line-height:1.8}
+.next-pass{display:flex;align-items:center;gap:18px;padding:16px;border:1px dashed #39566d;color:#a9bdc7;font-size:11px}.next-pass strong{color:var(--yellow);font-family:Rajdhani,sans-serif;font-size:20px;letter-spacing:.08em}.next-pass span{color:var(--muted)}
+.gallery{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;align-items:stretch}
+.card{position:relative;min-height:510px;padding:13px 12px 15px;background:linear-gradient(180deg,#11152a,#090d19);border:1px solid var(--line);overflow:hidden}
+.card:before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,transparent 38%,#6af7ff08 38%,transparent 72%);pointer-events:none}
+.card.rin{border-color:#806d35}.card.aya{border-color:#3d7890}.card.mariko{border-color:#b96eaa}.card.boss{border-color:#99466b}.card.guard{border-color:#46677b}
+.portrait{height:335px;display:grid;place-items:center;position:relative;background:repeating-linear-gradient(0deg,#08131f 0 7px,#0a1724 7px 8px),repeating-linear-gradient(90deg,#08131f 0 7px,#0a1724 7px 8px);border-bottom:1px solid #203b50}
+.portrait:after{content:'';position:absolute;width:115px;height:22px;bottom:32px;border-radius:50%;background:#0009;filter:blur(2px)}
+canvas{position:relative;z-index:1;image-rendering:pixelated;image-rendering:crisp-edges;filter:drop-shadow(0 0 10px #ff3b9d55)}
+.meta{padding-top:13px}.num{color:var(--muted);font-size:10px;letter-spacing:.14em}.name{margin:5px 0 2px;font:700 24px/1 Rajdhani,sans-serif;letter-spacing:.1em}.role{font-size:10px;color:var(--cyan);letter-spacing:.08em;margin-bottom:10px}.bio{font-size:10px;line-height:1.6;color:#a8bdc8;min-height:65px}.tag{display:inline-block;margin-top:10px;padding:4px 6px;border:1px solid #365267;color:var(--yellow);font-size:9px;letter-spacing:.08em}
+.sheet-foot{display:flex;justify-content:space-between;gap:16px;padding-top:18px;color:var(--muted);font-size:10px;letter-spacing:.08em}.swatch{display:inline-block;width:12px;height:5px;margin:0 5px 1px 14px}.swatch:first-child{margin-left:0}.cyan{background:var(--cyan);box-shadow:0 0 8px var(--cyan)}.pink{background:var(--pink);box-shadow:0 0 8px var(--pink)}.yellow{background:var(--yellow);box-shadow:0 0 8px var(--yellow)}
+@media(max-width:950px){.rin-hero{grid-template-columns:1fr}.hero-art{min-height:0}.hero-copy{padding:6px 10px 18px}.gallery{grid-template-columns:repeat(3,1fr)}.card{min-height:480px}}
+@media(max-width:640px){.sheet{padding:22px 10px}h1{font-size:34px}.hero-copy h2{font-size:60px}.gallery{grid-template-columns:repeat(2,1fr)}.portrait{height:290px}.sheet-foot{display:block;line-height:2.2}}
+@media(max-width:410px){.gallery{grid-template-columns:1fr}}
