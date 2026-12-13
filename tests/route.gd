@@ -163,7 +163,7 @@ func born() -> void:
 	game = current_scene
 	hero = game._player
 	last_count = -1
-	last_health = 4
+	last_health = 2
 	proof_time = -1
 	doors = ""
 	path.clear()
@@ -174,7 +174,7 @@ func born() -> void:
 	choose = -1
 	deviation = 1 if attempts%2==0 else -1
 	last_proof = 0
-	if state.run.chapter!=chapter or game.run.mix!=mix or hero.hp!=4 or state.run.entered:
+	if state.run.chapter!=chapter or game.run.mix!=mix or hero.hp!=2 or state.run.entered:
 		failed = "unexpected start %d, mode %d"%[state.run.chapter,game.run.mix]
 	if state.run.next_perk!=saved_perk:
 		failed = "missing reward before next run"

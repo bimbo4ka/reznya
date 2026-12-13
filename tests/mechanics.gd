@@ -73,7 +73,7 @@ func begin() -> void:
 
 func camera_and_restart() -> void:
 	check(world.get_node("Field/Pixels").disable_3d and hero.get_world_2d()==world._nav_region.get_world_2d(),"same physics in pixels")
-	check(not state.run.entered and hero.hp==4 and hero.collision_mask==109,"safe corridor with four hearts")
+	check(not state.run.entered and hero.hp==2 and hero.collision_mask==109,"safe corridor with two hearts")
 	check(get_nodes_in_group("glass").size()==world._level_data.glass_walls.size(),"spawn level panes")
 	check(get_nodes_in_group("pickups").size()==world._level_data.weapons.size(),"pickup group")
 	check(get_nodes_in_group("doors").size()==world._level_data.doors.size(),"doors group")
@@ -120,7 +120,7 @@ func camera_and_restart() -> void:
 	check(hero.velocity==Vector2.ZERO,"stop")
 	hero.take_damage(1,Vector2.RIGHT)
 	hero.take_damage(1,Vector2.RIGHT)
-	check(hero.hp==3 and hero.velocity.x>0 and hero._shock==0.5 and is_equal_approx(hero._invuln_timer,0.28),"shock and immunity")
+	check(hero.hp==1 and hero.velocity.x>0 and hero._shock==0.5 and is_equal_approx(hero._invuln_timer,0.28),"shock and immunity")
 	check(AudioServer.is_bus_effect_enabled(audio._bus,0),"shock filter")
 	Input.action_press("move_right")
 	point(Vector2(614,31))
@@ -131,14 +131,14 @@ func camera_and_restart() -> void:
 	check(hero._shock==0 and not AudioServer.is_bus_effect_enabled(audio._bus,0),"shock ends")
 	key(KEY_P)
 	await frame(9)
-	check(current_scene.get_instance_id()!=old and current_scene._player.hp==4 and not paused,"P restarts")
+	check(current_scene.get_instance_id()!=old and current_scene._player.hp==2 and not paused,"P restarts")
 	check(audio._music_player.get_stream_playback()==track and audio._music_player.playing,"same music playback")
 	current_scene._player.take_damage(5,Vector2.LEFT)
 	await frame(3)
 	check(current_scene._hud._mode=="dead","defeat")
 	key(KEY_P)
 	await frame(6)
-	check(current_scene._player.hp==4 and audio._music_player.get_stream_playback()==track,"P after defeat")
+	check(current_scene._player.hp==2 and audio._music_player.get_stream_playback()==track,"P after defeat")
 
 func door_physics() -> void:
 	await reset()
