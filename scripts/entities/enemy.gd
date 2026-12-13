@@ -71,7 +71,7 @@ func _ready() -> void:
 	col.shape.radius = 15.0
 	add_child(col)
 	_nav_agent = NavigationAgent2D.new()
-	_nav_agent.path_desired_distance = 8.5
+	_nav_agent.path_desired_distance = 4.5
 	_nav_agent.target_desired_distance = 14.0
 	_nav_agent.path_max_distance = 42
 	_nav_agent.avoidance_enabled = true

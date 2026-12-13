@@ -64,6 +64,7 @@ func begin() -> void:
 	await reset()
 	await camera_and_restart()
 	await door_physics()
+	await doorway_detour()
 	await perception()
 	await panes_and_props()
 	await interactions()
@@ -174,6 +175,28 @@ func door_physics() -> void:
 	var locked = world._gates[0]
 	locked.kick_open(Vector2.UP,true,true)
 	check(locked.locked and not locked._is_open,"boss gate")
+
+func doorway_detour() -> void:
+	await reset()
+	var guard = world._enemies[0]
+	for other in world._enemies:
+		if other!=guard:
+			other.collision_layer = 0
+			other._nav_agent.avoidance_enabled = false
+	var door = world._doors[0]
+	door.kick_open(Vector2.RIGHT,false)
+	await frame(24)
+	# Approach the hinge from behind the open leaf, then take the reverse path.
+	for target in [Vector2(253,215),Vector2(475,145)]:
+		guard.position = Vector2(475,145) if target.x<door.position.x else Vector2(253,215)
+		guard.velocity = Vector2.ZERO
+		guard._nav_agent.target_position = target
+		for i in 150:
+			await physics_frame
+			guard._move_along_nav(180,1.0/60)
+			if guard.position.distance_to(target)<17:
+				break
+		check(guard.position.distance_to(target)<17,"guard rounds open door toward "+str(target))
 
 func perception() -> void:
 	await reset()

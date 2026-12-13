@@ -1,5 +1,7 @@
 extends Node2D
 
+signal passage_changed
+
 var vertical := true
 var length := 80.0
 var trim_color := Color("F4A6C1")
@@ -63,6 +65,13 @@ func get_center_global() -> Vector2:
 func get_frame_center() -> Vector2:
 	return to_global(Vector2.from_angle(_base_angle)*length*0.5)
 
+func open_leaf_outline() -> PackedVector2Array:
+	# Plan around the final swing immediately, even while the collider is disabled.
+	var along := Vector2.from_angle(_target_angle)
+	var half_width := along.orthogonal()*6.0
+	var tip := position+along*length
+	return PackedVector2Array([position-half_width,tip-half_width,tip+half_width,position+half_width])
+
 func _physics_process(delta: float) -> void:
 	_cooldown = maxf(0.0,_cooldown-delta)
 	if _swing_timer<=0.0:
@@ -106,6 +115,7 @@ func kick_open(push_dir: Vector2, is_player_kick: bool=true, force_open: bool=tr
 	var swing := 1.0 if leaf.cross(push_dir)>=0 else -1.0
 	_is_open = not closing
 	_target_angle = _base_angle if closing else _base_angle+swing*PI*0.515
+	passage_changed.emit()
 	_cooldown = 0.25
 	_swing_timer = 0.18
 	_body_col.set_deferred("disabled",true)

@@ -25,6 +25,8 @@ var surrender := false
 var _dawn := 0.0
 var _transitioning := false
 var _nav_region: NavigationRegion2D
+var _static_nav := NavigationMeshSourceGeometryData2D.new()
+var _passages_dirty := false
 var _floor_layer: Decor
 var _decal_layer: Decals
 var _fx_layer: Node2D
@@ -122,16 +124,16 @@ func _build_level() -> void:
 		_obstacle(r,1)
 	for prop in _level_data.props:
 		_create_prop(prop)
-	# Bake only permanent solids. Door leaves and breakable glass are passable
-	# routes for an agent capable of opening a door or breaking a pane.
+	# Cache permanent solids. Closed doors can be pushed, swung leaves need a detour.
 	var nav_poly := NavigationPolygon.new()
-	nav_poly.agent_radius = 16.5
+	nav_poly.agent_radius = 18.0
 	nav_poly.source_geometry_mode = NavigationPolygon.SOURCE_GEOMETRY_ROOT_NODE_CHILDREN
 	nav_poly.parsed_geometry_type = NavigationPolygon.PARSED_GEOMETRY_STATIC_COLLIDERS
 	nav_poly.parsed_collision_mask = 1 | 64
 	nav_poly.add_outline(PackedVector2Array([Vector2.ZERO,Vector2(_bounds.x,0),_bounds,Vector2(0,_bounds.y)]))
+	NavigationServer2D.parse_source_geometry_data(nav_poly,_static_nav,_nav_region)
+	NavigationServer2D.bake_from_source_geometry_data(nav_poly,_static_nav)
 	_nav_region.navigation_polygon = nav_poly
-	_nav_region.bake_navigation_polygon(false)
 	for rect in _level_data.glass_walls:
 		var pane := Glass.new()
 		pane.setup(rect,self)
@@ -146,6 +148,7 @@ func _build_level() -> void:
 		door.setup(d.vertical,d.length,_palette.wall_trim,self)
 		_map.add_child(door)
 		_doors.append(door)
+		door.passage_changed.connect(_schedule_passage_update)
 		if door.locked:
 			_gates.append(door)
 	for w in _level_data.weapons:
@@ -180,6 +183,24 @@ func _build_level() -> void:
 	_fx_layer.z_index = 6
 	_map.add_child(_fx_layer)
 	_fx_layer.draw.connect(_draw_fx)
+
+func _schedule_passage_update() -> void:
+	if not _passages_dirty:
+		_passages_dirty = true
+		_update_passages.call_deferred()
+
+func _update_passages() -> void:
+	_passages_dirty = false
+	if not is_inside_tree():
+		return
+	var geometry := NavigationMeshSourceGeometryData2D.new()
+	geometry.merge(_static_nav)
+	for door in _doors:
+		if door._is_open:
+			geometry.add_obstruction_outline(door.open_leaf_outline())
+	var polygon := _nav_region.navigation_polygon
+	NavigationServer2D.bake_from_source_geometry_data(polygon,geometry)
+	_nav_region.navigation_polygon = polygon
 
 func _spawn_cast() -> void:
 	var cast: Array = _level_data.enemies.duplicate(true)
