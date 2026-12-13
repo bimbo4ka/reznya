@@ -43,48 +43,76 @@ var _rng := RandomNumberGenerator.new()
 var background_only := false
 var _background_viewport: SubViewport
 var _background_node: Node2D
-var _cached_destination := -1
-var _redraw_accum := 0.0
+var _dirty := true
+var _effects: Node2D
+var _phone_tick := -1
+var _marker_tick := -1
 
-func _ready() -> void:
-	if background_only:
-		return
+func enter(number: int, look: String) -> void:
+	var first := _background_viewport == null
+	if first:
+		_mount_background()
+	if first or destination!=number:
+		destination = number
+		_background_node.set("destination",number)
+		_background_node.queue_redraw()
+		_background_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+	hero_look = look
+	_dirty = true
+
+func _mount_background() -> void:
 	_background_viewport = SubViewport.new()
 	_background_viewport.disable_3d = true
 	_background_viewport.size = Vector2i(640,360)
 	_background_viewport.size_2d_override = Vector2i(1280,720)
 	_background_viewport.size_2d_override_stretch = true
 	_background_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_background_viewport.gui_disable_input = true
+	_background_viewport.world_2d = World2D.new()
 	add_child(_background_viewport)
 	_background_node = Node2D.new()
 	_background_node.set_script(get_script())
 	_background_node.set("background_only",true)
 	_background_node.set("destination",destination)
 	_background_viewport.add_child(_background_node)
-	_cached_destination = destination
-	_background_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var backdrop := Sprite2D.new()
+	backdrop.centered = false
+	backdrop.scale = Vector2(2,2)
+	backdrop.texture = _background_viewport.get_texture()
+	backdrop.z_index = -2
+	add_child(backdrop)
+	_effects = Node2D.new()
+	_effects.z_index = -1
+	_effects.draw.connect(_draw_effects)
+	add_child(_effects)
 
-func _process(delta: float) -> void:
-	if background_only:
-		return
-	if destination!=_cached_destination and is_instance_valid(_background_viewport):
-		_cached_destination = destination
-		_background_node.set("destination",destination)
-		_background_node.queue_redraw()
-		_background_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
-	if hero_motion.length_squared()>0.01:
-		_step += delta*hero_motion.length()*14.0
-	_redraw_accum += delta
-	if hero_motion.length_squared()>0.01 or interaction_zone!="" or _redraw_accum>=0.33:
-		_redraw_accum = 0.0
+# Called only while the apartment is visible. Keep the last rendered frame between changes.
+func advance(delta: float, pos: Vector2, facing: Vector2, motion: Vector2, zone: String) -> void:
+	room_time += delta
+	var phone := int(room_time*3.0)
+	var marker := -1 if zone.is_empty() else int(room_time*20.0)
+	var effects_changed := _dirty or zone!=interaction_zone or marker!=_marker_tick or phone!=_phone_tick
+	if effects_changed:
+		_marker_tick = marker
+		_phone_tick = phone
+		interaction_zone = zone
+		_effects.queue_redraw()
+	if _dirty or motion!=Vector2.ZERO or pos!=hero_position or facing!=hero_facing or motion!=hero_motion:
+		hero_position = pos
+		hero_motion = motion
+		hero_facing = facing
+		_step += delta*motion.length()*14.0
+		_dirty = false
 		queue_redraw()
+	elif not effects_changed:
+		return
+	var pixels := get_viewport() as SubViewport
+	pixels.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 func _draw() -> void:
-	if not background_only and is_instance_valid(_background_viewport):
-		draw_texture_rect(_background_viewport.get_texture(),Rect2(0,0,1280,720),false)
-		_draw_interaction_marker()
-		_draw_phone_led()
-		_draw_rin()
+	if not background_only:
+		if _background_viewport != null:
+			_draw_rin()
 		return
 	_rng.seed = 7307
 	_draw_rooftops()
@@ -270,16 +298,13 @@ func _draw_progression() -> void:
 			var tint := Color("E0218A",0.17) if i%2==0 else Color("4A86D4",0.19)
 			draw_rect(Rect2(550+i*31,88,25,3),tint)
 
-func _draw_interaction_marker() -> void:
+func _draw_effects() -> void:
+	_effects.draw_circle(Vector2(1007,222),3,PINK if _phone_tick%2==0 else MINT)
 	if interaction_zone=="": return
 	var target: Vector2 = {"closet":Vector2(288,483),"phone":Vector2(980,255),"journal":Vector2(646,150),"play":Vector2(644,548)}.get(interaction_zone,Vector2.ZERO)
 	var pulse := 1.0+sin(room_time*4.5)*1.5
-	draw_arc(target,20+pulse,0,TAU,32,Color(MINT,0.42),1.5)
-	draw_arc(target,25+pulse,0,TAU,32,Color(PINK,0.25),1)
-
-func _draw_phone_led() -> void:
-	var color := PINK if int(room_time*3.0)%2==0 else MINT
-	draw_circle(Vector2(1007,222),3,color)
+	_effects.draw_arc(target,20+pulse,0,TAU,32,Color(MINT,0.42),1.5)
+	_effects.draw_arc(target,25+pulse,0,TAU,32,Color(PINK,0.25),1)
 
 func _draw_rin() -> void:
 	var palette: Array = RunData.LOOKS[hero_look]

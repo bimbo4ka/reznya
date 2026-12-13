@@ -10,6 +10,8 @@ var message := ""
 var message_time := 0.0
 var leaving := false
 var diary := 1
+var _journal_finds := -1
+var _journal_cleared := -1
 var run: Run
 var destination := 1
 var intro_delay := 2
@@ -17,7 +19,11 @@ var _apartment_pos := Vector2(644,396)
 var _apartment_zone := ""
 var _apartment_message := ""
 var _apartment_message_time := 0.0
-var _apartment_time := 0.0
+@onready var _layer: SubViewportContainer = $ApartmentLayer
+@onready var _room: ApartmentRoom = $ApartmentLayer/Pixels/Room
+var _mono := false
+var _blockers: Array[Rect2] = []
+const ZONES := {"closet":Vector2(372,474),"phone":Vector2(916,256),"journal":Vector2(646,216),"play":Vector2(644,536)}
 var _apartment_facing := Vector2.DOWN
 var _apartment_motion := Vector2.ZERO
 var _phone_was_near := false
@@ -42,26 +48,26 @@ func _process(delta: float) -> void:
 			AudioSynth.play_music("apartment" if page=="home" else "lobby")
 			AudioSynth.set_muffled(false)
 	time += delta
-	message_time = maxf(0,message_time-delta)
-	_apartment_time += delta
-	_apartment_message_time = maxf(0.0,_apartment_message_time-delta)
-	var apartment_layer := get_node_or_null("ApartmentLayer") as SubViewportContainer
-	if apartment_layer:
-		apartment_layer.visible = page=="home"
-		var room := get_node_or_null("ApartmentLayer/Pixels/Room")
-		if room:
-			room.set("destination",destination)
-			room.set("hero_position",_apartment_pos)
-			room.set("hero_facing",_apartment_facing)
-			room.set("hero_motion",_apartment_motion)
-			room.set("hero_look",run.look)
-			room.set("interaction_zone",_apartment_zone)
-			room.set("room_time",_apartment_time)
-		var grade := apartment_layer.material as ShaderMaterial
-		if grade: grade.set_shader_parameter("mono",run.mono)
-	if page=="home":
-		_move_apartment(delta)
-	queue_redraw()
+	if message_time>0:
+		message_time = maxf(0,message_time-delta)
+		if message_time==0:
+			queue_redraw()
+	if _apartment_message_time>0:
+		_apartment_message_time = maxf(0.0,_apartment_message_time-delta)
+		if _apartment_message_time==0:
+			queue_redraw()
+	if _mono!=run.mono:
+		_mono = run.mono
+		(_layer.material as ShaderMaterial).set_shader_parameter("mono",_mono)
+		queue_redraw()
+	if page!="home":
+		if page=="journal" and (_journal_finds!=run.finds or _journal_cleared!=run.cleared):
+			queue_redraw()
+		if page in ["menu","chapters"] and int(time*30)!=int((time-delta)*30):
+			queue_redraw()
+		return
+	_move_apartment(delta)
+	_room.advance(delta,_apartment_pos,_apartment_facing,_apartment_motion,_apartment_zone)
 
 func _open(id: String) -> void:
 	if id=="chapters":
@@ -71,8 +77,16 @@ func _open(id: String) -> void:
 	if id=="home" and page=="menu" and run.chapter!=destination:
 		run.choose(destination)
 	page = id
-	if page=="home": AudioSynth.play_music("apartment")
-	elif page=="menu": AudioSynth.play_music("lobby")
+	_layer.visible = page=="home"
+	if page=="home":
+		if _blockers.is_empty():
+			for rect in ApartmentRoom.EXTERIOR_COLLISIONS + ApartmentRoom.PARTITION_COLLISIONS + ApartmentRoom.FURNITURE_COLLISIONS:
+				_blockers.append(rect.grow(13))
+		_room.enter(destination,run.look)
+		AudioSynth.play_music("apartment")
+	else:
+		($ApartmentLayer/Pixels as SubViewport).render_target_update_mode = SubViewport.UPDATE_DISABLED
+		if page=="menu": AudioSynth.play_music("lobby")
 	message_time = 0
 	changed(run.chapter-1 if page=="chapters" else 0)
 	grid = page=="chapters"
@@ -87,6 +101,7 @@ func _input(event: InputEvent) -> void:
 	if leaving:
 		return
 	if page=="settings" and capturing(event):
+		queue_redraw()
 		get_viewport().set_input_as_handled()
 		return
 	var key := code(event)
@@ -112,7 +127,12 @@ func _input(event: InputEvent) -> void:
 	elif page=="journal" and key in [KEY_LEFT,KEY_RIGHT]:
 		action = "prev_page" if key==KEY_LEFT else "next_page"
 	else:
+		var previous_hover := hover
+		var previous_cursor := cursor
+		var previous_keyboard := keyboard
 		action = command(event)
+		if previous_hover!=hover or previous_cursor!=cursor or previous_keyboard!=keyboard:
+			queue_redraw()
 	if not action:
 		return
 	get_viewport().set_input_as_handled()
@@ -124,6 +144,7 @@ func _start(number: int) -> void:
 	GameState.start_level(number-1)
 
 func _action(id: String) -> void:
+	queue_redraw()
 	if page=="settings" and id not in ["menu","done"]:
 		option_click(id)
 		return
@@ -251,32 +272,39 @@ func _flat() -> void:
 	button("menu","МЕНЮ  [ESC]",1082,670,184,34,false,MINT,12)
 func _move_apartment(delta: float) -> void:
 	var motion := Input.get_vector("move_left","move_right","move_up","move_down")
+	_apartment_motion = Vector2.ZERO
+	if motion.length_squared()<=0.01:
+		return
+	_apartment_facing = motion
+	var start := _apartment_pos
+	var travel := motion.normalized()*250.0*delta
+	# Split long frames so the player cannot cross a wall in a single step.
+	var steps := maxi(1,ceili(travel.length()/12.0))
+	var step := travel/steps
+	for i in steps:
+		if step.x!=0 and not _apartment_blocked(_apartment_pos+Vector2(step.x,0)):
+			_apartment_pos.x += step.x
+		if step.y!=0 and not _apartment_blocked(_apartment_pos+Vector2(0,step.y)):
+			_apartment_pos.y += step.y
+	if start==_apartment_pos:
+		return
 	_apartment_motion = motion
-	if motion.length_squared()>0.01:
-		_apartment_facing = motion
-		var step := motion.normalized()*250.0*delta
-		var next := _apartment_pos+Vector2(step.x,0)
-		if not _apartment_blocked(next): _apartment_pos.x=next.x
-		next = _apartment_pos+Vector2(0,step.y)
-		if not _apartment_blocked(next): _apartment_pos.y=next.y
+	var previous := _apartment_zone
 	_apartment_zone = ""
-	var zones := {"closet":Vector2(372,474),"phone":Vector2(916,256),"journal":Vector2(646,216),"play":Vector2(644,536)}
-	var nearest := 62.0
-	for id in zones:
-		var distance := _apartment_pos.distance_to(zones[id])
-		if distance<nearest:
-			nearest=distance
-			_apartment_zone=id
+	for id in ZONES:
+		if _apartment_pos.distance_squared_to(ZONES[id]) < 62.0*62.0:
+			_apartment_zone = id
+			break
+	if previous!=_apartment_zone:
+		queue_redraw()
 	if _apartment_zone=="phone" and not _phone_was_near:
 		AudioSynth.play_sfx("sms",0.04,-9)
 	_phone_was_near = _apartment_zone=="phone"
 
 func _apartment_blocked(p: Vector2) -> bool:
 	if p.x<224 or p.x>1016 or p.y<116 or p.y>548: return true
-	for wall in ApartmentRoom.EXTERIOR_COLLISIONS+ApartmentRoom.PARTITION_COLLISIONS:
-		if wall.grow(13).has_point(p): return true
-	for obstacle in ApartmentRoom.FURNITURE_COLLISIONS:
-		if obstacle.grow(13).has_point(p): return true
+	for obstacle in _blockers:
+		if obstacle.has_point(p): return true
 	return false
 
 func _interact_apartment() -> String:
@@ -425,6 +453,8 @@ func _awards() -> void:
 	button("phone","К ТЕЛЕФОНУ",181,568,291,45,true,MINT,18)
 
 func _journal() -> void:
+	_journal_finds = run.finds
+	_journal_cleared = run.cleared
 	panel(133,58,1014,607)
 	text("ТЕТРАДЬ СЕСТРЫ",175,137,40,MILK)
 	var number: int = diary
