@@ -12,6 +12,13 @@ var diary := 1
 var run: Run
 var destination := 1
 var intro_delay := 2
+var _apartment_pos := Vector2(310,184)
+var _apartment_zone := ""
+var _apartment_message := ""
+var _apartment_message_time := 0.0
+var _apartment_time := 0.0
+var _apartment_facing := Vector2.DOWN
+var _phone_was_near := false
 
 func _ready() -> void:
 	super._ready()
@@ -30,10 +37,24 @@ func _process(delta: float) -> void:
 	if intro_delay>0 and not leaving:
 		intro_delay -= 1
 		if intro_delay==0:
-			AudioSynth.play_music("lobby")
+			AudioSynth.play_music("apartment" if page=="home" else "lobby")
 			AudioSynth.set_muffled(false)
 	time += delta
 	message_time = maxf(0,message_time-delta)
+	_apartment_time += delta
+	_apartment_message_time = maxf(0.0,_apartment_message_time-delta)
+	var apartment_layer := get_node_or_null("ApartmentLayer") as SubViewportContainer
+	if apartment_layer:
+		apartment_layer.visible = page=="home"
+		var room := get_node_or_null("ApartmentLayer/Pixels/Room")
+		if room:
+			room.set("destination",destination)
+			room.set("hero_position",_apartment_pos)
+			room.set("hero_facing",_apartment_facing)
+			room.set("interaction_zone",_apartment_zone)
+			room.set("room_time",_apartment_time)
+	if page=="home":
+		_move_apartment(delta)
 	queue_redraw()
 
 func _open(id: String) -> void:
@@ -44,6 +65,8 @@ func _open(id: String) -> void:
 	if id=="home" and page=="menu" and run.chapter!=destination:
 		run.choose(destination)
 	page = id
+	if page=="home": AudioSynth.play_music("apartment")
+	elif page=="menu": AudioSynth.play_music("lobby")
 	message_time = 0
 	changed(run.chapter-1 if page=="chapters" else 0)
 	grid = page=="chapters"
@@ -62,7 +85,9 @@ func _input(event: InputEvent) -> void:
 		return
 	var key := code(event)
 	var action := ""
-	if key==KEY_ESCAPE:
+	if page=="home" and event is InputEventJoypadButton and event.button_index==JOY_BUTTON_A and event.pressed:
+		action = _interact_apartment()
+	elif key==KEY_ESCAPE:
 		match page:
 			"menu": return
 			"closet","phone","journal": action = "room"
@@ -76,6 +101,8 @@ func _input(event: InputEvent) -> void:
 		action = "level_%d"%(key-KEY_1+1)
 	elif key>=KEY_1 and key<=KEY_4 and page=="home":
 		action = ["closet","phone","journal","play"][key-KEY_1]
+	elif page=="home" and key in [KEY_E,KEY_SPACE]:
+		action = _interact_apartment()
 	elif page=="journal" and key in [KEY_LEFT,KEY_RIGHT]:
 		action = "prev_page" if key==KEY_LEFT else "next_page"
 	else:
@@ -143,7 +170,7 @@ func _action(id: String) -> void:
 
 func _draw() -> void:
 	buttons.clear()
-	bar(0,0,1280,720,INK)
+	if page!="home": bar(0,0,1280,720,INK)
 	match page:
 		"chapters": _chapters()
 		"help": _help()
@@ -200,70 +227,67 @@ func _menu() -> void:
 		text("НА СТАРТЕ     "+Run.PERKS[run.next_perk][0],1232,603,16,MINT,1)
 
 func _flat() -> void:
-	_apartment_room()
-	slab(641,-8,702,736,INK,76)
-	slab(630,-8,6,736,MINT,76)
-	text("00    /    ДО ВЫЕЗДА",756,74,20,MINT,-1,PIXEL)
-	text("$%d"%run.wallet,1210,76,27,GOLD,1)
-	text("КВАРТИРА",752,138,51)
-	text(Campaign.title(destination),754,196,24,PINK)
-	para(Campaign.BRIEF[destination-1],755,230,457,17,MUTED)
-	button("play","4     ВЫЙТИ НА ДЕЛО",749,306,448,52,true,MINT,20)
-	button("chapters","TAB     СМЕНИТЬ ГЛАВУ",749,371,448,44,false,PINK,17)
-	button("closet","1     ГАРДЕРОБ",749,427,448,44,false,PINK,17)
-	button("phone","2     ТЕЛЕФОН И КОНТРАКТЫ",749,483,448,44,false,PINK,17)
-	button("journal","3     ТЕТРАДЬ СЕСТРЫ     %02d / 12"%run.pages(),749,539,448,44,false,PINK,17)
-	button("menu","В МЕНЮ",749,616,448,44,false,MINT,17)
-	slab(-20,524,632,150,DIM,17)
-	text(Run.LOOKS[run.look][0],49,562,21,MILK)
-	text("ПАРИ   $300" if run.wager_armed else "",557,562,18,GOLD,1)
-	text(Run.JOBS[run.job][0]+"     /     "+Run.MIXES[run.mix][0],49,603,18,PINK)
-	var perk := "ВЫБОР ПЕРКА ПОСЛЕ ПОБЕДЫ"
-	if run.next_perk:
-		perk = "ПЕРК    "+Run.PERKS[run.next_perk][0]+("    /    +4 К КУРАЖУ" if run.matched(run.next_perk) else "")
-	text(perk,49,642,16,MINT)
+	var prompt := "[E] "+_zone_label(_apartment_zone) if _apartment_zone!="" else "WASD / СТИК — ХОДИТЬ     ·     1–4 — БЫСТРЫЙ ВЫБОР"
+	slab(24,22,590,54,Color("100D20D8"))
+	text("КВАРТИРА РИН     /     ДО ГЛАВЫ %02d"%destination,44,55,17,MINT,-1,PIXEL)
+	slab(24,295,590,46,Color("100D20D8"))
+	text(prompt,44,324,18,GOLD if _apartment_zone!="" else MILK)
+	if _apartment_message_time>0:
+		slab(85,240,470,40,Color("100D20E8")); text(_apartment_message,320,266,16,PINK,0,PIXEL)
+	if _apartment_zone!="":
+		var rect := _zone_rect(_apartment_zone)
+		buttons[_apartment_zone] = Rect2(rect.position*2,rect.size*2)
+	# Compact HUD stays at 1280x720 over the 640x360 apartment viewport.
+	slab(886,20,370,148,Color("100D20E8")); text("$%d"%run.wallet,910,55,22,GOLD)
+	text("ОБРАЗ   "+Run.LOOKS[run.look][0],910,88,15,MINT)
+	text("ЗАКАЗ   "+Run.JOBS[run.job][0],910,119,15,PINK)
+	text("ПАРИ   "+("$300 → $600" if run.wager_armed else "ВЫКЛ"),910,150,15,GOLD)
+	text("ГЛАВА %02d   /   %s"%[destination,Campaign.title(destination)],1228,208,15,MILK,1)
+	button("chapters","ГЛАВЫ / TAB",903,610,340,40,false,PINK,15)
+	button("menu","В МЕНЮ / ESC",903,660,340,38,false,MINT,15)
+func _move_apartment(delta: float) -> void:
+	var motion := Input.get_vector("move_left","move_right","move_up","move_down")
+	if motion.length_squared()>0.01:
+		_apartment_facing = motion
+		var step := motion.normalized()*125.0*delta
+		var next := _apartment_pos+Vector2(step.x,0)
+		if not _apartment_blocked(next): _apartment_pos.x=next.x
+		next = _apartment_pos+Vector2(0,step.y)
+		if not _apartment_blocked(next): _apartment_pos.y=next.y
+	_apartment_zone = ""
+	var zones := {"closet":Vector2(104,238),"phone":Vector2(492,169),"journal":Vector2(323,145),"play":Vector2(320,321)}
+	var nearest := 43.0
+	for id in zones:
+		var distance := _apartment_pos.distance_to(zones[id])
+		if distance<nearest:
+			nearest=distance
+			_apartment_zone=id
+	if _apartment_zone=="phone" and not _phone_was_near: AudioSynth.play_sfx("sms",0.04,-9)
+	_phone_was_near = _apartment_zone=="phone"
+	if _apartment_zone=="phone" and not _phone_was_near:
+		AudioSynth.play_sfx("sms",0.04,-9)
+	_phone_was_near = _apartment_zone=="phone"
 
-func _apartment_room() -> void:
-	# Top-down room map: window, bed, wardrobe, keepsake desk, phone and record player.
-	bar(0,0,641,720,Color("080914"))
-	bar(18,18,605,658,Color("39263A"))
-	bar(18,18,605,12,Color("100E20")); bar(18,18,605,4,MINT)
-	bar(18,18,12,658,Color("100E20")); bar(18,18,4,658,PINK)
-	bar(611,18,12,658,Color("100E20")); bar(619,18,4,658,MINT)
-	bar(18,662,180,14,Color("100E20")); bar(296,662,327,14,Color("100E20"))
-	for x in range(38,605,28): bar(x,34,1,620,Color("E48A9C",0.20))
-	for y in range(45,655,56):
-		for x in range(39+(int(y/56)%2)*14,605,56): bar(x,y,25,1,Color("E48A9C",0.12))
-	# Rainy window and distant neon towers.
-	bar(76,38,327,92,Color("11152A")); bar(76,38,327,6,Color("8C6177"))
-	bar(236,44,3,80,Color("756485")); bar(386,44,3,80,Color("756485"))
-	for i in 23:
-		var x := 88+i*13; var h := 12+(i*19)%54
-		bar(x,124-h,7,h,Color("30254A"))
-		if i%3==0: bar(x+2,126-h,2,3,MINT)
-	for i in 18: bar(91+(i*47)%300,52+(i*31)%68,1,7,Color("83D8E7",0.48))
-	text("ОКНО / ДОЖДЬ",403,61,13,Color("C7A9C7"),1,PIXEL)
-	# Bed with pink blanket.
-	bar(49,171,211,179,Color("171323")); bar(56,178,197,164,Color("4A344D"))
-	bar(63,185,183,31,Color("E5CDD0")); bar(63,221,183,112,Color("49304C")); bar(63,221,75,112,Color("9A416C"))
-	# Wardrobe: yellow coat and fox mask.
-	bar(49,389,130,169,Color("171323")); bar(57,397,114,153,Color("32253D"))
-	bar(82,425,65,91,Color("D99D31")); bar(88,431,53,79,Color("F0B33E")); bar(101,443,27,51,Color("33263E"))
-	bar(103,445,8,4,Color("F1E5DA")); bar(120,445,8,4,Color("F1E5DA")); text("МАСКА",174,551,12,MINT,1,PIXEL)
-	# Desk, laptop and Aya's framed picture.
-	bar(431,171,154,119,Color("171323")); bar(440,179,136,102,Color("705443"))
-	bar(460,199,78,51,Color("171323")); bar(466,205,66,39,Color("263348")); bar(471,211,56,2,MINT)
-	bar(548,194,22,29,Color("35263C")); bar(551,197,16,21,Color("D58FA8")); draw_circle(Vector2(559,207),4,Color("171323"))
-	text("УГОЛОК АИ",575,306,13,PINK,1,PIXEL)
-	# Phone and tea table; the existing menu actions lead to these hub functions.
-	bar(381,337,196,105,Color("171323")); bar(389,345,180,89,Color("765255"))
-	bar(411,365,90,43,Color("171323")); bar(416,370,80,33,Color("33283C")); text("SMS",487,393,12,MINT,1,PIXEL)
-	draw_circle(Vector2(535,390),10,Color("E9D1AF")); draw_circle(Vector2(535,390),6,Color("633846"))
-	# Record player / kitchenette and threshold.
-	bar(444,481,141,148,Color("171323")); bar(451,488,127,134,Color("47515A"))
-	bar(459,498,111,49,Color("272B3D")); draw_circle(Vector2(513,522),18,Color("15121F")); draw_circle(Vector2(513,522),4,MINT)
-	bar(460,561,108,5,Color("BF8793")); bar(460,580,108,5,Color("BF8793"))
-	bar(198,661,98,5,MINT); text("ВЫХОД",212,651,13,MINT,1,PIXEL)
+func _apartment_blocked(p: Vector2) -> bool:
+	if p.x<48 or p.x>592 or p.y<38 or p.y>327: return true
+	for obstacle in [Rect2(54,63,137,102),Rect2(54,213,94,83),Rect2(265,67,133,66),Rect2(440,78,104,75),Rect2(450,197,94,68)]:
+		if obstacle.grow(9).has_point(p): return true
+	return false
+
+func _interact_apartment() -> String:
+	if _apartment_zone=="": return ""
+	if _apartment_zone=="phone":
+		AudioSynth.play_sfx("sms")
+		_apartment_message="КУРАТОР [04]: Новое предложение. Контракт или пари $300 → $600."
+		_apartment_message_time=4.0
+	return _apartment_zone
+
+func _zone_label(id: String) -> String:
+	return {"closet":"Гардероб","phone":"Телефон","journal":"Тетрадь и улики","play":"Выезд на этап"}.get(id,"")
+
+func _zone_rect(id: String) -> Rect2:
+	var center: Vector2 = {"closet":Vector2(104,238),"phone":Vector2(492,169),"journal":Vector2(323,145),"play":Vector2(320,321)}.get(id,Vector2.ZERO)
+	return Rect2(center-Vector2(24,20),Vector2(48,40))
 
 func _help() -> void:
 	var cfg := GameState.prefs

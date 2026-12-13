@@ -136,8 +136,20 @@ func _build_music_loops() -> void:
 	_music_streams["side_a"] = preload("res://assets/pink_step/side_a.ogg")
 	for id in ["after_hours","carbon","gilded","take_07","crown","sirens","lobby"]:
 		_music_streams[id] = load("res://assets/pink_step/"+id+".ogg")
+	_music_streams["apartment"] = _make_room_loop()
 	# Extra percussion layer for the first chapter.
 	_music_streams["pink_step"] = _make_synth_loop(124.0, [110.0, 110.0, 130.81, 146.83, 110.0, 110.0, 164.81, 146.83], true)
+
+func _make_room_loop() -> AudioStreamWAV:
+	# Low refrigerator and rain-like room tone; deliberately far below level music.
+	var count := SAMPLE_RATE*4
+	var samples := PackedFloat32Array()
+	samples.resize(count)
+	for i in count:
+		var t := float(i)/SAMPLE_RATE
+		var swell := 0.72+0.28*sin(TAU*t/4.0)
+		samples[i] = (sin(TAU*48.0*t)+0.34*sin(TAU*73.0*t)+0.12*sin(TAU*119.0*t))*0.025*swell
+	return _pack_wav(samples,true)
 
 func play_sfx(sfx_name: String, pitch_jitter: float = 0.08, volume_offset_db: float = 0.0) -> void:
 	if not _sfx_streams.has(sfx_name):
