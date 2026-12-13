@@ -20,7 +20,6 @@ const PARTITION_COLLISIONS := [
 	Rect2(470,102,14,66),Rect2(470,252,14,102),
 	Rect2(210,354,90,14),Rect2(388,354,82,14),
 	Rect2(470,368,14,56),Rect2(470,504,14,58),
-	Rect2(484,452,76,14),Rect2(736,452,78,14),
 	Rect2(814,102,14,62),Rect2(814,252,14,92),
 	Rect2(814,358,14,34),Rect2(814,474,14,88)
 ]
@@ -228,8 +227,6 @@ func _draw_walls() -> void:
 		_wall_shadow(r); _wall(r,WALL,WALL_TRIM,MINT)
 	for r in PARTITION_COLLISIONS:
 		_wall_shadow(r); _wall(r,Color("302238"),Color("A15D7E"),MINT)
-	# Lower wall between living room and hall retains the wide central arch.
-	draw_line(Vector2(560,452),Vector2(560,466),Color("D7A5AC",0.34),1)
 	# Window frame and outer exit are visual doors/windows with solid movement boundaries.
 	draw_rect(Rect2(540,82,210,5),Color("100B1A")); draw_rect(Rect2(540,97,210,5),Color("100B1A"))
 	for rect in [Rect2(540,87,5,10),Rect2(745,87,5,10)]: draw_rect(rect,Color("100B1A"))
