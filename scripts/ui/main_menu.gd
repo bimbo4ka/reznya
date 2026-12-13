@@ -13,7 +13,7 @@ var diary := 1
 var run: Run
 var destination := 1
 var intro_delay := 2
-var _apartment_pos := Vector2(336,174)
+var _apartment_pos := Vector2(644,396)
 var _apartment_zone := ""
 var _apartment_message := ""
 var _apartment_message_time := 0.0
@@ -234,9 +234,10 @@ func _menu() -> void:
 
 func _flat() -> void:
 	text("КВАРТИРА РИН   //   ДО ГЛАВЫ %02d"%destination,22,42,16,MINT,-1,PIXEL)
+	if _apartment_message_time>0:
+		slab(320,16,600,38,Color("100D20E8")); text(_apartment_message,620,41,14,PINK,0,FACE,560)
 	if _apartment_zone!="":
-		var rect := _zone_rect(_apartment_zone)
-		buttons[_apartment_zone] = Rect2(rect.position*2,rect.size*2)
+		buttons[_apartment_zone] = _zone_rect(_apartment_zone)
 	# HUD stays outside the centered apartment viewport.
 	slab(1082,18,184,144,Color("100D20F2")); bar(1082,18,184,2,MINT)
 	text("$%d"%run.wallet,1098,46,18,GOLD)
@@ -253,14 +254,14 @@ func _move_apartment(delta: float) -> void:
 	_apartment_motion = motion
 	if motion.length_squared()>0.01:
 		_apartment_facing = motion
-		var step := motion.normalized()*160.0*delta
+		var step := motion.normalized()*250.0*delta
 		var next := _apartment_pos+Vector2(step.x,0)
 		if not _apartment_blocked(next): _apartment_pos.x=next.x
 		next = _apartment_pos+Vector2(0,step.y)
 		if not _apartment_blocked(next): _apartment_pos.y=next.y
 	_apartment_zone = ""
-	var zones := {"closet":Vector2(194,242),"phone":Vector2(475,166),"journal":Vector2(332,166),"play":Vector2(320,288)}
-	var nearest := 29.0
+	var zones := {"closet":Vector2(372,474),"phone":Vector2(916,256),"journal":Vector2(646,216),"play":Vector2(644,536)}
+	var nearest := 62.0
 	for id in zones:
 		var distance := _apartment_pos.distance_to(zones[id])
 		if distance<nearest:
@@ -271,11 +272,11 @@ func _move_apartment(delta: float) -> void:
 	_phone_was_near = _apartment_zone=="phone"
 
 func _apartment_blocked(p: Vector2) -> bool:
-	if p.x<94 or p.x>546 or p.y<59 or p.y>290: return true
+	if p.x<224 or p.x>1016 or p.y<116 or p.y>548: return true
 	for wall in ApartmentRoom.EXTERIOR_COLLISIONS+ApartmentRoom.PARTITION_COLLISIONS:
-		if wall.grow(8).has_point(p): return true
+		if wall.grow(13).has_point(p): return true
 	for obstacle in ApartmentRoom.FURNITURE_COLLISIONS:
-		if obstacle.grow(8).has_point(p): return true
+		if obstacle.grow(13).has_point(p): return true
 	return false
 
 func _interact_apartment() -> String:
@@ -294,8 +295,7 @@ func _zone_detail(id: String) -> String:
 	return ""
 
 func _zone_rect(id: String) -> Rect2:
-	var center: Vector2 = {"closet":Vector2(194,242),"phone":Vector2(475,166),"journal":Vector2(332,166),"play":Vector2(320,288)}.get(id,Vector2.ZERO)
-	return Rect2(center-Vector2(24,20),Vector2(48,40))
+	return {"closet":Rect2(224,434,132,98),"phone":Rect2(944,214,72,84),"journal":Rect2(548,118,196,66),"play":Rect2(602,514,84,68)}.get(id,Rect2())
 
 func _help() -> void:
 	var cfg := GameState.prefs

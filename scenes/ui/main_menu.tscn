@@ -43,5 +43,5 @@ script = ExtResource("2_room")
 
 [node name="Camera" type="Camera2D" parent="ApartmentLayer/Pixels"]
 position = Vector2(640, 360)
-zoom = Vector2(0.9, 0.9)
+zoom = Vector2(1, 1)
 enabled = true
