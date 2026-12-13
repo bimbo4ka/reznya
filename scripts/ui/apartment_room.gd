@@ -40,13 +40,52 @@ var interaction_zone := ""
 var room_time := 0.0
 var _step := 0.0
 var _rng := RandomNumberGenerator.new()
+var background_only := false
+var _background_viewport: SubViewport
+var _background_node: Node2D
+var _cached_destination := -1
+var _redraw_accum := 0.0
+
+func _ready() -> void:
+	if background_only:
+		return
+	_background_viewport = SubViewport.new()
+	_background_viewport.disable_3d = true
+	_background_viewport.size = Vector2i(640,360)
+	_background_viewport.size_2d_override = Vector2i(1280,720)
+	_background_viewport.size_2d_override_stretch = true
+	_background_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(_background_viewport)
+	_background_node = Node2D.new()
+	_background_node.set_script(get_script())
+	_background_node.set("background_only",true)
+	_background_node.set("destination",destination)
+	_background_viewport.add_child(_background_node)
+	_cached_destination = destination
+	_background_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 func _process(delta: float) -> void:
+	if background_only:
+		return
+	if destination!=_cached_destination and is_instance_valid(_background_viewport):
+		_cached_destination = destination
+		_background_node.set("destination",destination)
+		_background_node.queue_redraw()
+		_background_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	if hero_motion.length_squared()>0.01:
 		_step += delta*hero_motion.length()*14.0
-	queue_redraw()
+	_redraw_accum += delta
+	if hero_motion.length_squared()>0.01 or interaction_zone!="" or _redraw_accum>=0.33:
+		_redraw_accum = 0.0
+		queue_redraw()
 
 func _draw() -> void:
+	if not background_only and is_instance_valid(_background_viewport):
+		draw_texture_rect(_background_viewport.get_texture(),Rect2(0,0,1280,720),false)
+		_draw_interaction_marker()
+		_draw_phone_led()
+		_draw_rin()
+		return
 	_rng.seed = 7307
 	_draw_rooftops()
 	_draw_street()
@@ -56,8 +95,6 @@ func _draw() -> void:
 	_draw_furniture()
 	_draw_walls()
 	_draw_progression()
-	_draw_interaction_marker()
-	_draw_rin()
 
 func _draw_rooftops() -> void:
 	draw_rect(Rect2(-1200,-1200,3680,2600),Color("080610"))
@@ -188,7 +225,7 @@ func _draw_furniture() -> void:
 	_furniture(Rect2(944,214,72,84),Color("51343E"),Color("A96769")); draw_rect(Rect2(950,220,60,72),Color("70434B"))
 	_ellipse(Rect2(961,239,37,29),Color("281A27")); _ellipse(Rect2(967,243,25,21),Color("533342")); draw_circle(Vector2(979,253),10,Color("C08D7C")); draw_circle(Vector2(979,253),6,Color("322233"))
 	for i in 8: draw_circle(Vector2(968+(i%4)*7,250+(i/4)*7),1.1,Color("E8D6C7"))
-	_furniture(Rect2(974,218,14,30),Color("3B2B37"),Color("B6757E")); draw_line(Vector2(984,220),Vector2(990,216),Color("A9878A"),1); draw_circle(Vector2(1007,222),3,PINK if int(room_time*3)%2==0 else MINT)
+	_furniture(Rect2(974,218,14,30),Color("3B2B37"),Color("B6757E")); draw_line(Vector2(984,220),Vector2(990,216),Color("A9878A"),1); draw_circle(Vector2(1007,222),3,MINT)
 	draw_line(Vector2(1009,231),Vector2(1022,234),Color("251B27"),2); draw_line(Vector2(1022,234),Vector2(1022,285),Color("251B27"),2); draw_line(Vector2(1022,285),Vector2(1014,290),Color("251B27"),2)
 	# Bathroom fixtures have bevel, shadow and metallic highlights.
 	_fixture(Rect2(876,370,56,38),"ЗЕРКАЛО",Color("414457")); draw_rect(Rect2(884,375,40,26),Color("778E9A")); draw_line(Vector2(887,378),Vector2(920,398),Color("C7DFD7",0.55),2)
@@ -239,6 +276,10 @@ func _draw_interaction_marker() -> void:
 	var pulse := 1.0+sin(room_time*4.5)*1.5
 	draw_arc(target,20+pulse,0,TAU,32,Color(MINT,0.42),1.5)
 	draw_arc(target,25+pulse,0,TAU,32,Color(PINK,0.25),1)
+
+func _draw_phone_led() -> void:
+	var color := PINK if int(room_time*3.0)%2==0 else MINT
+	draw_circle(Vector2(1007,222),3,color)
 
 func _draw_rin() -> void:
 	var palette: Array = RunData.LOOKS[hero_look]
