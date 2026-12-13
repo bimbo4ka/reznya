@@ -200,8 +200,8 @@ func _draw_furniture() -> void:
 	draw_rect(Rect2(578,130,60,37),Color("EAD8C8")); draw_rect(Rect2(581,133,26,31),Color("FFF0D8")); draw_rect(Rect2(609,133,26,31),Color("F3E0CB"))
 	for i in 5: draw_line(Vector2(584,139+i*4),Vector2(602,139+i*4),Color("8A6974"),1); draw_line(Vector2(612,139+i*4),Vector2(630,139+i*4),Color("8A6974"),1)
 	_furniture(Rect2(624,192,44,32),Color("433647"),Color("806477")); draw_rect(Rect2(630,196,32,14),Color("644758")); draw_rect(Rect2(632,210,6,9),Color("211B29")); draw_rect(Rect2(660,210,6,9),Color("211B29"))
-	# Coffee table on the rug with cassette deck and scattered magazines.
-	_furniture(Rect2(598,294,96,44),Color("61413A"),Color("B27A59")); _fixture(Rect2(613,301,67,30),"ПУЛЬТ",Color("2C2B3D"))
+	_furniture(FURNITURE_COLLISIONS[3],Color("61413A"),Color("B27A59"))
+	_cassette_recorder(FURNITURE_COLLISIONS[3].get_center())
 	_wardrobe()
 	# Kitchen bar, fridge, rotary phone, answer-machine LED and cord.
 	_fixture(Rect2(842,114,112,38),"КОФЕ",Color("48515A"))
@@ -262,6 +262,45 @@ func _draw_rin() -> void:
 	var palette: Array = RunData.LOOKS[hero_look]
 	draw_set_transform(hero_position,hero_facing.angle())
 	Ink.person(self,"hero",Color(palette[1]),Color(palette[2]),"fists",_step,hero_motion.length(),0,0,0,0)
+	draw_set_transform(Vector2.ZERO)
+
+func _cassette_recorder(center: Vector2) -> void:
+	# One local unit per texel of the cached 640 x 360 backdrop.
+	draw_set_transform(center-Vector2(44,14),0,Vector2(2,2))
+	var ink := Color("100D20")
+	var silver := Color("DAD1CA")
+	var steel := Color("67677D")
+	draw_rect(Rect2(9,-3,26,4),ink)
+	draw_rect(Rect2(11,-2,22,2),Color("61413A"))
+	draw_rect(Rect2(10,-3,24,1),steel)
+	draw_rect(Rect2(1,2,44,15),SHADOW)
+	draw_rect(Rect2(0,0,44,16),ink)
+	draw_rect(Rect2(1,1,42,13),steel)
+	draw_rect(Rect2(1,1,42,1),silver)
+	draw_rect(Rect2(1,14,42,1),Color("353045"))
+	for x in [8,36]:
+		# Stepped rims keep both grilles symmetric at twelve pixels across.
+		for row in 6:
+			var radius: int = [2,4,5,5,6,6][row]
+			for y in [2+row,13-row]:
+				draw_rect(Rect2(x-radius,y,2*radius,1),ink)
+				if row>0:
+					draw_rect(Rect2(x-radius+1,y,2*radius-2,1),Color("A19BAC"))
+				if row>1:
+					draw_rect(Rect2(x-radius+2,y,2*radius-4,1),Color("242034"))
+		draw_rect(Rect2(x-2,6,4,4),steel)
+		draw_rect(Rect2(x-1,7,2,2),ink)
+	# Amber tuning dial, cassette window and transport keys.
+	draw_rect(Rect2(14,2,16,12),ink)
+	draw_rect(Rect2(15,3,14,1),Color("FFB34F"))
+	draw_rect(Rect2(24,2,1,3),CREAM)
+	draw_rect(Rect2(15,5,14,6),Color("EB9775"))
+	draw_rect(Rect2(16,6,12,4),Color("45223B"))
+	for x in [19,25]:
+		draw_circle(Vector2(x,8),2,CREAM)
+		draw_rect(Rect2(x-1,7,2,2),ink)
+	for i in 5:
+		draw_rect(Rect2(15+i*3,12,2,2),[Color("FF315C"),silver,MINT,silver,silver][i])
 	draw_set_transform(Vector2.ZERO)
 
 func _fixture(rect: Rect2,label: String,color: Color) -> void:
