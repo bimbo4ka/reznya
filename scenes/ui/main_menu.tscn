@@ -1,7 +1,11 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/main_menu.gd" id="1_menu"]
 [ext_resource type="Script" path="res://scripts/ui/apartment_room.gd" id="2_room"]
+[ext_resource type="Shader" path="res://assets/pink_step/grade.gdshader" id="3_grade"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_apartment"]
+shader = ExtResource("3_grade")
 
 [node name="MainMenu" type="Control"]
 layout_mode = 3
@@ -16,6 +20,7 @@ script = ExtResource("1_menu")
 visible = false
 show_behind_parent = true
 layout_mode = 1
+material = SubResource("ShaderMaterial_apartment")
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -28,8 +33,15 @@ stretch_shrink = 2
 disable_3d = true
 handle_input_locally = false
 size = Vector2i(640, 360)
+size_2d_override = Vector2i(1280, 720)
+size_2d_override_stretch = true
 render_target_update_mode = 4
 
 [node name="Room" type="Node2D" parent="ApartmentLayer/Pixels"]
 texture_filter = 1
 script = ExtResource("2_room")
+
+[node name="Camera" type="Camera2D" parent="ApartmentLayer/Pixels"]
+position = Vector2(640, 360)
+zoom = Vector2(0.9, 0.9)
+enabled = true

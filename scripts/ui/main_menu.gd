@@ -2,6 +2,7 @@ extends "res://scripts/ui/neon_ui.gd"
 
 const Run := preload("res://scripts/pink_step/run.gd")
 const Campaign := preload("res://scripts/pink_step/campaign.gd")
+const ApartmentRoom := preload("res://scripts/ui/apartment_room.gd")
 
 var page := "menu"
 var chapter_from := "menu"
@@ -12,12 +13,13 @@ var diary := 1
 var run: Run
 var destination := 1
 var intro_delay := 2
-var _apartment_pos := Vector2(310,184)
+var _apartment_pos := Vector2(336,174)
 var _apartment_zone := ""
 var _apartment_message := ""
 var _apartment_message_time := 0.0
 var _apartment_time := 0.0
 var _apartment_facing := Vector2.DOWN
+var _apartment_motion := Vector2.ZERO
 var _phone_was_near := false
 
 func _ready() -> void:
@@ -51,8 +53,12 @@ func _process(delta: float) -> void:
 			room.set("destination",destination)
 			room.set("hero_position",_apartment_pos)
 			room.set("hero_facing",_apartment_facing)
+			room.set("hero_motion",_apartment_motion)
+			room.set("hero_look",run.look)
 			room.set("interaction_zone",_apartment_zone)
 			room.set("room_time",_apartment_time)
+		var grade := apartment_layer.material as ShaderMaterial
+		if grade: grade.set_shader_parameter("mono",run.mono)
 	if page=="home":
 		_move_apartment(delta)
 	queue_redraw()
@@ -227,51 +233,49 @@ func _menu() -> void:
 		text("НА СТАРТЕ     "+Run.PERKS[run.next_perk][0],1232,603,16,MINT,1)
 
 func _flat() -> void:
-	var prompt := "[E] "+_zone_label(_apartment_zone) if _apartment_zone!="" else "WASD / СТИК — ХОДИТЬ     ·     1–4 — БЫСТРЫЙ ВЫБОР"
-	slab(24,22,590,54,Color("100D20D8"))
-	text("КВАРТИРА РИН     /     ДО ГЛАВЫ %02d"%destination,44,55,17,MINT,-1,PIXEL)
-	slab(24,295,590,46,Color("100D20D8"))
-	text(prompt,44,324,18,GOLD if _apartment_zone!="" else MILK)
-	if _apartment_message_time>0:
-		slab(85,240,470,40,Color("100D20E8")); text(_apartment_message,320,266,16,PINK,0,PIXEL)
+	text("КВАРТИРА РИН   //   ДО ГЛАВЫ %02d"%destination,22,42,16,MINT,-1,PIXEL)
 	if _apartment_zone!="":
 		var rect := _zone_rect(_apartment_zone)
 		buttons[_apartment_zone] = Rect2(rect.position*2,rect.size*2)
-	# Compact HUD stays at 1280x720 over the 640x360 apartment viewport.
-	slab(886,20,370,148,Color("100D20E8")); text("$%d"%run.wallet,910,55,22,GOLD)
-	text("ОБРАЗ   "+Run.LOOKS[run.look][0],910,88,15,MINT)
-	text("ЗАКАЗ   "+Run.JOBS[run.job][0],910,119,15,PINK)
-	text("ПАРИ   "+("$300 → $600" if run.wager_armed else "ВЫКЛ"),910,150,15,GOLD)
-	text("ГЛАВА %02d   /   %s"%[destination,Campaign.title(destination)],1228,208,15,MILK,1)
-	button("chapters","ГЛАВЫ / TAB",903,610,340,40,false,PINK,15)
-	button("menu","В МЕНЮ / ESC",903,660,340,38,false,MINT,15)
+	# HUD stays outside the centered apartment viewport.
+	slab(1082,18,184,144,Color("100D20F2")); bar(1082,18,184,2,MINT)
+	text("$%d"%run.wallet,1098,46,18,GOLD)
+	text("ОБРАЗ · "+Run.LOOKS[run.look][0],1098,71,11,MINT,-1,FACE,152)
+	text("ЗАКАЗ · "+Run.JOBS[run.job][0],1098,94,11,PINK,-1,FACE,152)
+	text("ПАРИ · "+("$300 → $600" if run.wager_armed else "ВЫКЛ"),1098,117,11,GOLD,-1,FACE,152)
+	text("%02d / %s"%[destination,Campaign.title(destination)],1098,146,11,MILK,-1,FACE,152)
+	var prompt := "[E] "+_zone_label(_apartment_zone)+_zone_detail(_apartment_zone) if _apartment_zone!="" else "WASD / СТИК — ХОДИТЬ     ·     1–4 — БЫСТРЫЙ ВЫБОР"
+	slab(20,645,804,44,Color("100D20E8")); text(prompt,38,674,13,GOLD if _apartment_zone!="" else MUTED,-1,FACE,765)
+	button("chapters","ГЛАВЫ  [TAB]",1082,624,184,34,false,PINK,12)
+	button("menu","МЕНЮ  [ESC]",1082,670,184,34,false,MINT,12)
 func _move_apartment(delta: float) -> void:
 	var motion := Input.get_vector("move_left","move_right","move_up","move_down")
+	_apartment_motion = motion
 	if motion.length_squared()>0.01:
 		_apartment_facing = motion
-		var step := motion.normalized()*125.0*delta
+		var step := motion.normalized()*160.0*delta
 		var next := _apartment_pos+Vector2(step.x,0)
 		if not _apartment_blocked(next): _apartment_pos.x=next.x
 		next = _apartment_pos+Vector2(0,step.y)
 		if not _apartment_blocked(next): _apartment_pos.y=next.y
 	_apartment_zone = ""
-	var zones := {"closet":Vector2(104,238),"phone":Vector2(492,169),"journal":Vector2(323,145),"play":Vector2(320,321)}
-	var nearest := 43.0
+	var zones := {"closet":Vector2(194,242),"phone":Vector2(475,166),"journal":Vector2(332,166),"play":Vector2(320,288)}
+	var nearest := 29.0
 	for id in zones:
 		var distance := _apartment_pos.distance_to(zones[id])
 		if distance<nearest:
 			nearest=distance
 			_apartment_zone=id
-	if _apartment_zone=="phone" and not _phone_was_near: AudioSynth.play_sfx("sms",0.04,-9)
-	_phone_was_near = _apartment_zone=="phone"
 	if _apartment_zone=="phone" and not _phone_was_near:
 		AudioSynth.play_sfx("sms",0.04,-9)
 	_phone_was_near = _apartment_zone=="phone"
 
 func _apartment_blocked(p: Vector2) -> bool:
-	if p.x<48 or p.x>592 or p.y<38 or p.y>327: return true
-	for obstacle in [Rect2(54,63,137,102),Rect2(54,213,94,83),Rect2(265,67,133,66),Rect2(440,78,104,75),Rect2(450,197,94,68)]:
-		if obstacle.grow(9).has_point(p): return true
+	if p.x<94 or p.x>546 or p.y<59 or p.y>290: return true
+	for wall in ApartmentRoom.EXTERIOR_COLLISIONS+ApartmentRoom.PARTITION_COLLISIONS:
+		if wall.grow(8).has_point(p): return true
+	for obstacle in ApartmentRoom.FURNITURE_COLLISIONS:
+		if obstacle.grow(8).has_point(p): return true
 	return false
 
 func _interact_apartment() -> String:
@@ -283,10 +287,14 @@ func _interact_apartment() -> String:
 	return _apartment_zone
 
 func _zone_label(id: String) -> String:
-	return {"closet":"Гардероб","phone":"Телефон","journal":"Тетрадь и улики","play":"Выезд на этап"}.get(id,"")
+	return {"closet":"Гардероб — сменить образ","phone":"Телефон — контракты и пари","journal":"Тетрадь — изучить улики","play":"Выйти на дело"}.get(id,"")
+
+func _zone_detail(id: String) -> String:
+	if id=="journal": return "   (%d/12)"%run.pages()
+	return ""
 
 func _zone_rect(id: String) -> Rect2:
-	var center: Vector2 = {"closet":Vector2(104,238),"phone":Vector2(492,169),"journal":Vector2(323,145),"play":Vector2(320,321)}.get(id,Vector2.ZERO)
+	var center: Vector2 = {"closet":Vector2(194,242),"phone":Vector2(475,166),"journal":Vector2(332,166),"play":Vector2(320,288)}.get(id,Vector2.ZERO)
 	return Rect2(center-Vector2(24,20),Vector2(48,40))
 
 func _help() -> void:
