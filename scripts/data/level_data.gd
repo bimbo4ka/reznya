@@ -180,6 +180,7 @@ static func get_levels() -> Array:
 		for k in s.clues.size():
 			s.clues[k].pos = s.note_pos[k]
 		s.erase("note_pos")
+		_insert_gallery(s, [852,952,1032,444,948,444][i], i != 4)
 	return stages
 
 static func _enemy(role: String,gear: String,x: float,y: float,tx: float,ty: float) -> Dictionary:
@@ -487,3 +488,50 @@ static func _build_level_03() -> Dictionary:
 			_enemy("manager","pistol",1353,363,1161,364)
 		]
 	}
+
+# Split a partition into two aligned faces. Keep the original locks and
+# glass on the objective side and use open portals on the approach side.
+const GALLERY_STEP := 168.0
+
+static func _expand_rect(r: Rect2, seam: float) -> Rect2:
+	if r.position.x >= seam:
+		r.position.x += GALLERY_STEP
+	elif r.end.x > seam:
+		r.size.x += GALLERY_STEP
+	return r
+
+static func _shift_points(points: Array, seam: float) -> void:
+	for i in points.size():
+		if points[i].x > seam:
+			points[i] += Vector2.RIGHT * GALLERY_STEP
+
+static func _insert_gallery(s: Dictionary, seam: float, locks_right: bool) -> void:
+	var offset := Vector2.RIGHT * GALLERY_STEP
+	var bottom: float = s.bounds.y - 24 if s.index < 3 else s.safe.position.y - 12
+	s.gallery = Rect2(seam+12,24,GALLERY_STEP-24,bottom-24)
+	s.bounds += offset
+	for i in s.walls.size():
+		var wall: Rect2 = s.walls[i]
+		if wall.size.x == 24 and wall.get_center().x == seam:
+			s.walls.append(Rect2(wall.position+offset,wall.size))
+		else:
+			s.walls[i] = _expand_rect(wall,seam)
+	for room in s.rooms:
+		room[0] = _expand_rect(room[0],seam)
+	for key in ["safe","exit_rect"]:
+		s[key] = _expand_rect(s[key],seam)
+	if s.player_spawn.x > seam:
+		s.player_spawn += offset
+	for prop in s.props:
+		prop.rect = _expand_rect(prop.rect,seam)
+	for i in s.glass_walls.size():
+		var pane: Rect2 = s.glass_walls[i]
+		if pane.get_center().x > seam or (locks_right and pane.get_center().x == seam):
+			s.glass_walls[i] = Rect2(pane.position+offset,pane.size)
+	for item in s.doors + s.enemies + s.weapons + s.clues:
+		if item.pos.x > seam or (locks_right and item.pos.x == seam):
+			item.pos += offset
+	for enemy in s.enemies:
+		_shift_points(enemy.patrol,seam)
+	for key in ["panels","tapes","goals","terminals"]:
+		_shift_points(s.get(key,[]),seam)

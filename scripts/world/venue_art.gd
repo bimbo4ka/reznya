@@ -62,6 +62,7 @@ func _draw() -> void:
 	for room in data.rooms:
 		_room(room)
 	_brand()
+	_gallery(data.gallery)
 	for d in data.doors:
 		var center: Vector2 = d.pos+(Vector2.DOWN if d.vertical else Vector2.RIGHT)*d.length*0.5
 		_pool(self,center,74,Color(accent,0.15))
@@ -189,6 +190,30 @@ func _room(room: Array) -> void:
 func _name(s: String,p: Vector2,n: int,col: Color,font:=FONT) -> void:
 	draw_string(font,p-Vector2(230,-n*0.34),s,HORIZONTAL_ALIGNMENT_CENTER,460,n,col)
 
+func _gallery(r: Rect2) -> void:
+	var mid := r.get_center().x
+	var base := INK.lerp(accent,0.16)
+	draw_rect(r,base)
+	# Staggered stone border and a woven runner with brass inlays.
+	for side in [-1,1]:
+		for row in range(0,int(r.size.y),36):
+			var tile := Rect2(mid+side*58-14,r.position.y+row,28,minf(35,r.size.y-row))
+			draw_rect(tile,base.lightened(0.06 if row%72 else 0.1))
+		for inset in [39,43]:
+			draw_rect(Rect2(mid+side*inset,r.position.y,1,r.size.y),Color(accent,0.65))
+	for y in range(int(r.position.y)+54,int(r.end.y)-38,108):
+		var p := Vector2(mid,y)
+		for scale_px in [12,18]:
+			var a: Vector2 = Vector2.RIGHT*scale_px
+			var b: Vector2 = Vector2.DOWN*scale_px*1.6
+			draw_polyline(PackedVector2Array([p-a,p-b,p+a,p+b,p-a]),Color(accent,0.36),2)
+		_star(p,6,Color(CREAM,0.55))
+		for side in [-1,1]:
+			var lamp: Vector2 = p+Vector2.RIGHT*side*67
+			_pool(self,lamp,58,Color(edge,0.26))
+			draw_rect(Rect2(lamp-Vector2(2,15),Vector2(4,30)),INK)
+			draw_rect(Rect2(lamp-Vector2(1,12),Vector2(2,24)),accent)
+
 func _brand() -> void:
 	match chapter:
 		1:
@@ -210,7 +235,7 @@ func _brand() -> void:
 			_name("D A N C E    S T U D I O",Vector2(586,80),16,Color(MINT,0.64),PIXEL)
 		2:
 			_name("AFTERGLOW",Vector2(639,98),52,Color("F953B3B0"))
-			_name("G U E S T    L I S T",Vector2(1145,299),20,Color("F391C4A6"),PIXEL)
+			_name("G U E S T    L I S T",Vector2(data.bounds.x-215,299),20,Color("F391C4A6"),PIXEL)
 			for x in [485,793]:
 				for r in [66,74,80]:
 					draw_arc(Vector2(x,441),r,0,TAU,40,Color("F160C754"),2)

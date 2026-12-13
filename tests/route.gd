@@ -22,6 +22,8 @@ var now := 0
 var last_count := -1
 var last_health := 0
 var last_proof := 0
+var pickup_target := Vector2.INF
+var pickup_tries := 0
 var attempts := 0
 var won := 0
 var deaths := 0
@@ -174,6 +176,8 @@ func born() -> void:
 	choose = -1
 	deviation = 1 if attempts%2==0 else -1
 	last_proof = 0
+	pickup_target = Vector2.INF
+	pickup_tries = 0
 	if state.run.chapter!=chapter or game.run.mix!=mix or hero.hp!=2 or state.run.entered:
 		failed = "unexpected start %d, mode %d"%[state.run.chapter,game.run.mix]
 	if state.run.next_perk!=saved_perk:
@@ -490,6 +494,19 @@ func drive() -> void:
 	if level_goal!=INVALID and level_goal.distance_to(here)<49 and can_act and not hero._interacting:
 		if (goal_item and level_goal==goal_item.position) or (gun_item and level_goal==gun_item.position):
 			if game._exit_active or not visible or sight>125:
+				# E picks the nearest item. If repeated swaps left the target
+				# on the floor, approach it before trying again.
+				if gun_item and level_goal == gun_item.position:
+					if pickup_target != level_goal:
+						pickup_target = level_goal
+						pickup_tries = 0
+					pickup_tries += 1
+					if pickup_tries > 12:
+						blocked[level_goal] = true
+						return
+					if pickup_tries > 5 and here.distance_to(level_goal) > 4:
+						move(here.direction_to(level_goal))
+						return
 				step = Vector2.ZERO
 				action = "interact"
 				next_path = 0

@@ -18,6 +18,27 @@ func verify(s: Dictionary) -> void:
 	for door in s.doors:
 		var dim := Vector2(12,door.length) if door.vertical else Vector2(door.length,12)
 		blocks.append(Rect2(door.pos-Vector2(6,0) if door.vertical else door.pos-Vector2(0,6),dim))
+	# Check the entire corridor and the aligned approaches, even on routes
+	# that only use one of the doors.
+	var hall: Rect2 = s.gallery
+	for block in blocks:
+		if hall.intersects(block):
+			print("FAIL ",s.code," blocked corridor ",block)
+			issues += 1
+	var portals := 0
+	for door in s.doors:
+		if not door.vertical or absf(door.pos.x-hall.get_center().x) != hall.size.x/2+12:
+			continue
+		portals += 1
+		var x := hall.end.x if door.pos.x < hall.position.x else hall.position.x-24
+		var passage := Rect2(x,door.pos.y,24,door.length)
+		for block in blocks:
+			if passage.intersects(block):
+				print("FAIL ",s.code," obstructed threshold ",passage)
+				issues += 1
+	if portals < 2:
+		print("FAIL ",s.code," missing corridor entrances")
+		issues += 1
 	var points := [[s.player_spawn,14,"spawn"]]
 	var who := 0
 	for e in s.enemies:
