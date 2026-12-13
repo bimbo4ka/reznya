@@ -61,11 +61,15 @@ var _last_victim: CharacterBody2D
 var _hit_confirm := 0.0
 var _explosion := 0.0
 var _pending_rush := 0.0
+var _grade_active := true
 
 func _ready() -> void:
 	Engine.time_scale = 1.0
 	get_tree().paused = false
 	AudioSynth.shock(0)
+	_grade_active = GameState.prefs.lights or GameState.prefs.shadows
+	if not _grade_active:
+		$Field.material = null
 	_rng.seed = 9307
 	if GameState.run.entered or GameState.run.settled or GameState.run.chapter!=GameState.current_level_index+1:
 		GameState.prepare_run(GameState.current_level_index)
@@ -295,19 +299,21 @@ func _process(delta: float) -> void:
 			AudioSynth.play_music("sirens")
 			AudioSynth.set_muffled(true)
 		var wave := (0.37+0.28*sin(_dawn*5.3)) if GameState.prefs.lights else 0.18
-		_grade.set_shader_parameter("emergency",smoothstep(0.4,2.3,_dawn)*wave)
+		if _grade_active:
+			_grade.set_shader_parameter("emergency",smoothstep(0.4,2.3,_dawn)*wave)
 	if not _exit_active:
 		_beat += delta*Campaign.BPM[run.chapter-1]/60.0
 		if run.chapter==2:
 			_beat = AudioSynth.sync_beats(_beat,Campaign.BPM[1])
 	_explosion = maxf(0,_explosion-delta*9.0)
 	_hit_confirm = maxf(0,_hit_confirm-delta*7.7)
-	_grade.set_shader_parameter("mono",run.mono)
-	_grade.set_shader_parameter("blackout",run.mix==1 and not _exit_active)
-	_grade.set_shader_parameter("shock",_player.shock_amount())
-	_grade.set_shader_parameter("rush",smoothstep(0,0.4,run.rush))
-	_grade.set_shader_parameter("origin",_player.get_global_transform_with_canvas().origin/Vector2(1280,720))
-	_grade.set_shader_parameter("impact",_explosion if GameState.prefs.lights else 0)
+	if _grade_active:
+		_grade.set_shader_parameter("mono",run.mono)
+		_grade.set_shader_parameter("blackout",run.mix==1 and not _exit_active)
+		_grade.set_shader_parameter("shock",_player.shock_amount())
+		_grade.set_shader_parameter("rush",smoothstep(0,0.4,run.rush))
+		_grade.set_shader_parameter("origin",_player.get_global_transform_with_canvas().origin/Vector2(1280,720))
+		_grade.set_shader_parameter("impact",_explosion if GameState.prefs.lights else 0)
 	_floor_layer.animate(_beat,_exit_active,GameState.prefs.lights,_player._camera.get_screen_center_position())
 	for list in [_tracers,_sparks,_notices]:
 		for i in range(list.size()-1,-1,-1):
@@ -318,7 +324,8 @@ func _process(delta: float) -> void:
 			elif fx.has("velocity"):
 				fx.pos += fx.velocity*delta
 				fx.velocity *= exp(-7.0*delta)
-	_fx_layer.queue_redraw()
+	if not _tracers.is_empty() or not _sparks.is_empty() or not _parts.is_empty() or not _notices.is_empty() or _pulse>0.0:
+		_fx_layer.queue_redraw()
 
 func trigger_hitstop(duration: float,shake:=0.0) -> void:
 	if shake>0 and is_instance_valid(_player):
