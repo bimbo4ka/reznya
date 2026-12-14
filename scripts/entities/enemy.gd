@@ -344,11 +344,14 @@ func hear_noise(noise_pos: Vector2,radius: float) -> void:
 		if GameState.run.chapter==5:
 			radius *= 0.38
 	if distance<=radius:
-		state = State.INVESTIGATE
-		_target_pos = noise_pos
-		_state_timer = 4.0
-		_alert("?",0.8)
-		_nav_agent.target_position = noise_pos
+		investigate(noise_pos)
+
+func investigate(noise_pos: Vector2) -> void:
+	state = State.INVESTIGATE
+	_target_pos = noise_pos
+	_state_timer = 4.0
+	_alert("?",0.8)
+	_nav_agent.target_position = noise_pos
 
 func _isolated() -> bool:
 	for guard in get_tree().get_nodes_in_group("enemies"):

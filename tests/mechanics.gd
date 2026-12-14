@@ -152,6 +152,7 @@ func door_physics() -> void:
 	var e = world._enemies[0]
 	e.position = c+Vector2.UP*51
 	var outside = world._enemies[1]
+	world._reserve(outside)
 	outside.position = c+Vector2.UP*88
 	hero.position = c+Vector2.DOWN*58
 	await frame(3)
@@ -233,6 +234,7 @@ func perception() -> void:
 	e.hear_noise(e.position+Vector2.DOWN*110,217)
 	check(e.state==e.State.PATROL,"closed door attenuates")
 	var foe = world._enemies[6]
+	world._reserve(foe)
 	var data: Dictionary = DATA.WEAPONS.pistol
 	check(foe._ammo==data.ammo and foe.weapon_id=="pistol","actual magazine")
 	foe.position = Lane+Vector2(0,300)
@@ -242,6 +244,7 @@ func perception() -> void:
 	var item = get_nodes_in_group("pickups").back()
 	check(item.weapon_id=="pistol" and item.ammo==data.ammo-1,"drop remaining rounds")
 	foe = world._enemies[10]
+	world._reserve(foe)
 	foe.position = Lane+Vector2(0,600)
 	for i in data.ammo:
 		foe._fire_gun(data,Vector2.RIGHT)
@@ -345,6 +348,7 @@ func interactions() -> void:
 	check(foe.state==foe.State.DEAD and hero.position==Lane and hero.hp==3 and foe._severed,"finish without teleport into corner or healing")
 	table.queue_free()
 	var second = world._enemies[1]
+	world._reserve(second)
 	second.position = Lane+Vector2.RIGHT*53
 	second.apply_knockdown(Vector2.RIGHT)
 	world._obstacle(Rect2(Lane+Vector2(24,-14),Vector2(6,35)),1)
@@ -394,9 +398,14 @@ func crowd_and_posts() -> void:
 	world.emit_noise(guest.position,600)
 	check(guest.state==guest.State.IDLE,"quiet before entry")
 	world.begin_combat()
-	guard._alert_allies()
-	check(world._enemies[1].state==guard.State.INVESTIGATE and guest.state==guest.State.PANIC,"alarm reaches guards and guests")
-	world.emit_noise(guest.position,1400)
+	for e in world._enemies.slice(1):
+		check(e.sleeping and not e.visible and e.collision_layer==0,"reserve hidden before alarm")
+	hero.position = world._enemies[1].position
+	guard._die(Vector2.RIGHT)
+	for e in world._enemies.slice(1,world._total_enemies-world._level_data.last_group):
+		check(e.visible and e.collision_layer==4 and e.state==guard.State.INVESTIGATE,"wave investigates")
+		check(e.position.distance_to(hero.position)>=240,"no wave spawn beside Rin")
+	check(guest.state==guest.State.PANIC,"alarm reaches guests")
 	check(world._boss.sleeping and world._boss.state==guard.State.PATROL,"locked office stays idle")
 	await frame(110)
 	for person in world._civilians:
@@ -414,6 +423,9 @@ func crowd_and_posts() -> void:
 	check(world.run.points==250 and world.run.combo==0 and world._alive_enemies==total and not hero.is_dead,"penalty without changing targets")
 	guest.struck(Vector2.RIGHT)
 	check(world.run.points==250,"one penalty per civilian")
+	for e in world._enemies.slice(1,world._total_enemies-world._level_data.last_group):
+		e._die(Vector2.RIGHT)
+	check(world._final_open and not world._boss.sleeping and world._boss.visible and world._boss.collision_layer==4,"manager appears after wave")
 
 func audio_drain() -> void:
 	audio.stop_music()

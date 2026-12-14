@@ -189,7 +189,7 @@ static func get_levels() -> Array:
 		s.civilians = []
 		for pair in _crowd(i):
 			s.civilians.append({"pos":Vector2(pair[0],pair[1]),"refuge":Vector2(pair[2],pair[3])})
-		s.weapons.append({"id":"katana","pos":s.player_spawn+Vector2(88,40)})
+		s.weapons.append({"id":"katana","pos":s.player_spawn+(Vector2(65,20) if i==0 else Vector2(88,40))})
 		_insert_gallery(s, [852,952,1032,444,948,444][i], i != 4)
 		if i==1:
 			s.enemies[1].patrol.append_array([Vector2(70,252),Vector2(248,263)])
@@ -206,7 +206,7 @@ static func _post(role: String,gear: String,x: float,y: float,look_x: float,look
 # Each guest has a start and a separate refuge inside the same room.
 static func _crowd(index: int) -> Array:
 	return [
-		[[132,207,54,143],[532,147,397,87],[623,656,807,744]],
+		[[483,377,393,324],[532,147,397,87],[623,656,807,744]],
 		[[527,275,377,266],[565,503,383,546],[725,324,906,287],[790,565,901,769],[640,123,470,65]],
 		[[480,148,390,56],[837,366,985,347],[592,682,396,828]],
 		[[815,681,696,950],[884,670,1090,680],[262,262,395,385],[1400,644,1368,484]],
@@ -216,7 +216,7 @@ static func _crowd(index: int) -> Array:
 
 static func _build_level_01() -> Dictionary:
 	return {
-		"bounds": Vector2(1200, 800),
+		"bounds": Vector2(1200, 940),
 		"palette": {
 			"floor_a": Color("302437"),
 			"floor_b": Color("392D42"),
@@ -226,34 +226,33 @@ static func _build_level_01() -> Dictionary:
 			"prop": Color("C48BA3"),
 			"blood": Color("C81D25")
 		},
-		"player_spawn": Vector2(120, 640),
-		"exit_rect": Rect2(44, 580, 110, 160),
-		"safe": Rect2(24,444,317,333), "gates": [4,5], "last_group": 3, "boss_hp": 5,
+		"player_spawn": Vector2(160, 864),
+		"exit_rect": Rect2(76, 816, 86, 88),
+		"safe": Rect2(64,788,192,128), "gates": [4,5], "last_group": 3, "boss_hp": 5,
+		"reserve_posts": [Vector2(636,170),Vector2(800,198),Vector2(667,615),Vector2(792,635),Vector2(1140,300),Vector2(890,150),Vector2(1050,345)],
 		"goals": [Vector2(930,515),Vector2(1104,598)],
-		"rooms": [[Rect2(24,444,316,332),"СЛУЖЕБНЫЙ",0],[Rect2(24,24,316,396),"РЕСЕПШН",1],
-			[Rect2(364,24,476,752),"ПАРКЕТ",2],[Rect2(864,24,312,376),"ГРИМЁРКА",3],[Rect2(864,424,312,352),"КАБИНЕТ",1]],
+		"rooms": [[Rect2(64,788,192,128),"ТАМБУР",0],[Rect2(24,24,316,740),"РЕСЕПШН",1],
+			[Rect2(364,24,476,740),"ПАРКЕТ",2],[Rect2(864,24,312,376),"ГРИМЁРКА",3],[Rect2(864,424,312,340),"КАБИНЕТ",1]],
 		"panels": [Vector2(125,318),Vector2(775,137)],
 		"tapes": [Vector2(67,164),Vector2(682,563),Vector2(1100,478)],
 		"walls": [
 			# Outer perimeter
 			Rect2(0, 0, 1200, 24),
-			Rect2(0, 776, 1200, 24),
-			Rect2(0, 0, 24, 800),
-			Rect2(1176, 0, 24, 800),
+			Rect2(0,764,120,24),Rect2(200,764,1000,24),
+			Rect2(40,788,24,128),Rect2(256,788,24,128),Rect2(40,916,240,24),
+			Rect2(0, 0, 24, 788),
+			Rect2(1176, 0, 24, 788),
 			# Left divider x=340 with 2 doorways (200..280, 520..600)
 			Rect2(340, 24, 24, 176),
 			Rect2(340, 280, 24, 240),
-			Rect2(340, 600, 24, 176),
-			# Left room horizontal divider y=420 with doorway (164..244)
-			Rect2(24, 420, 140, 24),
-			Rect2(244, 420, 96, 24),
+			Rect2(340, 600, 24, 164),
 			# Studio pillars
 			Rect2(560, 220, 48, 48),
 			Rect2(560, 520, 48, 48),
 			# Right divider x=840 with 2 doorways (174..254, 544..624)
 			Rect2(840, 24, 24, 150),
 			Rect2(840, 254, 24, 290),
-			Rect2(840, 624, 24, 152),
+			Rect2(840, 624, 24, 140),
 			# Right wing horizontal divider y=400 with doorway (1004..1084)
 			Rect2(864, 400, 140, 24),
 			Rect2(1084, 400, 92, 24)
@@ -262,15 +261,15 @@ static func _build_level_01() -> Dictionary:
 			Rect2(364, 460, 196, 14)
 		],
 		"props": [
-			{"rect":Rect2(42,465,134,40),"label":"ШКАФЧИКИ"},
+			{"rect":Rect2(42,64,134,40),"label":"ШКАФЧИКИ"},
 			{"rect":Rect2(51,533,40,60),"label":"КОФЕ"},
-			{"rect":Rect2(169,716,137,37),"label":"ЛАВКА"},
+			{"rect":Rect2(38,350,40,137),"label":"ЛАВКА"},
 			{"rect":Rect2(282,64,35,126),"label":"ШКАФЧИКИ"},
 			{"rect":Rect2(409,597,43,103),"label":"КОЛОНКИ"},
 			{"rect":Rect2(730,246,66,53),"label":"ПУЛЬТ"},
 			{"rect":Rect2(895,335,96,40),"label":"ЛАВКА"},
 			{"rect":Rect2(1112,476,38,86),"label":"СЕЙФ"},
-			{"rect": Rect2(60, 80, 160, 36), "label": "РЕСЕПШН", "color": Color("F4A6C1")},
+			{"rect": Rect2(102, 361, 160, 36), "label": "РЕСЕПШН", "color": Color("F4A6C1")},
 			{"rect": Rect2(400, 40, 380, 16), "label": "ЗЕРКАЛО", "color": Color("7CE8D5")},
 			{"rect": Rect2(960, 60, 170, 36), "label": "ГРИМЁРКА", "color": Color("F4A6C1")},
 			{"rect": Rect2(990, 680, 140, 48), "label": "СТОЛ", "color": Color("8A5A70")}
@@ -278,29 +277,29 @@ static func _build_level_01() -> Dictionary:
 		"doors": [
 			{"pos": Vector2(352, 200), "vertical": true, "length": 80.0},
 			{"pos": Vector2(352, 520), "vertical": true, "length": 80.0},
-			{"pos": Vector2(164, 432), "vertical": false, "length": 80.0},
+			{"pos": Vector2(120, 776), "vertical": false, "length": 80.0},
 			{"pos": Vector2(852, 174), "vertical": true, "length": 80.0},
 			{"pos": Vector2(852, 544), "vertical": true, "length": 80.0},
 			{"pos": Vector2(1004, 412), "vertical": false, "length": 80.0}
 		],
 		"weapons": [
-			{"id": "mic_stand", "pos": Vector2(158, 627)},
-			{"id":"pistol","pos":Vector2(256,542)},
+			{"id": "mic_stand", "pos": Vector2(193, 836)},
+			{"id":"pistol","pos":Vector2(248,128)},
 			{"id": "mirror_shard", "pos": Vector2(460, 110)},
 			{"id": "bottle", "pos": Vector2(930, 140)},
 			{"id": "pistol", "pos": Vector2(720, 680)}
 		],
 		"note_pos": [Vector2(1060, 640),Vector2(1050, 130)],
 		"enemies": [
-			_post("bouncer","mic_stand",210,260,140,180),
-			_post("bouncer","bottle",65,355,259,355),
-			_post("bouncer","mic_stand",254,117,255,208),
-			_post("bouncer","mic_stand",487,360,693,360),
+			_post("bouncer","mic_stand",194,434,160,745),
+			_post("bouncer","bottle",667,92,452,310),
+			_post("bouncer","mic_stand",805,133,501,380),
+			_post("bouncer","mic_stand",618,351,413,360),
 			_post("hunter","mirror_shard",678,158,678,620),
-			_post("bouncer","bottle",495,693,510,535),
+			_post("bouncer","bottle",634,703,510,535),
 			_post("bouncer","pistol",771,716,758,541),
 			_post("bouncer","bottle",784,370,700,368),
-			_post("hunter","mirror_shard",459,232,477,147),
+			_post("hunter","mirror_shard",655,490,477,147),
 			_post("bouncer","bottle",980,230,1090,290),
 			_post("bouncer","pistol",1101,185,964,191),
 			_post("hunter","mic_stand",923,277,986,269),
@@ -535,7 +534,9 @@ static func _shift_points(points: Array, seam: float) -> void:
 
 static func _insert_gallery(s: Dictionary, seam: float, locks_right: bool) -> void:
 	var offset := Vector2.RIGHT * GALLERY_STEP
-	var bottom: float = s.bounds.y - 24 if s.index < 3 else s.safe.position.y - 12
+	var bottom: float = s.bounds.y - 24 if s.index<3 else s.safe.position.y - 12
+	if s.index==0:
+		bottom = s.safe.position.y-24
 	s.gallery = Rect2(seam+12,24,GALLERY_STEP-24,bottom-24)
 	s.bounds += offset
 	for i in s.walls.size():
@@ -568,3 +569,4 @@ static func _insert_gallery(s: Dictionary, seam: float, locks_right: bool) -> vo
 		_shift_points(enemy.patrol,seam)
 	for key in ["panels","tapes","goals","terminals"]:
 		_shift_points(s.get(key,[]),seam)
+	_shift_points(s.get("reserve_posts",[]),seam)

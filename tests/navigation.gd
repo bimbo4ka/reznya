@@ -19,6 +19,7 @@ func test() -> void:
 		var data: Dictionary = w._level_data
 		var map: RID = w._nav_region.get_navigation_map()
 		var points: Array = [data.exit_rect.get_center()]
+		points.append_array(data.get("reserve_posts",[]))
 		for guest in data.civilians:
 			points.append_array([guest.pos,guest.refuge])
 		for e in data.enemies:

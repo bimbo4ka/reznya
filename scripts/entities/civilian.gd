@@ -21,7 +21,7 @@ func setup(level,corner: Vector2,index: int) -> void:
 	phase = index*2.4
 	rotation = phase
 	scan = index*0.06
-	dance = world.run.chapter==2 and world._in_hall(position)
+	dance = world.run.chapter in [1,2] and world._in_hall(position)
 
 func panic(source: Vector2) -> void:
 	if state!=State.IDLE or not world.run.entered:

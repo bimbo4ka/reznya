@@ -234,6 +234,10 @@ func _spawn_cast() -> void:
 		e._base_angle = d.get("facing",e.rotation)
 		e.rotation = e._base_angle
 		e.sleeping = i>=outer
+		if run.chapter==1 and i>0:
+			e.sleeping = true
+			e.hide()
+			e.collision_layer = 0
 		e.armor = d.get("armor",false) or i in extra
 		if i==cast.size()-1:
 			e.promote(_level_data.boss_hp)
@@ -597,12 +601,24 @@ func boss_waypoint(pos: Vector2) -> Vector2:
 func _reserve(guard: CharacterBody2D) -> void:
 	if not guard.sleeping:
 		return
-	if guard.global_position.distance_to(_player.global_position)<54.0:
+	# Rin can slip past reception and trigger the alarm from the studio.
+	if run.chapter==1 and not _final_open and guard.position.distance_to(_player.position)<240:
+		for post: Vector2 in _level_data.reserve_posts:
+			if post.distance_to(_player.position)>=240 and not _enemies.any(func(e): return e.position.distance_to(post)<36):
+				guard.position = post
+				break
+	elif guard.patrol_points.size()>1 and guard.global_position.distance_to(_player.global_position)<54.0:
 		guard.position = guard.patrol_points[1]
 	guard.sleeping = false
 	guard.show()
 	guard.collision_layer = 4
 	guard._nav_agent.avoidance_enabled = true
+	if run.chapter==1:
+		guard.hear_noise(_player.global_position,2400.0)
+		# The building alarm reaches even the far side of the dressing room.
+		if guard.state==guard.State.PATROL:
+			guard.investigate(_player.global_position)
+		return
 	guard._stagger = 0.53
 	guard.hear_noise(_player.global_position,2400.0)
 	spark(guard.global_position,Vector2.UP,9)
@@ -678,7 +694,9 @@ func _check_access() -> void:
 	for gate in _gates:
 		gate.unlock()
 	for e in _enemies:
-		if e.visible:
+		if run.chapter==1 and e.sleeping:
+			_reserve(e)
+		elif e.visible:
 			e.sleeping = false
 	AudioSynth.play_sfx("door_kick",0,-3)
 	_hud.show_curator_toast(["Кабинет менеджера открыт","VIP-зал открыт","Кабинет директора открыт","Патрон ждёт в приёмной","Мастеринг открыт","Кабинет владельца открыт"][run.chapter-1],2.4)
@@ -742,6 +760,12 @@ func _on_enemy_died(enemy: Node2D) -> void:
 	_last_victim = enemy
 	_alive_enemies = maxi(0,_alive_enemies-1)
 	_hud.set_enemies_remaining(_alive_enemies,_total_enemies)
+	if run.chapter==1 and enemy==_enemies[0]:
+		AudioSynth.play_sfx("alert")
+		_hud.show_curator_toast("Тревога! Охрана бежит из зала и гримёрки.",2.6)
+		warn_crowd(enemy.position,2400.0)
+		for i in range(1,_total_enemies-int(_level_data.last_group)):
+			_reserve(_enemies[i])
 	if enemy==_boss:
 		_pulse = 0.0
 		_echo = false

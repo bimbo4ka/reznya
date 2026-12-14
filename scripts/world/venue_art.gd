@@ -55,10 +55,10 @@ func _draw() -> void:
 	vents.clear()
 	_rooftops()
 	draw_rect(Rect2(Vector2.ZERO,data.bounds),data.palette.floor_a)
-	if chapter>=4:
+	if chapter in [1,4,5,6]:
 		var entry: Rect2 = data.safe
-		draw_rect(Rect2(0,entry.position.y,entry.position.x,entry.size.y+12),Color("0B0814"))
-		draw_rect(Rect2(entry.end.x,entry.position.y,data.bounds.x-entry.end.x,entry.size.y+12),Color("0B0814"))
+		draw_rect(Rect2(0,entry.position.y,entry.position.x,data.bounds.y-entry.position.y),Color("0B0814"))
+		draw_rect(Rect2(entry.end.x,entry.position.y,data.bounds.x-entry.end.x,data.bounds.y-entry.position.y),Color("0B0814"))
 	for room in data.rooms:
 		_room(room)
 	_brand()
@@ -289,20 +289,22 @@ func _exit() -> void:
 	for side in [-1,1]:
 		for i in 4:
 			draw_line(Vector2(area.position.x+12+i*10,at.y+side*9),Vector2(area.position.x+6+i*10,at.y),Color("78E0CB57"),2.3)
-	var sign_pos := Vector2(16,at.y) if chapter<4 else Vector2(area.position.x-9,at.y)
+	var sign_pos := Vector2(16,at.y) if chapter in [2,3] else Vector2(area.position.x-9,at.y)
 	draw_set_transform(sign_pos,-PI/2)
 	draw_rect(Rect2(-48,-14,96,28),Color("1A3843"))
 	draw_rect(Rect2(-46,-12,92,24),Color(MINT,0.67),false,2)
 	_name("EXIT",Vector2.ZERO,19,MINT,PIXEL)
 	draw_set_transform(Vector2.ZERO)
 	var safe: Rect2 = data.safe
-	if chapter<=3:
-		_name("%02d  /  STAFF ONLY"%chapter,Vector2(179,676 if chapter==1 else 776 if chapter==2 else 507),14,Color(accent,0.71),PIXEL)
+	if chapter in [2,3]:
+		_name("%02d  /  STAFF ONLY"%chapter,Vector2(179,776 if chapter==2 else 507),14,Color(accent,0.71),PIXEL)
 	else:
 		_name("%02d  /  STAFF ONLY"%chapter,safe.get_center()+Vector2(0,52),15,Color(accent,0.63),PIXEL)
 
 func _scatter() -> void:
 	for room in data.rooms:
+		if chapter==1 and room[1] in ["ТАМБУР","РЕСЕПШН"]:
+			continue
 		var r: Rect2 = room[0]
 		for n in 3:
 			var center := r.position+Vector2(rng.randf_range(47,r.size.x-47),rng.randf_range(48,r.size.y-48))
