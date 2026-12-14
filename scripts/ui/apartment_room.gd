@@ -3,7 +3,7 @@ extends Node2D
 const Ink := preload("res://scripts/entities/character_ink.gd")
 const Fixtures := preload("res://scripts/world/fixtures.gd")
 const RunData := preload("res://scripts/pink_step/run.gd")
-const BOUNDS := Rect2(60,82,990,500)
+const BOUNDS := Rect2(290,96,680,468)
 const MINT := Color("7CE8D5")
 const PINK := Color("E0218A")
 const CREAM := Color("FFECDB")
@@ -11,31 +11,33 @@ const WALL := Color("201629")
 const WALL_TRIM := Color("F4A6C1")
 const SHADOW := Color("0D08175B")
 
-# Windows and doors stay solid to movement; their drawings remain open and readable.
 const EXTERIOR_COLLISIONS := [
-	Rect2(60,82,480,20),Rect2(750,82,300,20),Rect2(60,102,20,460),Rect2(1030,102,20,460),
-	Rect2(60,562,540,20),Rect2(688,562,362,20),Rect2(540,82,210,20),Rect2(600,562,88,20)
+	Rect2(290,96,680,18),Rect2(290,114,18,432),Rect2(952,114,18,432),
+	Rect2(290,546,680,18)
 ]
 const PARTITION_COLLISIONS := [
-	Rect2(276,102,14,128),Rect2(276,310,14,252),
-	Rect2(458,102,14,124),Rect2(458,310,14,68),Rect2(458,462,14,100),
-	Rect2(290,346,168,14),
-	Rect2(814,102,14,82),Rect2(814,268,14,110),Rect2(814,462,14,100),
-	Rect2(828,346,202,14)
+	Rect2(488,114,12,100),Rect2(488,294,12,94),Rect2(488,468,12,78),
+	Rect2(308,364,180,12),Rect2(780,114,12,116),Rect2(780,310,12,88),
+	Rect2(780,478,12,68),Rect2(792,340,160,12)
 ]
-const SISTER_BED := Rect2(96,126,108,78)
-const MEMORIAL := Rect2(96,458,58,58)
-const BOX := Rect2(210,486,38,30)
-const CABINET := Rect2(516,502,78,44)
+const SISTER_BED := Rect2(324,128,108,78)
+const MEMORIAL := Rect2(320,294,58,58)
+const BOX := Rect2(436,320,38,30)
+const CABINET := Rect2(516,492,78,44)
+const DESK := Rect2(512,126,116,58)
+const PHONE := Rect2(870,228,72,84)
+const CLOSET := Rect2(322,442,128,98)
+const EXIT := Rect2(604,492,80,72)
+const OBJECTS := {"closet":CLOSET,"phone":PHONE,"journal":DESK,"play":EXIT}
 const FURNITURE_COLLISIONS := [
-	Rect2(302,122,134,98),Rect2(548,118,196,66),Rect2(624,192,44,32),Rect2(598,294,96,44),
-	Rect2(304,444,128,98),Rect2(304,368,72,30),Rect2(726,516,68,32),
-	Rect2(842,114,112,38),Rect2(966,114,48,56),Rect2(944,214,72,84),
-	Rect2(876,370,56,38),Rect2(964,372,46,52),Rect2(912,484,104,62),
-	SISTER_BED, MEMORIAL, BOX, CABINET, Rect2(876,432,56,32), Rect2(84,248,14,114),
-	Rect2(212,239,34,13),Rect2(246,230,38,12),
-	Rect2(486,111,36,36),Rect2(306,301,36,34),Rect2(388,368,64,24)
+	Rect2(638,126,134,98),DESK,Rect2(548,188,44,32),Rect2(592,316,96,44),
+	CLOSET,Rect2(322,382,72,18),Rect2(702,508,64,28),
+	Rect2(800,122,98,42),Rect2(900,122,44,56),PHONE,
+	Rect2(884,360,56,38),Rect2(814,362,46,52),Rect2(836,474,104,62),
+	SISTER_BED,MEMORIAL,BOX,CABINET,Rect2(884,398,56,32),Rect2(312,210,14,76),
+	Rect2(478,134,10,80),Rect2(404,382,64,18),Rect2(724,464,36,36)
 ]
+
 
 var destination := 1
 var hero_position := Vector2(644,396)
@@ -121,11 +123,7 @@ func _draw() -> void:
 	_draw_rooftops()
 	_draw_street()
 	_draw_floors()
-	_draw_window()
-	_draw_lighting()
 	_draw_furniture()
-	_kitchen_details()
-	_bath_details()
 	_sister_room()
 	_cabinet()
 	_draw_walls()
@@ -159,124 +157,79 @@ func _draw_rooftops() -> void:
 
 func _draw_street() -> void:
 	# Lit landing, wet pavement, neon puddles and the compact coupe below the apartment.
-	draw_rect(Rect2(0,582,1280,56),Color("292632"))
-	draw_rect(Rect2(0,582,1280,3),Color("857281",0.55))
+	draw_rect(Rect2(0,564,1280,74),Color("292632"))
+	draw_rect(Rect2(0,564,1280,3),Color("857281",0.55))
 	draw_rect(Rect2(0,638,1280,82),Color("11121A"))
 	draw_line(Vector2(0,642),Vector2(1280,642),Color("0B0B12"),3)
 	for i in 9: draw_rect(Rect2(35+i*165,682,68,2),Color("C2A67C",0.22))
 	_curb()
 
 func _draw_floors() -> void:
-	draw_rect(Rect2(80,102,950,460),Color("302437"))
+	draw_rect(Rect2(308,114,644,432),Color("302437"))
 	# Plank variation and fine seams follow venue_art's warm dark parquet.
-	for row in range(0,460,18):
-		var y := 102+row
-		var cursor := 80-_rng.randi_range(0,68)
-		while cursor<1030:
+	for row in range(0,432,18):
+		var y := 114+row
+		var cursor := 308-_rng.randi_range(0,68)
+		while cursor<952:
 			var width := 80+int((cursor+row*3)%77)
-			var plank := Rect2(cursor,y,width-2,16).intersection(Rect2(80,102,950,460))
+			var plank := Rect2(cursor,y,width-2,16).intersection(Rect2(308,114,644,432))
 			if plank.has_area():
 				var tone: Color = [Color("302437"),Color("382A3C"),Color("34283A"),Color("3B2C40")][posmod(int(cursor/17+row/18),4)]
 				draw_rect(plank,tone)
 				draw_line(plank.position,Vector2(plank.end.x,plank.position.y),Color("130D1E62"),1.5)
 			cursor += width
-	# Bathroom's cold checker tile is distinct from the wood floor.
-	draw_rect(Rect2(828,358,202,204),Color("263543"))
-	for y in range(360,560,24):
-		for x in range(830,1030,24):
-			var tile := Rect2(x,y,22,22).intersection(Rect2(828,358,202,204))
-			var checker := (int((x-830)/24)+int((y-360)/24))%2==0
-			draw_rect(tile,Color("425969") if checker else Color("263846"))
-			draw_rect(tile,Color("110C204D"),false,1)
-	_hall()
-	_rug()
-
-func _hall() -> void:
-	# A continuous U-shaped passage with two branches to the desk.
-	var stone := Color("242439")
-	var joint := Color("252436")
-	for area in [Rect2(472,160,56,232),Rect2(766,160,48,232),
-			Rect2(472,392,342,90),Rect2(592,482,104,80)]:
-		draw_rect(area,joint)
-		for y in range(int(area.position.y),int(area.end.y),30):
-			var width := int(area.size.x/roundf(area.size.x/50.0))
-			for x in range(int(area.position.x),int(area.end.x),width):
-				var tile := Rect2(x,y,width-2,28).intersection(area)
-				draw_rect(tile,stone.lightened(_rng.randf_range(0.01,0.055)))
-	# Brass inlay follows the inside corners of the open lounge.
-	var brass := Color("B78265")
-	draw_polyline(PackedVector2Array([Vector2(526,162),Vector2(526,394),Vector2(768,394),Vector2(768,162)]),brass,2)
-	# Woven runner between the two lower doors.
-	for inset in [0,4,8]:
-		draw_rect(Rect2(506,408,276,56).grow(-inset),[Color("431F39"),Color("AD5A61"),Color("692844")][inset/4])
-	for x in range(536,770,24):
-		draw_polyline(PackedVector2Array([Vector2(x-10,436),Vector2(x,424),Vector2(x+10,436),Vector2(x,448),Vector2(x-10,436)]),Color("AD5261"),2)
-		draw_rect(Rect2(x-2,434,4,4),Color("F39E7D"))
-	for x in [458,814]:
-		for y in [226 if x==458 else 184,378]:
-			var tint := Color("FF976E") if x==458 else MINT
-			draw_rect(Rect2(x,y,14,84),Color("45364A"))
-			draw_rect(Rect2(x+6,y,2,84),Color(tint,0.35))
-			for end in [y,y+84]:
-				draw_rect(Rect2(x-2,end-3,18,6),Color("191325"))
-				draw_rect(Rect2(x+2,end-2,10,4),tint)
-				_pool(Vector2(x+7,end),48,Color(tint,0.32))
-	for x in [472,696]:
-		draw_rect(Rect2(x,480,118,2),brass)
-	for x in [592,694]:
-		draw_rect(Rect2(x,482,2,80),brass)
-
-func _draw_window() -> void:
-	draw_rect(Rect2(540,82,210,20),Color("16142C"))
-
-func _draw_lighting() -> void:
-	_pool(Vector2(374,180),120,Color("EE86AB",0.10))
-	_pool(Vector2(670,170),105,Color("FFD274",0.08))
-	_pool(Vector2(902,151),94,Color("7CE8D5",0.07))
-	_pool(Vector2(902,398),84,Color("7CE8D5",0.055))
-	_pool(Vector2(368,480),92,Color("E0218A",0.06))
+	var tiles := Rect2(792,352,160,194)
+	draw_rect(tiles,Color("263543"))
+	for row in 9:
+		for col in 7:
+			var tile := Rect2(793+col*24,353+row*24,22,22).intersection(tiles)
+			draw_rect(tile,Color("425969") if (row+col)%2==0 else Color("263846"))
+	var rug := Rect2(566,292,148,94)
+	draw_rect(rug,Color("503040"))
+	draw_rect(rug.grow(-5),Color("AA6865"),false,2)
+	draw_rect(rug.grow(-9),Color("713B4B"))
+	for x in range(580,710,10):
+		for y in [290,386]:
+			draw_rect(Rect2(x,y,5,3),Color("BA8C76"))
 
 func _draw_furniture() -> void:
 	_bedroom()
 	# Living room desk through the shared fixture system, notebook, pages and warm lamp.
-	_fixture(Rect2(548,118,196,66),"СТОЛ",Color("60423C"))
-	draw_rect(Rect2(578,130,60,37),Color("EAD8C8")); draw_rect(Rect2(581,133,26,31),Color("FFF0D8")); draw_rect(Rect2(609,133,26,31),Color("F3E0CB"))
-	for i in 5: draw_line(Vector2(584,139+i*4),Vector2(602,139+i*4),Color("8A6974"),1); draw_line(Vector2(612,139+i*4),Vector2(630,139+i*4),Color("8A6974"),1)
-	_furniture(Rect2(624,192,44,32),Color("433647"),Color("806477")); draw_rect(Rect2(630,196,32,14),Color("644758")); draw_rect(Rect2(632,210,6,9),Color("211B29")); draw_rect(Rect2(660,210,6,9),Color("211B29"))
+	_fixture(DESK,"СТОЛ",Color("60423C"))
+	draw_rect(Rect2(522,138,60,37),Color("EAD8C8")); draw_rect(Rect2(525,141,26,31),Color("FFF0D8")); draw_rect(Rect2(553,141,26,31),Color("F3E0CB"))
+	for i in 5: draw_line(Vector2(528,147+i*4),Vector2(546,147+i*4),Color("8A6974"),1); draw_line(Vector2(556,147+i*4),Vector2(574,147+i*4),Color("8A6974"),1)
+	_furniture(Rect2(548,188,44,32),Color("433647"),Color("806477")); draw_rect(Rect2(554,192,32,14),Color("644758")); draw_rect(Rect2(556,206,6,9),Color("211B29")); draw_rect(Rect2(584,206,6,9),Color("211B29"))
 	_furniture(FURNITURE_COLLISIONS[3],Color("61413A"),Color("B27A59"))
 	_cassette_recorder(FURNITURE_COLLISIONS[3].get_center())
 	_wardrobe()
 	# Kitchen bar, fridge, rotary phone, answer-machine LED and cord.
-	_fixture(Rect2(842,114,112,38),"КОФЕ",Color("48515A"))
-	_furniture(Rect2(966,114,48,56),Color("53606A"),Color("BDC2B8")); draw_rect(Rect2(972,120,36,43),Color("82909A")); draw_line(Vector2(972,141),Vector2(1008,141),Color("34414B"),1)
-	for i in 3: draw_circle(Vector2(978+i*8,126),2,Color("FFD274") if i%2 else PINK)
-	_furniture(Rect2(944,214,72,84),Color("51343E"),Color("A96769")); draw_rect(Rect2(950,220,60,72),Color("70434B"))
+	_fixture(Rect2(800,122,98,42),"КОФЕ",Color("48515A"))
+	_furniture(Rect2(900,122,44,56),Color("53606A"),Color("BDC2B8")); draw_rect(Rect2(906,128,36,43),Color("82909A")); draw_line(Vector2(906,149),Vector2(942,149),Color("34414B"),1)
+	for i in 3: draw_circle(Vector2(912+i*8,134),2,Color("FFD274") if i%2 else PINK)
+	_kitchen_details()
+	_furniture(Rect2(870,228,72,84),Color("51343E"),Color("A96769")); draw_rect(Rect2(876,234,60,72),Color("70434B"))
 	_phone()
 	# Bathroom fixtures have bevel, shadow and metallic highlights.
-	_fixture(Rect2(876,370,56,38),"ЗЕРКАЛО",Color("414457")); draw_rect(Rect2(884,375,40,26),Color("778E9A")); draw_line(Vector2(887,378),Vector2(920,398),Color("C7DFD7",0.55),2)
-	_furniture(Rect2(964,372,46,52),Color("ADBFC4"),Color("E9ECE4")); draw_rect(Rect2(970,378,34,13),Color("CFD9D5")); _ellipse(Rect2(970,390,34,28),Color("E4E9E1")); _ellipse(Rect2(977,395,20,17),Color("607983"))
-	_furniture(Rect2(912,484,104,62),Color("A6B8BE"),Color("E3E9DF")); draw_rect(Rect2(918,490,92,50),Color("56717D")); draw_rect(Rect2(923,494,82,41),Color("8AA2A9")); draw_line(Vector2(926,500),Vector2(1002,500),Color("C5DADA"),2); draw_circle(Vector2(998,530),3,Color("D4E1DC"))
-	_furniture(Rect2(876,432,56,32),Color("6B5361"),Color("B58B8E")); _ellipse(Rect2(882,434,43,21),Color("D5E0D9")); _ellipse(Rect2(891,440,24,11),Color("657F87")); draw_line(Vector2(903,426),Vector2(903,432),Color("D8DDCF"),2)
-	# Foyer shelf, rug, shoes, exit threshold and neon edge.
-	_fixture(Rect2(726,516,68,32),"ЛАВКА",Color("4D3740"))
-	draw_rect(Rect2(602,506,84,50),Color("453044")); draw_rect(Rect2(608,512,72,38),Color("6E3D59"))
-	for i in 6: draw_line(Vector2(612+i*11,514),Vector2(616+i*11,546),Color("D886A8",0.38),1)
-	draw_rect(Rect2(600,558,88,24),Color("16111F")); draw_rect(Rect2(604,557,80,3),MINT); draw_rect(Rect2(600,582,88,2),PINK)
-	draw_circle(Vector2(674,568),3,Color("FFD274"))
+	_fixture(Rect2(884,360,56,38),"ЗЕРКАЛО",Color("414457")); draw_rect(Rect2(892,365,40,26),Color("778E9A")); draw_line(Vector2(895,368),Vector2(928,388),Color("C7DFD7",0.55),2)
+	_furniture(Rect2(814,362,46,52),Color("ADBFC4"),Color("E9ECE4")); draw_rect(Rect2(820,368,34,13),Color("CFD9D5")); _ellipse(Rect2(820,380,34,28),Color("E4E9E1")); _ellipse(Rect2(827,385,20,17),Color("607983"))
+	_furniture(Rect2(836,474,104,62),Color("A6B8BE"),Color("E3E9DF")); draw_rect(Rect2(842,480,92,50),Color("56717D")); draw_rect(Rect2(847,484,82,41),Color("8AA2A9")); draw_line(Vector2(850,490),Vector2(926,490),Color("C5DADA"),2); draw_circle(Vector2(922,520),3,Color("D4E1DC"))
+	_furniture(Rect2(884,398,56,32),Color("6B5361"),Color("B58B8E")); _ellipse(Rect2(890,400,43,21),Color("D5E0D9")); _ellipse(Rect2(899,406,24,11),Color("657F87")); draw_line(Vector2(911,392),Vector2(911,398),Color("D8DDCF"),2)
+	_bath_details()
+	_plant(Vector2(742,482))
+	_fixture(Rect2(702,508,64,28),"ЛАВКА",Color("4D3740"))
+	draw_rect(Rect2(604,492,80,48),Color("453044"))
+	draw_rect(Rect2(609,497,70,38),Color("6E3D59"))
+	for i in 6:
+		draw_line(Vector2(614+i*11,499),Vector2(618+i*11,532),Color("D886A861"),1)
 
 func _draw_walls() -> void:
-	for r in EXTERIOR_COLLISIONS:
-		if r in [Rect2(540,82,210,20),Rect2(600,562,88,20)]: continue
-		_wall_shadow(r); _wall(r,WALL,WALL_TRIM,MINT)
-	for r in PARTITION_COLLISIONS:
-		_wall_shadow(r); _wall(r,Color("302238"),Color("A15D7E"),MINT)
-	# Window frame and outer exit are visual doors/windows with solid movement boundaries.
-	draw_rect(Rect2(540,82,210,5),Color("100B1A")); draw_rect(Rect2(540,97,210,5),Color("100B1A"))
-	for rect in [Rect2(540,87,5,10),Rect2(745,87,5,10)]: draw_rect(rect,Color("100B1A"))
-	# Exit door reads as a threshold while its opening remains blocked until interaction.
-	draw_rect(Rect2(600,562,6,20),Color("0E0B18")); draw_rect(Rect2(682,562,6,20),Color("0E0B18"))
-	draw_line(Vector2(606,563),Vector2(682,563),MINT,2); draw_line(Vector2(606,580),Vector2(682,580),PINK,2)
-	draw_circle(Vector2(670,572),3,Color("FFD274"))
+	for r in EXTERIOR_COLLISIONS+PARTITION_COLLISIONS:
+		_wall_shadow(r)
+		_wall(r,WALL,WALL_TRIM)
+	draw_rect(Rect2(604,546,80,18),Color("16111F"))
+	draw_rect(Rect2(607,546,74,2),MINT)
+	draw_rect(Rect2(607,561,74,2),Color("A55075"))
+	draw_circle(Vector2(674,554),3,Color("FFD274"))
 
 func _draw_progression() -> void:
 	if destination>=3:
@@ -285,18 +238,18 @@ func _draw_progression() -> void:
 			for i in 3: draw_line(sheet.position+Vector2(5,8+i*5),sheet.position+Vector2(sheet.size.x-6,8+i*5),Color("896D7E"),1)
 		_ellipse(Rect2(705,438,9,4),Color("D1C3B1"))
 		# Mirror crack zigzags over the reflective pane.
-		draw_line(Vector2(895,378),Vector2(901,389),Color("E9F1E9",0.9),2); draw_line(Vector2(901,389),Vector2(894,396),Color("E9F1E9",0.9),2)
+		draw_line(Vector2(903,368),Vector2(909,379),Color("E9F1E9",0.9),2); draw_line(Vector2(909,379),Vector2(902,386),Color("E9F1E9",0.9),2)
 	if destination>=5:
-		draw_rect(Rect2(896,460,38,4),Color("E5DBD4")); draw_rect(Rect2(903,455,28,4),Color("D8C7C2"))
-		_ellipse(Rect2(889,454,33,12),Color("781934",0.38))
+		draw_rect(Rect2(904,426,38,4),Color("E5DBD4")); draw_rect(Rect2(911,421,28,4),Color("D8C7C2"))
+		_ellipse(Rect2(897,420,33,12),Color("781934",0.38))
 		for i in 6:
 			var tint := Color("E0218A",0.17) if i%2==0 else Color("4A86D4",0.19)
-			draw_rect(Rect2(550+i*31,88,25,3),tint)
+			draw_rect(Rect2(550+i*28,103,25,3),tint)
 
 func _draw_effects() -> void:
-	_effects.draw_circle(Vector2(1007,222),3,PINK if _phone_tick%2==0 else MINT)
+	_effects.draw_circle(Vector2(933,236),3,PINK if _phone_tick%2==0 else MINT)
 	if interaction_zone=="": return
-	var target: Vector2 = {"closet":Vector2(368,493),"phone":Vector2(980,255),"journal":Vector2(646,150),"play":Vector2(644,548)}.get(interaction_zone,Vector2.ZERO)
+	var target: Vector2 = OBJECTS[interaction_zone].get_center()
 	var pulse := 1.0+sin(room_time*4.5)*1.5
 	_effects.draw_arc(target,20+pulse,0,TAU,32,Color(MINT,0.42),1.5)
 	_effects.draw_arc(target,25+pulse,0,TAU,32,Color(PINK,0.25),1)
@@ -308,7 +261,7 @@ func _draw_rin() -> void:
 	draw_set_transform(Vector2.ZERO)
 
 func _cassette_recorder(center: Vector2) -> void:
-	# One local unit per texel of the cached 640 x 360 backdrop.
+	# Two-pixel keys on the recorder.
 	draw_set_transform(center-Vector2(44,14),0,Vector2(2,2))
 	var ink := Color("100D20")
 	var silver := Color("DAD1CA")
@@ -362,8 +315,8 @@ func _wall_shadow(r: Rect2) -> void:
 	draw_rect(Rect2(r.position+Vector2(5,8),r.size),Color("0D08175B"))
 	draw_rect(r.grow(6),Color("0D08173F")); draw_rect(r.grow(3),Color("06040C90"))
 
-func _wall(r: Rect2,body: Color,trim: Color,edge: Color) -> void:
-	draw_rect(r,Color("0E0B18")); draw_rect(r.grow(-2),Color("38263C")); draw_rect(r.grow(-4),body); draw_rect(r.grow(-7),Color("161222"))
+func _wall(r: Rect2,body: Color,trim: Color) -> void:
+	draw_rect(r,Color("0E0B18")); draw_rect(r.grow(-2),Color("38263C")); draw_rect(r.grow(-4),body); draw_rect(r.grow(-5),Color("161222"))
 	var horizontal := r.size.x>r.size.y
 	var span := maxf(r.size.x,r.size.y); var across := minf(r.size.x,r.size.y)
 	var along := Vector2.RIGHT if horizontal else Vector2.DOWN; var normal := along.orthogonal(); var mid := r.get_center()
@@ -372,10 +325,6 @@ func _wall(r: Rect2,body: Color,trim: Color,edge: Color) -> void:
 		draw_line(at-along*(span*0.5-2),at+along*(span*0.5-2),Color(trim,0.54),2.4)
 	for offset in range(0,int(span),76):
 		var at := mid+along*(offset-span*0.5+3); draw_line(at-normal*8,at+normal*8,Color("403245"),3)
-	if span>65:
-		var at := mid+along*minf(span*0.5-32,74); draw_line(at-along*24,at+along*24,edge.darkened(0.5),8); draw_line(at-along*20,at+along*20,edge,2.5)
-		_pool(at,72,Color(edge,0.12))
-
 func _pool(at: Vector2,radius: float,light: Color) -> void:
 	for i in range(1,11): draw_circle(at,radius*(0.036+i*0.096),Color(light,light.a*0.115))
 
@@ -411,7 +360,7 @@ func _plant(p: Vector2) -> void:
 
 func _bedroom() -> void:
 	# Sunrise print with a mountain silhouette.
-	draw_set_transform(Vector2(116,193))
+	draw_set_transform(Vector2(595,254),PI/2)
 	_furniture(Rect2(226,110,56,34),Color("342045"),Color("BC759B"))
 	draw_circle(Vector2(254,126),12,Color("FF536C"))
 	for i in 3:
@@ -419,17 +368,17 @@ func _bedroom() -> void:
 	_draw_poly([Vector2(228,140),Vector2(240,128),Vector2(248,136),Vector2(268,122),Vector2(280,140)],Color("16132A"))
 	draw_set_transform(Vector2.ZERO)
 	_furniture(FURNITURE_COLLISIONS[0],Color("844250"),Color("E59677"))
-	draw_set_transform(Vector2(76,-28))
+	draw_set_transform(Vector2(412,-24))
 	for y in [154,160,240]:
 		draw_rect(Rect2(228,y,130,4),Color("482437"))
 	draw_rect(Rect2(232,164,122,72),Color("E6BEB8"))
 	for i in 2:
-		draw_set_transform(Vector2(340+i*58,152-i*2),0.07 if i==0 else -0.07)
+		draw_set_transform(Vector2(676+i*58,156-i*2),0.07 if i==0 else -0.07)
 		_furniture(Rect2(-24,-12,48,24),Color("F9DCD1"),CREAM)
 		draw_line(Vector2(-20,8),Vector2(20,8),Color("CE96AC"),4)
 		for side in [-1,1]:
 			draw_line(Vector2(21*side,-8),Vector2(14*side,-4),Color("DBACBD"),2)
-	draw_set_transform(Vector2(76,-28))
+	draw_set_transform(Vector2(412,-24))
 	draw_rect(Rect2(232,192,122,46),Color("A52759"))
 	_draw_poly([Vector2(232,198),Vector2(266,194),Vector2(314,204),Vector2(354,190),Vector2(354,224),Vector2(322,230),Vector2(232,226)],Color("D64168"))
 	draw_polyline(PackedVector2Array([Vector2(232,194),Vector2(274,190),Vector2(314,200),Vector2(354,188)]),Color("FF9293"),8)
@@ -439,14 +388,11 @@ func _bedroom() -> void:
 		_ellipse(Rect2(x,260,12,24),Color("201329"))
 		_ellipse(Rect2(x,260,12,14),Color("E75C76"))
 	draw_set_transform(Vector2.ZERO)
-	_furniture(Rect2(306,301,36,34),Color("734153"),Color("BA7958"))
-	_lamp(Vector2(324,317))
-	_plant(Vector2(504,129))
 	# Flat vinyl sleeve and a half exposed record.
-	draw_circle(Vector2(410,298),21,Color("130F23"))
-	draw_arc(Vector2(410,298),16,0,TAU,24,Color("49405A"),2)
-	draw_circle(Vector2(410,298),7,Color("FF667C"))
-	draw_set_transform(Vector2(392,284),0.21)
+	draw_circle(Vector2(552,350),21,Color("130F23"))
+	draw_arc(Vector2(552,350),16,0,TAU,24,Color("49405A"),2)
+	draw_circle(Vector2(552,350),7,Color("FF667C"))
+	draw_set_transform(Vector2(524,332),0.21)
 	draw_rect(Rect2(-4,0,38,40),Color("CA5B76"))
 	draw_rect(Rect2(0,4,30,26),Color("402046"))
 	draw_circle(Vector2(14,16),9,Color("FFB761"))
@@ -455,15 +401,15 @@ func _bedroom() -> void:
 
 func _wardrobe() -> void:
 	_fixture(FURNITURE_COLLISIONS[4],"ГАРДЕРОБ",Color("523649"))
-	draw_rect(Rect2(310,450,116,86),Color("1B1227"))
-	draw_line(Vector2(312,460),Vector2(424,460),Color("C29189"),3)
+	draw_rect(Rect2(328,448,116,86),Color("1B1227"))
+	draw_line(Vector2(330,458),Vector2(442,458),Color("C29189"),3)
 	var colors := [Color("39ACAF"),Color("E4A036"),Color("564477"),Color("FF387B")]
 	for i in 4:
-		draw_set_transform(Vector2(328+26*i,464),0)
+		draw_set_transform(Vector2(344+22*i,462),0)
 		var fabric: Color = colors[i]
 		var hem := 46+(i%2)*8
 		draw_arc(Vector2(0,-2),4,PI,TAU*1.25,10,CREAM,2)
-		var shape := PackedVector2Array([Vector2(-6,4),Vector2(6,4),Vector2(16,10),Vector2(20,38),Vector2(12,40),Vector2(10,26),Vector2(10,hem),Vector2(-10,hem),Vector2(-10,26),Vector2(-14,40),Vector2(-20,38),Vector2(-16,10)])
+		var shape := PackedVector2Array([Vector2(-6,4),Vector2(6,4),Vector2(34,-6),Vector2(38,22),Vector2(30,24),Vector2(28,10),Vector2(10,hem),Vector2(-10,hem),Vector2(-10,26),Vector2(-14,40),Vector2(-20,38),Vector2(-16,10)])
 		draw_polyline(shape,Color("140D24"),4)
 		draw_colored_polygon(shape,fabric)
 		draw_line(Vector2(0,10),Vector2(0,hem),fabric.darkened(0.55),2)
@@ -472,53 +418,28 @@ func _wardrobe() -> void:
 		draw_line(Vector2(-14,12),Vector2(-16,30),fabric.lightened(0.3),2)
 	draw_set_transform(Vector2.ZERO)
 	_fixture(FURNITURE_COLLISIONS[5],"ЛАВКА",Color("52404A"))
-	for x in [322,344,378,400]:
-		_furniture(Rect2(x,542,14,14),Color("37253F"),Color("FD6098"))
-		draw_rect(Rect2(x+2,551,10,4),CREAM)
-	_furniture(Rect2(388,368,64,24),Color("446284"),Color("9DCED4"))
-	for x in [396,408,432]:
-		draw_line(Vector2(x,390),Vector2(x+14,370),Color("A6F5ED",0.6),4)
-	_pool(Vector2(370,474),88,Color("F22A87",0.24))
+	for x in [326,342,360,376]:
+		_furniture(Rect2(x,384,14,14),Color("37253F"),Color("FD6098"))
+		draw_rect(Rect2(x+2,393,10,4),CREAM)
+	_furniture(Rect2(404,382,64,18),Color("446284"),Color("9DCED4"))
+	for x in [412,424,448]:
+		draw_line(Vector2(x,398),Vector2(x+14,384),Color("A6F5ED",0.6),3)
 
 func _night_light() -> void:
-	for i in 10:
-		var x := 546+i*20
-		var tint := Color("FF318B") if i<5 else Color("49E5EF")
-		for y in [88,92,96]:
-			draw_rect(Rect2(x,y,18,2),tint)
-		_pool(Vector2(x,96),94,Color(tint,0.12))
-		var bulb := Vector2(x,82+8*sin(i*0.68))
-		draw_line(bulb,bulb+Vector2(20,8*(sin((i+1)*0.68)-sin(i*0.68))),Color("251628"),2)
-		draw_circle(bulb,3,Color("FFDC91"))
-		_pool(bulb,14,Color("FFA047",0.46))
-	for i in 5:
-		var x := 548+i*38
-		var shade := Color("FF238F",0.105) if i<3 else Color("46FFF3",0.095)
-		_draw_poly([Vector2(x,102),Vector2(x+16,102),Vector2(x+94,242),Vector2(x+68,242)],shade)
-	_pool(Vector2(966,428),154,Color("1CCDEB",0.28))
-	_pool(Vector2(912,144),128,Color("50FFDD",0.23))
-	_pool(Vector2(383,184),110,Color("FF317A",0.26))
-	_pool(Vector2(644,562),92,Color("3BE9D3",0.29))
-	_lamp(Vector2(716,142))
-
-func _rug() -> void:
-	var r := Rect2(536,242,224,138)
-	draw_rect(r,Color("822250"))
-	draw_rect(r.grow(-4),Color("E37675"),false,2)
-	draw_rect(r.grow(-14),Color("3C1F49"))
-	draw_rect(r.grow(-16),Color("D35475"),false,2)
-	for x in range(546,756,12):
-		for y in [252,370]:
-			draw_arc(Vector2(x,y),4,0,TAU,4,Color("FFAE84"),2)
-	for side in [-1,1]:
-		for y in range(246,380,6):
-			draw_line(Vector2(648+112*side,y),Vector2(648+118*side,y),Color("BC6B78"),2)
-		for y in [274,346]:
-			draw_arc(Vector2(648+78*side,y),10,0,TAU,4,Color("DA5778"),3)
-	for size in [42,48]:
-		draw_polyline(PackedVector2Array([Vector2(548,312),Vector2(648,312-size),Vector2(748,312),Vector2(648,312+size),Vector2(548,312)]),Color("A33462"),2)
+	draw_rect(Rect2(540,97,180,16),Color("141225"))
+	for i in 9:
+		var x := 543+i*20
+		var tint := Color("D57892") if i<5 else Color("69ACA9")
+		for y in [100,104,108]:
+			draw_rect(Rect2(x,y,16,2),tint)
+		_draw_poly([Vector2(x,114),Vector2(x+14,114),Vector2(x+64,245),Vector2(x+42,245)],Color(tint,0.10))
+	_pool(Vector2(868,412),112,Color("65D6D628"))
+	_pool(Vector2(901,245),110,Color("65D6D622"))
+	_lamp(Vector2(607,148))
+	_pool(Vector2(644,546),64,Color("72DAD42F"))
 
 func _phone() -> void:
+	draw_set_transform(Vector2(-74,14))
 	_furniture(Rect2(956,232,48,44),Color("C73557"),Color("FF8091"))
 	draw_circle(Vector2(980,254),16,Color("4D1639"))
 	draw_circle(Vector2(980,254),7,CREAM)
@@ -534,6 +455,7 @@ func _phone() -> void:
 		draw_arc(Vector2(952,242+i*5),4,0,TAU,8,Color("240E21"),2)
 	draw_rect(Rect2(972,280,28,8),CREAM)
 	draw_line(Vector2(976,284),Vector2(994,284),Color("88526A"),2)
+	draw_set_transform(Vector2.ZERO)
 
 func _curb() -> void:
 	for x in range(0,1280,52):
@@ -543,9 +465,9 @@ func _curb() -> void:
 		_pool(Vector2(x,620),104,Color(color,0.2))
 		for i in 26:
 			draw_rect(Rect2(x+_rng.randi_range(-40,40),_rng.randi_range(586,714),_rng.randi_range(4,38),2),Color(color,_rng.randf_range(0.06,0.34)))
-	for i in 4:
-		draw_rect(Rect2(594-i*4,584+i*10,100+i*8,10),Color("493447"))
-		draw_rect(Rect2(594-i*4,584+i*10,100+i*8,2),Color("B37775"))
+	for i in 5:
+		draw_rect(Rect2(594-i*4,568+i*10,100+i*8,10),Color("493447"))
+		draw_rect(Rect2(594-i*4,568+i*10,100+i*8,2),Color("B37775"))
 	for x in [582,706]:
 		_pool(Vector2(x,596),62,Color("FFA34B",0.58))
 		draw_circle(Vector2(x,596),5,Color("FFDB93"))
@@ -570,6 +492,7 @@ func _curb() -> void:
 	draw_set_transform(Vector2.ZERO)
 
 func _kitchen_details() -> void:
+	draw_set_transform(Vector2(-42,8))
 	# Two burners, a steel kettle and a folded tea towel.
 	draw_rect(Rect2(848,118,60,28),Color("201C30"))
 	for x in [862,892]:
@@ -578,21 +501,18 @@ func _kitchen_details() -> void:
 	draw_circle(Vector2(892,132),10,Color("A8CCC5"))
 	draw_line(Vector2(882,130),Vector2(878,124),CREAM,4)
 	draw_line(Vector2(884,132),Vector2(900,132),Color("24213A"),4)
-	draw_rect(Rect2(916,132,22,26),Color("F9A27A"))
-	for x in [920,926,932]:
+	draw_rect(Rect2(911,132,22,26),Color("F9A27A"))
+	for x in [915,921,927]:
 		draw_rect(Rect2(x,132,2,26),Color("AF4960"))
+	draw_set_transform(Vector2(-66,8))
 	draw_rect(Rect2(974,144,6,14),Color("3D3149"))
 	draw_rect(Rect2(986,138,16,20),CREAM)
 	draw_rect(Rect2(988,140,12,12),Color("A85377"))
 	draw_circle(Vector2(994,138),3,PINK)
-	# Ribbed kitchen runner.
-	draw_rect(Rect2(850,172,102,36),Color("22404C"))
-	for x in range(854,952,8):
-		draw_rect(Rect2(x,174,4,32),Color("326067"))
-	for y in [176,202]:
-		draw_rect(Rect2(850,y,102,2),Color("769392"))
+	draw_set_transform(Vector2.ZERO)
 
 func _bath_details() -> void:
+	draw_set_transform(Vector2(-76,-10))
 	var water := Rect2(924,494,80,40)
 	draw_rect(water,Color("38869E"))
 	for i in 16:
@@ -607,37 +527,36 @@ func _bath_details() -> void:
 	for x in [982,994]:
 		draw_rect(Rect2(x,480,8,12),Color("F68789") if x==982 else MINT)
 		draw_rect(Rect2(x+2,476,4,4),CREAM)
-	draw_rect(Rect2(844,492,50,48),Color("42698A"))
-	for y in [496,502,528,534]:
-		draw_rect(Rect2(846,y,46,2),Color("8EB7CA"))
+	draw_set_transform(Vector2(8,-10))
 	draw_line(Vector2(882,372),Vector2(926,372),Color("D4FFEA"),4)
 	_pool(Vector2(904,374),60,Color("8EFFF9",0.3))
+	draw_set_transform(Vector2.ZERO)
 
 func _sister_room() -> void:
-	var floor_area := Rect2(80,102,196,460)
+	var floor_area := Rect2(308,114,180,250)
 	draw_rect(floor_area,Color("222436"))
-	for row in 26:
+	for row in 14:
 		for col in 4:
-			var r := Rect2(80+col*72-(row%3)*22,102+row*18,71,17).intersection(floor_area)
+			var r := Rect2(308+col*72-(row%3)*22,114+row*18,71,17).intersection(floor_area)
 			if r.has_area():
 				draw_rect(r,Color("323548").lightened(0.014*((row+col*3)%4)))
 	# A folded cover, one pillow and an unbroken tuck.
 	_furniture(SISTER_BED,Color("63505B"),Color("AB8D82"))
 	_furniture(SISTER_BED.grow(-5),Color("E1D9BF"),CREAM)
-	_furniture(Rect2(106,141,25,48),Color("EEEADA"),Color.WHITE)
-	draw_rect(Rect2(136,131,63,68),Color("84B9B2"))
-	draw_rect(Rect2(136,131,12,68),Color("C4E4D9"))
-	for x in [150,192,195]:
-		draw_rect(Rect2(x,132,1,66),Color("628C90"))
-	draw_rect(Rect2(136,194,63,5),Color("57868B"))
-	# Practice mirror with a narrow brass rail.
-	_furniture(Rect2(84,248,14,114),Color("403944"),Color("B79B8A"))
-	draw_rect(Rect2(87,251,8,108),Color("72939D"))
-	for y in [261,276,324]:
-		draw_line(Vector2(87,y),Vector2(94,y+19),Color("DBFFF5A6"),3)
-	draw_rect(Rect2(95,254,2,100),Color("D5AE88"))
+	_furniture(Rect2(334,143,25,48),Color("EEEADA"),Color.WHITE)
+	draw_rect(Rect2(364,133,63,68),Color("84B9B2"))
+	draw_rect(Rect2(364,133,12,68),Color("C4E4D9"))
+	for x in [378,420,423]:
+		draw_rect(Rect2(x,134,1,66),Color("628C90"))
+	draw_rect(Rect2(364,196,63,5),Color("57868B"))
+	_furniture(Rect2(312,210,14,76),Color("403944"),Color("B79B8A"))
+	draw_rect(Rect2(315,213,8,70),Color("72939D"))
+	for y in [218,228,254]:
+		draw_line(Vector2(315,y),Vector2(322,y+19),Color("DBFFF5A6"),3)
+	draw_rect(Rect2(323,216,2,64),Color("D5AE88"))
 	_furniture(BOX,Color("977056"),Color("E8BD91"))
 	draw_rect(BOX.grow(-3),Color("463039"))
+	draw_set_transform(Vector2(226,-166))
 	for x in [208,238]:
 		_furniture(Rect2(x,484,12,30),Color("BE956C"),Color("F9D7A6"))
 	draw_rect(Rect2(221,509,16,6),Color("E8DFBE"))
@@ -645,17 +564,19 @@ func _sister_room() -> void:
 		draw_rect(Rect2(x,510,1,4),WALL)
 	_tape(Vector2(225,465),false)
 	for i in 2:
-		draw_set_transform(Vector2(185+i*13,505-i*4),-0.35+i*0.52)
+		draw_set_transform(Vector2(411+i*13,339-i*4),-0.35+i*0.52)
 		_ellipse(Rect2(-4,-9,10,23),SHADOW)
 		_ellipse(Rect2(-5,-12,10,23),Color("FCE2D6"))
 		_ellipse(Rect2(-3,-8,6,12),Color("AB7F88"))
 		draw_line(Vector2(-4,-6),Vector2(4,2),CREAM,2)
 		draw_line(Vector2(4,-6),Vector2(-4,2),CREAM,2)
-	draw_set_transform(Vector2.ZERO)
+	draw_set_transform(Vector2(226,-166))
 	for side in [-1,1]:
 		_draw_poly([Vector2(184,482),Vector2(184+side*10,477),Vector2(184+side*9,486)],Color("FA85AC"))
 	draw_polyline(PackedVector2Array([Vector2(184,482),Vector2(180,490),Vector2(171,492)]),Color("F58DB6"),2)
+	draw_set_transform(Vector2.ZERO)
 	_furniture(MEMORIAL,Color("625260"),Color("BE9991"))
+	draw_set_transform(Vector2(224,-164))
 	_furniture(Rect2(130,465,17,21),Color("E7C08C"),CREAM)
 	draw_rect(Rect2(132,467,13,16),Color("455076"))
 	for x in [135,141]:
@@ -670,9 +591,10 @@ func _sister_room() -> void:
 		for j in 4:
 			draw_circle(bud+Vector2.from_angle(j*PI/2)*2,2,CREAM)
 		draw_circle(bud,1.5,Color("EBB960"))
-	for y in range(374,454,16):
-		_draw_poly([Vector2(80,y),Vector2(80,y+11),Vector2(259,y+79),Vector2(259,y+60)],Color("90F5E71A"))
-	_pool(Vector2(101,421),138,Color("91E8ED55"))
+	draw_set_transform(Vector2.ZERO)
+	for y in range(290,346,14):
+		_draw_poly([Vector2(308,y),Vector2(308,y+9),Vector2(466,y+16),Vector2(466,y)],Color("90F5E71A"))
+	_pool(Vector2(332,306),104,Color("91E8ED55"))
 
 func _tape(p: Vector2,star: bool) -> void:
 	_furniture(Rect2(p,Vector2(21,13)),Color("231C31"),Color("887B99"))
@@ -684,19 +606,18 @@ func _tape(p: Vector2,star: bool) -> void:
 			draw_line(p+Vector2(10,6),p+Vector2(10,6)+Vector2.from_angle(i*TAU/5-PI/2)*4,CREAM,2)
 
 func _sister_frame() -> void:
-	draw_rect(Rect2(63,370,15,88),Color("10162B"))
-	for y in range(374,454,16):
-		draw_rect(Rect2(67,y,7,12),Color("7CBCCB"))
-		draw_rect(Rect2(72,y,2,12),Color("CAFFF2"))
-	draw_rect(Rect2(276,230,14,80),Color("433548"))
-	draw_set_transform(Vector2(283,230),-0.26)
-	_furniture(Rect2(-70,-4,72,8),Color("624E60"),Color("BD9D9A"))
-	draw_circle(Vector2(-61,3),3,Color("F4C38B"))
-	draw_set_transform(Vector2.ZERO)
+	draw_rect(Rect2(293,286,13,64),Color("10162B"))
+	for y in range(290,346,14):
+		draw_rect(Rect2(296,y,7,10),Color("7CBCCB"))
+		draw_rect(Rect2(301,y,2,10),Color("CAFFF2"))
+	draw_rect(Rect2(488,214,12,80),Color("433548"))
+	_furniture(Rect2(480,134,8,80),Color("624E60"),Color("BD9D9A"))
+	draw_circle(Vector2(479,144),3,Color("F4C38B"))
 
 func _cabinet() -> void:
 	_furniture(CABINET,Color("354155"),Color("93A9BE"))
 	draw_rect(CABINET.grow(-4),Color("101528"))
+	draw_set_transform(Vector2(0,-10))
 	draw_rect(Rect2(522,507,64,2),MINT)
 	_pool(Vector2(556,510),38,Color("79F1EF35"))
 	_furniture(Rect2(520,510,9,32),Color("44566C"),Color("A2C0C9"))
@@ -716,3 +637,4 @@ func _cabinet() -> void:
 	for x in [569,579]:
 		draw_rect(Rect2(x,535,8,6),Color("B16B48"))
 		draw_rect(Rect2(x,535,8,2),Color("FFD493"))
+	draw_set_transform(Vector2.ZERO)

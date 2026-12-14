@@ -23,7 +23,7 @@ var _apartment_message_time := 0.0
 @onready var _room: ApartmentRoom = $ApartmentLayer/Pixels/Room
 var _mono := false
 var _blockers: Array[Rect2] = []
-const ZONES := {"closet":Vector2(368,428),"phone":Vector2(916,256),"journal":Vector2(646,216),"play":Vector2(644,536)}
+const ZONES := {"closet":Vector2(402,414),"phone":Vector2(845,270),"journal":Vector2(570,229),"play":Vector2(644,518)}
 var _in_sister_room := false
 var _apartment_facing := Vector2.DOWN
 var _apartment_motion := Vector2.ZERO
@@ -96,7 +96,7 @@ func _open(id: String) -> void:
 		GameState.prefs.hint = ""
 
 func _sync_sister_room() -> void:
-	var inside := page=="home" and _apartment_pos.x<276
+	var inside := page=="home" and _apartment_pos.x<488 and _apartment_pos.y<364
 	if inside!=_in_sister_room:
 		_in_sister_room = inside
 		AudioSynth.set_muffled(inside)
@@ -304,7 +304,7 @@ func _move_apartment(delta: float) -> void:
 	var previous := _apartment_zone
 	_apartment_zone = ""
 	for id in ZONES:
-		if _apartment_pos.distance_squared_to(ZONES[id]) < 62.0*62.0:
+		if _apartment_pos.distance_squared_to(ZONES[id]) < 46.0*46.0:
 			_apartment_zone = id
 			break
 	if previous!=_apartment_zone:
@@ -314,7 +314,7 @@ func _move_apartment(delta: float) -> void:
 	_phone_was_near = _apartment_zone=="phone"
 
 func _apartment_blocked(p: Vector2) -> bool:
-	if p.x<94 or p.x>1016 or p.y<116 or p.y>548: return true
+	if p.x<322 or p.x>938 or p.y<128 or p.y>532: return true
 	for obstacle in _blockers:
 		if obstacle.has_point(p): return true
 	return false
@@ -335,7 +335,7 @@ func _zone_detail(id: String) -> String:
 	return ""
 
 func _zone_rect(id: String) -> Rect2:
-	return {"closet":ApartmentRoom.FURNITURE_COLLISIONS[4],"phone":Rect2(944,214,72,84),"journal":Rect2(548,118,196,66),"play":Rect2(600,506,88,76)}.get(id,Rect2())
+	return ApartmentRoom.OBJECTS.get(id,Rect2())
 
 func _help() -> void:
 	var cfg := GameState.prefs
