@@ -388,6 +388,32 @@ func move(dir: Vector2) -> void:
 	if absf(dir.y)>0.30:
 		Input.action_press("move_up" if dir.y<0 else "move_down",absf(dir.y))
 
+func avoid_pulse(here: Vector2,step: Vector2) -> Vector2:
+	if game._pulse<=0:
+		return step
+	# Don't turn straight back into the warning after crossing its edge.
+	# Allow for braking distance when steering away from a moving approach.
+	var offset: Vector2 = here-game._danger
+	var drift: Vector2 = hero.velocity*0.065
+	var unsafe: bool = game.danger_hit(offset)
+	if not unsafe and not game.danger_hit(offset+drift+step*54):
+		return step
+	var best := -INF
+	var escape := step if unsafe else Vector2.ZERO
+	for i in 16:
+		var vec := Vector2.RIGHT.rotated(i*TAU/16)
+		var ahead := offset+drift+vec*54
+		if not unsafe and game.danger_hit(ahead):
+			continue
+		var end := here+vec*114
+		if game.danger_hit(end-game._danger) or not direct(here,end):
+			continue
+		var score := vec.dot(step)*25+end.distance_to(game._danger)
+		if score>best:
+			escape = vec
+			best = score
+	return escape
+
 func drive() -> void:
 	var here: Vector2 = hero.position
 	var r = state.run
@@ -485,17 +511,7 @@ func drive() -> void:
 			step = facing
 		if dist>435 and gun:
 			Input.action_press("look_ahead")
-	if r.entered and game._pulse>0 and game.danger_hit(here-game._danger):
-		var best := -1e6
-		for i in 16:
-			var vec := Vector2.RIGHT.rotated(i*TAU/16)
-			var end := here+vec*114
-			if not game.danger_hit(end-game._danger) and direct(here,end):
-				var score := vec.dot(step)*25+end.distance_to(game._danger)
-				if score>best:
-					step = vec
-					best = score
-	elif danger and danger.weapon_id in ["pistol","smg","shotgun"]:
+	if danger and danger.weapon_id in ["pistol","smg","shotgun"]:
 		var evade := here.direction_to(danger.position).orthogonal()*deviation
 		step = evade if direct(here,here+evade*51) else -evade
 	if level_goal!=INVALID and level_goal.distance_to(here)<49 and can_act and not hero._interacting:
@@ -527,7 +543,7 @@ func drive() -> void:
 		step = intended.rotated(1.4*deviation)
 		if age%93==0:
 			deviation *= -1.0
-	move(step)
+	move(avoid_pulse(here,step))
 	aim(facing,aim_distance)
 	if can_act and action:
 		Input.action_press(action)
