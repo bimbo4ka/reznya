@@ -17,6 +17,9 @@ var _stats: Dictionary = {}
 var _hp := 1
 var _ammo := -1
 var _patrol_idx := 0
+var _base_angle := 0.0
+var _look_t := 0.0
+var _called := false
 var _target_pos := Vector2.ZERO
 var _state_timer := 0.0
 var _reaction_timer := 0.0
@@ -129,6 +132,9 @@ func _physics_process(delta: float) -> void:
 			panic()
 		if state!=State.ATTACK:
 			state = State.ATTACK
+			if not _called:
+				_called = true
+				_alert_allies()
 			_reaction_timer = float(_stats.reaction_time)
 			_alert("!",0.71)
 			AudioSynth.play_sfx("alert",0.06,-8.0)
@@ -152,10 +158,18 @@ func _alert(icon: String,seconds: float) -> void:
 	_alert_icon = icon
 	_alert_timer = seconds
 
+func _alert_allies() -> void:
+	_world.warn_crowd(global_position,340.0)
+	if GameState.run.chapter==1:
+		for ally in _world._enemies:
+			if ally!=self:
+				ally.hear_noise(global_position,340.0)
+
 func _process_patrol(delta: float) -> void:
 	if patrol_points.size()<=1:
 		velocity = Vector2.ZERO
-		rotation = wrapf(rotation+delta*0.43,-PI,PI)
+		_look_t += delta
+		rotation = _base_angle+sin(_look_t)*0.6
 		return
 	var wp := patrol_points[_patrol_idx]
 	if global_position.distance_to(wp)<19.0:
@@ -277,6 +291,7 @@ func _fire_gun(data: Dictionary,dir: Vector2) -> void:
 	queue_redraw()
 
 func _swing_melee(data: Dictionary) -> void:
+	_world.warn_crowd(global_position,240.0)
 	_attack_cooldown = float(data.cooldown)*1.42
 	_swing_visual_timer = 0.15
 	AudioSynth.play_sfx("melee_swing",0.10,-3)

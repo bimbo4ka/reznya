@@ -438,7 +438,7 @@ func _messages() -> void:
 		if run.completed(run.chapter):
 			lines.append(["04    /    ПОСЛЕ ВЫЛАЗКИ",Campaign.BRIEF[run.chapter] if run.chapter<Campaign.COUNT else "Сообщение не доставлено. Абонент недоступен."])
 	elif run.completed(1):
-		lines.append(["04    23:17","Удали копию. Тебе хватит адреса. Клуб Afterglow, служебный вход." if run.recording else "Следующий адрес — Afterglow. Копия уже никому не нужна."])
+		lines.append(["04    23:17","Удали копию. В Afterglow тебя уже ждут. У входа патруль." if run.recording else "В Afterglow тебя уже ждут. Охрана патрулирует зал."])
 	if run.saved_demo:
 		lines.append(["ЧЕРНОВИК СЕСТРЫ","Три дубля на разных кассетах. Спрятала их отдельно. Если пропаду, собери песню."])
 	for i in lines.size():

@@ -97,6 +97,7 @@ pause={
 2d_physics/layer_5="Pickups"
 2d_physics/layer_6="Glass"
 2d_physics/layer_7="Props"
+2d_physics/layer_8="Civilians"
 
 [rendering]
 

@@ -40,6 +40,9 @@ func verify(s: Dictionary) -> void:
 		print("FAIL ",s.code," missing corridor entrances")
 		issues += 1
 	var points := [[s.player_spawn,14,"spawn"]]
+	for guest in s.civilians:
+		points.append([guest.pos,16,"guest"])
+		points.append([guest.refuge,19,"refuge"])
 	var who := 0
 	for e in s.enemies:
 		if s.safe.has_point(e.pos):

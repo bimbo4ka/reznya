@@ -254,6 +254,10 @@ func _perform_melee_hit(data: Dictionary,dir: Vector2,strong:=false) -> void:
 	var half := deg_to_rad(float(data.arc_deg)*0.5)
 	var dmg := int(data.damage)+(1 if strong else 0)
 	var contact := false
+	for guest in _world._civilians:
+		if guest.collision_layer and _in_arc(guest.global_position,dir,reach+10,half) and _ray(global_position,guest.global_position,SOLID).is_empty():
+			guest.struck(dir)
+			contact = true
 	# A long pane is hittable near either end. Compare its closest point.
 	for pane in get_tree().get_nodes_in_group("glass"):
 		if pane.broken:

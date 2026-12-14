@@ -70,6 +70,7 @@ func begin() -> void:
 	await interactions()
 	await last_round()
 	await katana_pickup()
+	await crowd_and_posts()
 	await audio_drain()
 	print("PASS " if failures==0 else "FAIL ",checks," checks, P restart, shift, inertia, wound, doors, perception, ammo, props, glass, finishers, clue safety")
 	quit(int(failures!=0))
@@ -382,6 +383,37 @@ func katana_pickup() -> void:
 	await frame(2)
 	hero._throw_current_weapon()
 	check(hero.weapon_id=="fists" and world._hud._equipment=="fists","katana throw")
+
+func crowd_and_posts() -> void:
+	await reset()
+	var guard = world._enemies[0]
+	var guest = world._civilians[0]
+	check(world._civilians.size()==3 and not guest.is_in_group("enemies") and guest.collision_mask==105,"separate crowd")
+	for e in world._enemies:
+		check(e.patrol_points.size()==1,"Pink Step fixed post")
+	world.emit_noise(guest.position,600)
+	check(guest.state==guest.State.IDLE,"quiet before entry")
+	world.begin_combat()
+	guard._alert_allies()
+	check(world._enemies[1].state==guard.State.INVESTIGATE and guest.state==guest.State.PANIC,"alarm reaches guards and guests")
+	world.emit_noise(guest.position,1400)
+	check(world._boss.sleeping and world._boss.state==guard.State.PATROL,"locked office stays idle")
+	await frame(110)
+	for person in world._civilians:
+		check(person.state==person.State.COWER and person.position.distance_to(person.refuge)<13,"guest reached shelter")
+	var total = world._alive_enemies
+	world.run.combo = 3
+	world.run.remaining = 2
+	world.run.points = 500
+	guest.position = Lane+Vector2.RIGHT*60
+	await frame(2)
+	var data := DATA.WEAPONS.pistol.duplicate()
+	data.spread_deg = 0
+	world.fire_gun_ray(Lane,Vector2.RIGHT,data,true)
+	check(guest.state==guest.State.DEAD and world._tracers.back().to.x>Lane.x+100,"civilian does not stop trace")
+	check(world.run.points==250 and world.run.combo==0 and world._alive_enemies==total and not hero.is_dead,"penalty without changing targets")
+	guest.struck(Vector2.RIGHT)
+	check(world.run.points==250,"one penalty per civilian")
 
 func audio_drain() -> void:
 	audio.stop_music()

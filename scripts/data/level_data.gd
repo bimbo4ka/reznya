@@ -186,12 +186,33 @@ static func get_levels() -> Array:
 		for k in s.clues.size():
 			s.clues[k].pos = s.note_pos[k]
 		s.erase("note_pos")
+		s.civilians = []
+		for pair in _crowd(i):
+			s.civilians.append({"pos":Vector2(pair[0],pair[1]),"refuge":Vector2(pair[2],pair[3])})
 		s.weapons.append({"id":"katana","pos":s.player_spawn+Vector2(88,40)})
 		_insert_gallery(s, [852,952,1032,444,948,444][i], i != 4)
+		if i==1:
+			s.enemies[1].patrol.append_array([Vector2(70,252),Vector2(248,263)])
+			s.enemies[7].patrol.append_array([Vector2(898,212),Vector2(1036,212),Vector2(1036,605),Vector2(898,605)])
 	return stages
 
 static func _enemy(role: String,gear: String,x: float,y: float,tx: float,ty: float) -> Dictionary:
 	return {"type":role,"weapon":gear,"pos":Vector2(x,y),"patrol":[Vector2(x,y),Vector2(tx,ty)]}
+
+static func _post(role: String,gear: String,x: float,y: float,look_x: float,look_y: float) -> Dictionary:
+	var pos := Vector2(x,y)
+	return {"type":role,"weapon":gear,"pos":pos,"patrol":[pos],"facing":pos.angle_to_point(Vector2(look_x,look_y))}
+
+# Each guest has a start and a separate refuge inside the same room.
+static func _crowd(index: int) -> Array:
+	return [
+		[[132,207,54,143],[532,147,397,87],[623,656,807,744]],
+		[[527,275,377,266],[565,503,383,546],[725,324,906,287],[790,565,901,769],[640,123,470,65]],
+		[[480,148,390,56],[837,366,985,347],[592,682,396,828]],
+		[[815,681,696,950],[884,670,1090,680],[262,262,395,385],[1400,644,1368,484]],
+		[[666,242,558,339],[795,943,886,833],[1476,337,1332,341]],
+		[]
+	][index]
 
 static func _build_level_01() -> Dictionary:
 	return {
@@ -271,21 +292,21 @@ static func _build_level_01() -> Dictionary:
 		],
 		"note_pos": [Vector2(1060, 640),Vector2(1050, 130)],
 		"enemies": [
-			_enemy("bouncer","mic_stand",210,260,140,180),
-			_enemy("bouncer","bottle",65,355,259,355),
-			_enemy("bouncer","mic_stand",254,117,255,208),
-			_enemy("bouncer","mic_stand",487,360,693,360),
-			_enemy("hunter","mirror_shard",678,158,678,620),
-			_enemy("bouncer","bottle",495,693,510,535),
-			_enemy("bouncer","pistol",771,716,758,541),
-			_enemy("bouncer","bottle",784,370,700,368),
-			_enemy("hunter","mirror_shard",459,232,477,147),
-			_enemy("bouncer","bottle",980,230,1090,290),
-			_enemy("bouncer","pistol",1101,185,964,191),
-			_enemy("hunter","mic_stand",923,277,986,269),
-			_enemy("bouncer","mic_stand",940,518,932,667),
-			_enemy("hunter","bottle",1091,601,977,602),
-			_enemy("manager","pistol",1020,560,1077,528)
+			_post("bouncer","mic_stand",210,260,140,180),
+			_post("bouncer","bottle",65,355,259,355),
+			_post("bouncer","mic_stand",254,117,255,208),
+			_post("bouncer","mic_stand",487,360,693,360),
+			_post("hunter","mirror_shard",678,158,678,620),
+			_post("bouncer","bottle",495,693,510,535),
+			_post("bouncer","pistol",771,716,758,541),
+			_post("bouncer","bottle",784,370,700,368),
+			_post("hunter","mirror_shard",459,232,477,147),
+			_post("bouncer","bottle",980,230,1090,290),
+			_post("bouncer","pistol",1101,185,964,191),
+			_post("hunter","mic_stand",923,277,986,269),
+			_post("bouncer","mic_stand",940,518,932,667),
+			_post("hunter","bottle",1091,601,977,602),
+			_post("manager","pistol",1020,560,1077,528)
 		]
 	}
 
@@ -538,6 +559,11 @@ static func _insert_gallery(s: Dictionary, seam: float, locks_right: bool) -> vo
 	for item in s.doors + s.enemies + s.weapons + s.clues:
 		if item.pos.x > seam or (locks_right and item.pos.x == seam):
 			item.pos += offset
+	for guest in s.civilians:
+		if guest.pos.x > seam:
+			guest.pos += offset
+		if guest.refuge.x > seam:
+			guest.refuge += offset
 	for enemy in s.enemies:
 		_shift_points(enemy.patrol,seam)
 	for key in ["panels","tapes","goals","terminals"]:

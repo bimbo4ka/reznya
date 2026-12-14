@@ -32,6 +32,8 @@ var _decal_layer: Decals
 var _fx_layer: Node2D
 var _player: CharacterBody2D
 var _enemies: Array[CharacterBody2D] = []
+const CIVILIAN := preload("res://scenes/entities/civilian.tscn")
+var _civilians: Array[CharacterBody2D] = []
 var _doors: Array[Node2D] = []
 var _gates: Array[Node2D] = []
 var _total_enemies := 0
@@ -229,6 +231,8 @@ func _spawn_cast() -> void:
 		e.position = d.pos
 		_map.add_child(e)
 		e.setup(d.type,d.weapon,d.patrol,self,_player)
+		e._base_angle = d.get("facing",e.rotation)
+		e.rotation = e._base_angle
 		e.sleeping = i>=outer
 		e.armor = d.get("armor",false) or i in extra
 		if i==cast.size()-1:
@@ -240,6 +244,12 @@ func _spawn_cast() -> void:
 			e._nav_agent.avoidance_enabled = false
 		e.died.connect(_on_enemy_died)
 		_enemies.append(e)
+	for guest in _level_data.civilians:
+		var person := CIVILIAN.instantiate()
+		person.position = guest.pos
+		_map.add_child(person)
+		person.setup(self,guest.refuge,_civilians.size())
+		_civilians.append(person)
 
 func _obstacle(r: Rect2,layer: int) -> StaticBody2D:
 	var body := StaticBody2D.new()
@@ -364,9 +374,28 @@ func trigger_hitstop(duration: float,shake:=0.0) -> void:
 	_hitstop = maxf(_hitstop,duration)
 	Engine.time_scale = 0.06
 
+func warn_crowd(pos: Vector2,radius: float) -> void:
+	if run.entered:
+		for guest in _civilians:
+			if guest.position.distance_squared_to(pos)<=radius*radius:
+				guest.panic(pos)
+
+func civilian_lost() -> void:
+	run.combo = 0
+	run.remaining = 0
+	run.points -= 250
+	_combo = 0
+	_score = run.score() if _exit_active else run.points
+	_hud.set_score(_score)
+	_hud.set_combo(0)
+	_hud.show_curator_toast("НЕ ТРОГАЙ ГРАЖДАНСКИХ  −250",1.8)
+
 func emit_noise(pos: Vector2,radius: float) -> void:
 	if not run.entered:
 		return
+	warn_crowd(pos,maxf(radius,280))
+	if run.chapter==1:
+		radius *= 1.45
 	if run.chapter==2 and _in_hall(pos):
 		radius *= 0.28 if on_beat() else 0.57
 	for e in _enemies:
@@ -412,7 +441,7 @@ func fire_gun_ray(muzzle: Vector2,dir: Vector2,w_data: Dictionary,from_player: b
 	var pellets: int = w_data.get("pellets",1)
 	var spread := deg_to_rad(float(w_data.get("spread_deg",3)))
 	var max_range: float = w_data.range
-	var target_mask := 1 | 8 | 32 | (4 if from_player else 2)
+	var target_mask := 1 | 8 | 32 | ((4 | 128) if from_player else 2)
 	_shells.append(_decal_layer.launch_casing(muzzle,dir))
 	_explosion = maxf(_explosion,1.0 if pellets>1 else 0.58 if from_player else 0.25)
 	for i in pellets:
@@ -429,6 +458,10 @@ func fire_gun_ray(muzzle: Vector2,dir: Vector2,w_data: Dictionary,from_player: b
 			if hit.is_empty():
 				break
 			var collider: Object = hit.collider
+			if collider.is_in_group("civilians"):
+				excluded.append(hit.rid)
+				collider.struck(p_dir)
+				continue
 			if collider.has_method("shatter"):
 				excluded.append(hit["rid"])
 				collider.shatter(p_dir)

@@ -105,6 +105,9 @@ static func person(c: Node2D,kind: String,jacket: Color,edge: Color,gear: String
 		c.draw_line(Vector2(-12,3),Vector2(-24,13+stride*2),BERRY,3)
 		c.draw_rect(Rect2(-6,6,5,4),Color("FFDE74"))
 		c.draw_line(Vector2(9,-7),Vector2(10,4),MINT,2)
+	elif kind=="civilian":
+		c.draw_circle(head,9,Color("76455A"))
+		c.draw_line(Vector2(-4,-8),Vector2(-4,8),edge,3)
 	elif kind=="sponsor":
 		c.draw_circle(head,13,WHITE)
 		c.draw_circle(head,9.4,Color("BD8355"))

@@ -19,6 +19,8 @@ func test() -> void:
 		var data: Dictionary = w._level_data
 		var map: RID = w._nav_region.get_navigation_map()
 		var points: Array = [data.exit_rect.get_center()]
+		for guest in data.civilians:
+			points.append_array([guest.pos,guest.refuge])
 		for e in data.enemies:
 			points.append_array(e.patrol)
 		for l in [data.clues,data.weapons]:
@@ -43,6 +45,18 @@ func test() -> void:
 			if through.is_empty() or through[0].distance_to(c+n*55)>3 or through[-1].distance_to(c-n*55)>3 or distance>112:
 				failures += 1
 				print("FAIL ",i+1," door ",c," obstructed ",through)
+		if not w._civilians.is_empty():
+			for guard in w._enemies:
+				guard.set_physics_process(false)
+			w.begin_combat()
+			w.warn_crowd(data.player_spawn,5000)
+			for tick in 210:
+				await physics_frame
+			for guest in w._civilians:
+				count += 1
+				if guest.state!=guest.State.COWER or guest.position.distance_to(guest.refuge)>13:
+					failures += 1
+					print("FAIL ",i+1," civilian shelter ",guest.position," -> ",guest.refuge)
 	root.get_node("AudioSynth").stop_music()
 	for i in 32:
 		OS.delay_msec(6)
