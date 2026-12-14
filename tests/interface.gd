@@ -111,6 +111,37 @@ func apartment_walk() -> void:
 	check(menu._apartment_zone=="play" and menu._hit(Vector2(644,556))=="play","exit approach")
 	walk_to(Vector2(644,396))
 
+func failure_traces() -> void:
+	# Exercise the real death signal and reload the temporary test profile.
+	for attempt in range(1,4):
+		if attempt>1:
+			state.start_level(0)
+			await scene_changed
+		var game = current_scene
+		game.begin_combat()
+		game._player.die(Vector2.LEFT)
+		game._player.die(Vector2.LEFT)
+		check(game.run.fail_streak==attempt,"one failure per death")
+		state.go_to_main_menu("home")
+		await wait_frames(8)
+		var menu = current_scene
+		check(menu.run.fail_streak==attempt and menu._room.injured and menu._room._background_node.injured,"visible bandage after reload")
+		check(menu._room.restless==(attempt>=2) and menu._room._background_node.restless==(attempt>=2),"clutter from second loss")
+		check(("восьмом" in menu._home_prompt())==(attempt==3),"thought from third loss")
+		await shot("loss-"+str(attempt))
+	var home = current_scene
+	home.run.lost_wager = true
+	home._open("home")
+	check("Ставка" in home._home_prompt(),"wager thought has priority")
+	home._apartment_zone = "phone"
+	check("Телефон" in home._home_prompt(),"action overrides thought")
+	home._apartment_zone = ""
+	home.run.fail_streak = 0
+	home.run.lost_wager = false
+	home._open("home")
+	await wait_frames()
+	check(not home._room.injured and not home._room.restless and not home._room._background_node.injured and not home._room._background_node.restless,"clear cached traces without changing chapter")
+
 func start() -> void:
 	state = root.get_node("GameState")
 	audio = root.get_node("AudioSynth")
@@ -159,8 +190,7 @@ func start() -> void:
 	await shot("pause")
 	await press(KEY_ESCAPE)
 	check(not paused,"resume")
-	state.go_to_main_menu("home")
-	await wait_frames(8)
+	await failure_traces()
 	await is_page("home")
 	await apartment_walk()
 	await press(KEY_1)

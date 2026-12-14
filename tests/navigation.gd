@@ -58,7 +58,53 @@ func test() -> void:
 				if guest.state!=guest.State.COWER or guest.position.distance_to(guest.refuge)>13:
 					failures += 1
 					print("FAIL ",i+1," civilian shelter ",guest.position," -> ",guest.refuge)
-	root.get_node("AudioSynth").stop_music()
+		if i==0:
+			continue
+		if not w._stash or w._stash.unlocked or w._shortcuts.is_empty():
+			failures += 1
+			print("FAIL missing stash or panel ",i+1)
+			continue
+		for panel in w._shortcuts:
+			var center: Vector2 = panel.position
+			var normal := Vector2.DOWN if panel.bounds.size.x>24 else Vector2.RIGHT
+			var start := center-normal*50
+			count += 1
+			if NavigationServer2D.map_get_closest_point(map,center).distance_to(center)<24:
+				failures += 1
+				print("FAIL shortcut initially walkable ",center)
+			w._player.position = start
+			if i==1:
+				w.fire_gun_ray(start,normal,LevelData.WEAPONS.pistol,true)
+				if panel.broken:
+					failures += 1
+					print("FAIL pistol breached panel")
+				w.fire_gun_ray(start,normal,LevelData.WEAPONS.shotgun,true)
+			elif i==2:
+				w.spawn_thrown_weapon("mic_stand",start,normal)
+			else:
+				w._player._perform_melee_hit(LevelData.WEAPONS.fists,normal,true)
+			for tick in 9:
+				await physics_frame
+			var path := NavigationServer2D.map_get_path(map,start,center+normal*50,true)
+			if not panel.broken or panel.collision_layer!=0 or path.is_empty() or NavigationServer2D.map_get_closest_point(map,center).distance_to(center)>1:
+				failures += 1
+				print("FAIL blocked breach ",i+1," ",center)
+		var stash = w._stash
+		w._player.position = stash.position-Vector2.RIGHT*38
+		if i%2==0:
+			w._player._perform_melee_hit(LevelData.WEAPONS.fists,Vector2.RIGHT,true)
+		else:
+			w.fire_gun_ray(w._player.position,Vector2.RIGHT,LevelData.WEAPONS.pistol,true)
+		if not stash.unlocked or stash.collected or w.has_stash_code:
+			failures += 1
+			print("FAIL forced stash ",i+1)
+	# The final breach and lock still have active WAV playbacks in headless mode.
+	paused = true
+	var audio = root.get_node("AudioSynth")
+	audio.stop_music()
+	for player in audio.get_children():
+		if player is AudioStreamPlayer or player is AudioStreamPlayer2D:
+			player.stop()
 	for i in 32:
 		OS.delay_msec(6)
 		await process_frame

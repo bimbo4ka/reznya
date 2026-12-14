@@ -56,11 +56,20 @@ var _effects: Node2D
 var _phone_tick := -1
 var _marker_tick := -1
 
-func enter(number: int, look: String) -> void:
+var injured := false
+var restless := false
+
+func enter(number: int, look: String, failures:=0, lost:=false) -> void:
 	var first := _background_viewport == null
 	if first:
 		_mount_background()
-	if first or destination!=number:
+	var needs_bandage := failures>0 or lost
+	var needs_clutter := failures>=2
+	if first or destination!=number or injured!=needs_bandage or restless!=needs_clutter:
+		injured = needs_bandage
+		restless = needs_clutter
+		_background_node.set("injured",injured)
+		_background_node.set("restless",restless)
 		destination = number
 		_background_node.set("destination",number)
 		_background_node.queue_redraw()
@@ -232,6 +241,37 @@ func _draw_walls() -> void:
 	draw_circle(Vector2(674,554),3,Color("FFD274"))
 
 func _draw_progression() -> void:
+	if injured:
+		_ellipse(Rect2(860,431,37,11),Color("23132590"))
+		draw_set_transform(Vector2(870,430),-0.28)
+		_draw_poly([Vector2(-10,-5),Vector2(4,-8),Vector2(11,-3),Vector2(6,7),Vector2(-8,6)],Color("D2C0B4"))
+		_ellipse(Rect2(-8,-4,14,9),Color("8D2E47"))
+		draw_line(Vector2(-9,-5),Vector2(4,-7),CREAM,2)
+		draw_line(Vector2(4,-7),Vector2(0,5),Color("5C2644A0"),2)
+		draw_circle(Vector2(-12,5),1.6,Color("942D44"))
+		draw_rect(Rect2(7,3,14,5),CREAM)
+		draw_rect(Rect2(9,4,4,3),Color("A5575E"))
+		draw_circle(Vector2(21,5),6,Color("897177"))
+		draw_circle(Vector2(21,3),6,CREAM)
+		draw_circle(Vector2(21,3),2,Color("786371"))
+		draw_set_transform(Vector2.ZERO)
+	if restless:
+		for p in [Vector2(530,208),Vector2(548,231)]:
+			draw_set_transform(p,0.5 if p.y>210 else 0.0)
+			draw_circle(Vector2(1,2),6,Color("160E24AA"))
+			_draw_poly([Vector2(-5,-3),Vector2(0,-6),Vector2(6,-2),Vector2(4,4),Vector2(-3,6)],Color("BCABA1"))
+			draw_line(Vector2(-4,-3),Vector2(2,1),CREAM,2)
+			draw_line(Vector2(2,1),Vector2(4,-2),Color("876978"),2)
+		draw_set_transform(Vector2(611,215),0.29)
+		_ellipse(Rect2(3,0,26,10),Color("27111ECD"))
+		draw_circle(Vector2(30,7),1.7,Color("2A1721"))
+		draw_arc(Vector2(-2,-5),4,PI,TAU,8,CREAM,2)
+		draw_rect(Rect2(-9,-5,14,12),Color("8F696C"))
+		draw_rect(Rect2(-9,-5,14,7),Color("D3A998"))
+		draw_rect(Rect2(-9,-4,13,2),CREAM)
+		_ellipse(Rect2(1,-5,8,12),CREAM)
+		_ellipse(Rect2(3,-3,5,8),Color("502636"))
+		draw_set_transform(Vector2.ZERO)
 	if destination>=3:
 		for sheet in [Rect2(552,401,42,28),Rect2(603,407,45,25),Rect2(681,394,38,29)]:
 			draw_rect(sheet,Color("16111F",0.48)); draw_rect(sheet.grow(-3),Color("D5C2B6"))
@@ -247,6 +287,10 @@ func _draw_progression() -> void:
 			draw_rect(Rect2(550+i*28,103,25,3),tint)
 
 func _draw_effects() -> void:
+	if restless and GameState.prefs.lights:
+		var intensity := 0.035 if _phone_tick%11 in [1,3,8] else 0.13
+		for i in 5:
+			_effects.draw_circle(Vector2(607,148),12+i*13,Color("FFAE68",intensity*0.52))
 	_effects.draw_circle(Vector2(933,236),3,PINK if _phone_tick%2==0 else MINT)
 	if interaction_zone=="": return
 	var target: Vector2 = OBJECTS[interaction_zone].get_center()
@@ -258,6 +302,13 @@ func _draw_rin() -> void:
 	var palette: Array = RunData.LOOKS[hero_look]
 	draw_set_transform(hero_position,hero_facing.angle())
 	Ink.person(self,"hero",Color(palette[1]),Color(palette[2]),"fists",_step,hero_motion.length(),0,0,0,0)
+	if injured:
+		var elbow := Vector2(7-3*hero_motion.length()*sin(_step),16)
+		var wrist := Vector2(12,10).rotated(0.21)
+		draw_line(elbow-Vector2(2,0),wrist,Color("8D7175"),9)
+		draw_line(elbow-Vector2(2,1),wrist,CREAM,7)
+		draw_line(elbow+Vector2(-1,-3),elbow+Vector2(1,2),Color("C6AA9F"),1)
+		draw_circle(elbow+Vector2(1,-1),1.7,Color("942D44"))
 	draw_set_transform(Vector2.ZERO)
 
 func _cassette_recorder(center: Vector2) -> void:

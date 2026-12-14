@@ -22,6 +22,13 @@ func verify() -> void:
 	old.set_value("pink","next_perk","")
 	check(old.save(path)==OK,"create old format")
 	var r := Run.new(path)
+	check(r.fail_streak==0 and not r.lost_wager,"legacy failure defaults")
+	r.wager_live = true
+	r.record_failure()
+	r = Run.new(path)
+	r.record_failure()
+	r = Run.new(path)
+	check(r.fail_streak==2 and r.lost_wager,"failed wager survives subsequent attempts")
 	check(not r.save_failed and r.wallet==11030 and r.chapter==1 and r.completed(1) and r.next_stop()==2,"legacy progress")
 	check(r.record==4255 and r.best_rank=="A" and r.best_times[0]==0 and r.pages()==0,"legacy score")
 	r.found(0)
@@ -64,6 +71,8 @@ func verify() -> void:
 		r.clear_stage()
 		r.finish()
 		last_wallet = r.wallet
+		var saved := Run.new(path)
+		check(saved.fail_streak==0 and not saved.lost_wager,"victory clears failure history")
 		r.finish()
 		check(r.wallet==last_wallet and r.wager_return==600 and r.offers.size()==3 and r.best_rank=="S","post-win award once %d"%n)
 		check(r.pages()==2*n and r.full_archive()==(n==6) and r.visits==n-1,"archive progression")

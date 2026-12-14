@@ -8,6 +8,7 @@ signal damaged
 signal player_died
 
 const Ink := preload("res://scripts/entities/character_ink.gd")
+const ClueNote := preload("res://scripts/entities/clue_note.gd")
 const MAX_HP := 2
 const INVULN_DURATION := 0.28
 const MOVE_SPEED := 282.0
@@ -166,9 +167,10 @@ func _physics_process(delta: float) -> void:
 	if _windup>0:
 		_windup = maxf(0,_windup-delta)
 		if _windup==0:
-			_perform_attack(data,true)
+			# A contextual strike with a gun equipped must not fire it or spend ammo.
+			_perform_attack(LevelData.WEAPONS.fists if data.type=="gun" else data,true)
 	else:
-		if data.type=="melee" and Input.is_action_just_pressed("strong") and _attack_cooldown<=0.0:
+		if Input.is_action_just_pressed("strong") and _attack_cooldown<=0.0 and (data.type=="melee" or _near_panel() or _locked_stash()):
 			_windup = 0.105 if run.look=="biker" else 0.15
 		elif Input.is_action_pressed("attack") and not _pressed and _attack_cooldown<=0.0:
 			_pressed = weapon_id!="smg"
@@ -189,8 +191,15 @@ func _ray(a: Vector2,b: Vector2,mask: int) -> Dictionary:
 	if a.is_equal_approx(b):
 		return {}
 	var q := PhysicsRayQueryParameters2D.create(a,b,mask)
+	q.collide_with_areas = (mask & ClueNote.LOCK_LAYER)!=0
 	q.hit_from_inside = true
 	return get_world_2d().direct_space_state.intersect_ray(q)
+
+func aim_mask() -> int:
+	var mask := 1 | 4 | 8 | 32
+	if _world._stash and not _world._stash.unlocked:
+		mask |= ClueNote.LOCK_LAYER
+	return mask
 
 func _update_laser() -> void:
 	_laser_end = Vector2.ZERO
@@ -198,14 +207,14 @@ func _update_laser() -> void:
 	if data.type!="gun":
 		return
 	var end := global_position+Vector2.from_angle(rotation)*float(data.range)
-	var hit := _ray(global_position,end,1|4|8|32)
+	var hit := _ray(global_position,end,aim_mask())
 	_laser_end = to_local(hit.get("position",end))
 	_laser_color = AIM_FREE
 	if hit:
 		var body: Node = hit.collider
 		if body.is_in_group("enemies"):
 			_laser_color = AIM_FOE
-		elif body.has_method("shatter"):
+		elif body.has_method("shatter") or body==_world._stash or (body.is_in_group("shortcuts") and body.accepts_shot(weapon_id,_laser_end.length())):
 			_laser_color = AIM_GLASS
 
 func shock_amount() -> float:
@@ -249,11 +258,35 @@ func _in_arc(p: Vector2,dir: Vector2,reach: float,half: float) -> bool:
 	var v := p-global_position
 	return v.length()<=reach and (v.length()<22 or absf(v.angle_to(dir))<=half)
 
+func _locked_stash(reach:=58.0) -> Node2D:
+	var stash = _world._stash
+	if stash and not stash.unlocked and position.distance_to(stash.position)<=reach and _ray(position,stash.position,SOLID).is_empty():
+		return stash
+	return null
+
+func _near_panel(reach:=60.0) -> Node2D:
+	for panel in _world._shortcuts:
+		if panel.broken:
+			continue
+		var p: Vector2 = position.clamp(panel.bounds.position,panel.bounds.end)
+		if position.distance_to(p)<=reach and _ray(position,p+position.direction_to(p)*2,SOLID).get("collider")==panel:
+			return panel
+	return null
+
 func _perform_melee_hit(data: Dictionary,dir: Vector2,strong:=false) -> void:
 	var reach := float(data.range)+(12.0 if strong else 0.0)
 	var half := deg_to_rad(float(data.arc_deg)*0.5)
 	var dmg := int(data.damage)+(1 if strong else 0)
 	var contact := false
+	if strong:
+		var panel := _near_panel(reach)
+		if panel and _in_arc(position.clamp(panel.bounds.position,panel.bounds.end),dir,reach,half):
+			panel.breach(dir)
+			contact = true
+		var stash := _locked_stash(reach)
+		if stash and _in_arc(stash.position,dir,reach,half):
+			stash.unlock(true)
+			contact = true
 	for guest in _world._civilians:
 		if guest.collision_layer and _in_arc(guest.global_position,dir,reach+10,half) and _ray(global_position,guest.global_position,SOLID).is_empty():
 			guest.struck(dir)
@@ -335,6 +368,10 @@ func _perform_interact() -> void:
 		return
 	var clue := _find_nearest_clue(58)
 	if clue and (_can_read() or not _find_nearest_pickup(54)):
+		if not clue.unlocked:
+			if not _world.has_stash_code:
+				return
+			clue.unlock()
 		if not _can_read():
 			hint("Рядом противник. Осмотри улику после схватки.",1.35)
 			return
@@ -412,9 +449,18 @@ func _update_highlights() -> void:
 	elif downed:
 		prompt_changed.emit(key+"Добить")
 	elif clue:
-		prompt_changed.emit(key+"Осмотреть улику" if _can_read() else "Рядом противник. Здесь опасно читать.")
+		if not clue.unlocked:
+			if _world.has_stash_code:
+				prompt_changed.emit("[%s] Открыть тайник кодом"%("A" if _pad_aim else GameState.prefs.label("interact")))
+			else:
+				var force := "LB" if _pad_aim else GameState.prefs.label("strong")
+				prompt_changed.emit("Тайник заперт · Код у цели · Взлом [%s] или выстрел"%force)
+		else:
+			prompt_changed.emit(key+"Осмотреть улику" if _can_read() else "Рядом противник. Здесь опасно читать.")
 	elif pickup:
 		prompt_changed.emit(key+pickup.get_display_label())
+	elif _near_panel():
+		prompt_changed.emit("[%s] Пробить обход"%("LB" if _pad_aim else GameState.prefs.label("strong")))
 	else:
 		var door := _nearest_door()
 		prompt_changed.emit(key+("Закрыть дверь" if door._is_open else "Открыть дверь") if door else "")

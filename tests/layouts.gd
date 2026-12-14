@@ -11,10 +11,21 @@ func _initialize() -> void:
 	quit(int(issues!=0))
 
 func verify(s: Dictionary) -> void:
+	var shortcuts: Array = s.get("shortcuts",[])
+	var stashes := 0
+	for note in s.clues:
+		if note.is_stash:
+			stashes += 1
+	if stashes!=int(s.index>0) or (s.index>0 and shortcuts.size() not in [1,2]) or (s.index==0 and shortcuts):
+		print("FAIL ",s.code," unexpected stash or shortcut count")
+		issues += 1
+	if s.index>0:
+		verify_gates(s)
 	var blocks: Array = s.walls.duplicate()
 	for prop in s.props:
 		blocks.append(prop.rect)
 	blocks.append_array(s.glass_walls)
+	blocks.append_array(shortcuts)
 	for door in s.doors:
 		var dim := Vector2(12,door.length) if door.vertical else Vector2(door.length,12)
 		blocks.append(Rect2(door.pos-Vector2(6,0) if door.vertical else door.pos-Vector2(0,6),dim))
@@ -54,7 +65,7 @@ func verify(s: Dictionary) -> void:
 			points.append([p,15,"enemy %d"%who])
 		who += 1
 	for e in s.weapons+s.clues:
-		points.append([e.pos,6,e.id])
+		points.append([e.pos,19 if e.get("is_stash",false) else 6,e.id])
 	for p in s.goals+s.tapes+s.panels+s.get("terminals",[]):
 		points.append([p,9,"objective"])
 	for p in points:
@@ -64,3 +75,31 @@ func verify(s: Dictionary) -> void:
 			if limit.distance_to(p[0])<p[1]:
 				print("FAIL ",s.code," ",p[2]," at ",p[0]," intersects ",area)
 				issues += 1
+
+# Give the player every breakable opening. Only permanent walls and locked gates
+# should keep the final area unreachable until the objectives are complete.
+func verify_gates(s: Dictionary) -> void:
+	const STEP := 8.0
+	var grid := AStarGrid2D.new()
+	grid.region = Rect2i(Vector2i.ZERO,Vector2i((s.bounds/STEP).ceil()))
+	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	grid.update()
+	var solids: Array = s.walls.duplicate()
+	for index in s.gates:
+		var d: Dictionary = s.doors[index]
+		var span := Vector2.DOWN if d.vertical else Vector2.RIGHT
+		solids.append(Rect2(d.pos,span*d.length).grow(6))
+	for wall in solids:
+		var a := Vector2i((wall.grow(13).position/STEP).ceil()).max(Vector2i.ZERO)
+		var b := Vector2i((wall.grow(13).end/STEP).floor()).min(grid.region.end-Vector2i.ONE)
+		grid.fill_solid_region(Rect2i(a,b-a+Vector2i.ONE))
+	var start := Vector2i((s.player_spawn/STEP).round())
+	var boss := Vector2i((s.enemies[-1].pos/STEP).round())
+	if grid.is_point_solid(start) or grid.is_point_solid(boss) or not grid.get_id_path(start,boss).is_empty():
+		print("FAIL ",s.code," boss reachable before unlock or invalid start/goal")
+		issues += 1
+	for panel in s.shortcuts:
+		var cell := Vector2i((panel.get_center()/STEP).round())
+		if grid.get_id_path(start,cell).is_empty():
+			print("FAIL ",s.code," shortcut inside locked area ",panel)
+			issues += 1

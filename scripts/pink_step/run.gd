@@ -46,6 +46,8 @@ var rescue_used := false
 var paid_mix := 0
 var wager_armed := false
 var wager_live := false
+var fail_streak := 0
+var lost_wager := false
 var wager_return := 0
 var tier := 0
 var repeat_style := 0
@@ -219,6 +221,8 @@ func _init(path: String = PROFILE) -> void:
 		save_failed = true
 		return
 	wallet = maxi(0, int(profile.get_value("pink", "wallet", 0)))
+	fail_streak = maxi(0,int(profile.get_value("pink","fail_streak",0)))
+	lost_wager = bool(profile.get_value("pink","lost_wager",false))
 	record = maxi(0, int(profile.get_value("pink", "score", 0)))
 	best_rank = str(profile.get_value("pink", "rank", ""))
 
@@ -252,11 +256,20 @@ func _init(path: String = PROFILE) -> void:
 	if saved in PERKS:
 		next_perk = saved
 
+func record_failure() -> void:
+	if settled:
+		return
+	fail_streak += 1
+	lost_wager = lost_wager or wager_live
+	_save()
+
 func _save() -> void:
 	if save_path.is_empty() or save_failed:
 		return
 	var profile := ConfigFile.new()
 	profile.set_value("pink","mix",mix)
+	profile.set_value("pink","fail_streak",fail_streak)
+	profile.set_value("pink","lost_wager",lost_wager)
 	profile.set_value("pink","trophies",trophies)
 	profile.set_value("pink","demo",saved_demo)
 	profile.set_value("pink","recording",recording)
@@ -454,6 +467,8 @@ func job_complete() -> bool:
 func finish() -> void:
 	if settled:
 		return
+	fail_streak = 0
+	lost_wager = false
 	tier = job_level(job)
 	settled = true
 	visits += 1

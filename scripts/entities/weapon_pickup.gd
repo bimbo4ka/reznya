@@ -67,7 +67,11 @@ func _physics_process(delta: float) -> void:
 			throw_velocity *= 0.6
 			continue
 		global_position = hit.position-dir*6
-		if collider.has_meta("door_root"):
+		if thrown_by_player and weapon_id in ["mic_stand","bottle"] and collider.has_method("breach"):
+			collider.breach(dir)
+			_stop_throw()
+			return
+		elif collider.has_meta("door_root"):
 			collider.get_meta("door_root").kick_open(dir,thrown_by_player,true)
 		elif collider.has_method("apply_knockdown") and thrown_by_player:
 			if weapon_id=="mirror_shard" or ("vinyl" in GameState.run.perks and collider.enemy_type=="bouncer" and not collider.boss):

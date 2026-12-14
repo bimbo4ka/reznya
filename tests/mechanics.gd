@@ -39,8 +39,8 @@ func point(pos: Vector2) -> void:
 	mouse.relative = Vector2(2,1)
 	root.push_input(mouse,true)
 
-func reset() -> void:
-	state.start_level(0)
+func reset(level:=0) -> void:
+	state.start_level(level)
 	await scene_changed
 	await frame(6)
 	world = current_scene
@@ -72,6 +72,8 @@ func begin() -> void:
 	await katana_pickup()
 	await crowd_and_posts()
 	await squad_behavior()
+	await hidden_passages()
+	await evidence_lock()
 	await audio_drain()
 	print("PASS " if failures==0 else "FAIL ",checks," checks, P restart, shift, inertia, wound, doors, perception, ammo, props, glass, finishers, clue safety")
 	quit(int(failures!=0))
@@ -493,6 +495,94 @@ func squad_behavior() -> void:
 	scout._move_along_nav(140,1.0/60)
 	shooter._move_along_nav(140,1.0/60)
 	check(scout._yield_time==0.25 and shooter._yield_time==0,"trailing guard yields at doorway")
+
+func hidden_passages() -> void:
+	await reset(2)
+	var panel = world._shortcuts[0]
+	var center: Vector2 = panel.position
+	var guard = world._enemies[0]
+	guard.position = center+Vector2.DOWN*62
+	hero.position = center+Vector2.UP*55
+	world.begin_combat()
+	await frame(3)
+	hero._update_highlights()
+	check(panel.collision_layer==1 and not guard._has_line_of_sight_to(hero.position),"closed panel blocks sight")
+	check("Пробить обход" in world._hud._prompt,"panel prompt")
+	var pickup = world.spawn_weapon_pickup("bottle",hero.position)
+	hero._update_highlights()
+	check(pickup.highlighted and "Пробить обход" not in world._hud._prompt,"pickup before panel")
+	pickup.queue_free()
+	hero._perform_melee_hit(DATA.WEAPONS.fists,Vector2.DOWN,false)
+	world.fire_gun_ray(center+Vector2.UP*140,Vector2.DOWN,DATA.WEAPONS.shotgun,true)
+	check(not panel.broken,"light attack and distant shot leave boards intact")
+	hero.weapon_id = "pistol"
+	hero.ammo = 2
+	hero._pad_aim = true
+	hero._stick = Vector2.DOWN
+	Input.action_press("strong")
+	await frame(2)
+	Input.action_release("strong")
+	await frame(24)
+	check(panel.broken and guard._has_line_of_sight_to(hero.position),"F opens line of sight")
+	check(hero.ammo==2 and hero.weapon_id=="pistol" and "Пробить обход" not in world._hud._prompt,"F keeps loadout and clears prompt")
+	var door = world._doors[0]
+	door.kick_open(Vector2.RIGHT,false)
+	await frame(24)
+	var map: RID = world._nav_region.get_navigation_map()
+	check(NavigationServer2D.map_get_closest_point(map,center).distance_to(center)<1,"open door does not restore panel")
+	await reset(2)
+	panel = world._shortcuts[0]
+	check(not panel.broken and panel.collision_layer==1,"new attempt restores boards")
+	world.spawn_thrown_weapon("pistol",center+Vector2.UP*65,Vector2.DOWN)
+	await frame(8)
+	check(not panel.broken,"light throw leaves boards intact")
+	world.spawn_thrown_weapon("bottle",center+Vector2.UP*65,Vector2.DOWN)
+	await frame(8)
+	check(panel.broken,"heavy throw breaches")
+
+func evidence_lock() -> void:
+	await reset(2)
+	world.begin_combat()
+	hero.set_physics_process(false)
+	var stash = world._stash
+	hero.position = stash.position-Vector2.RIGHT*48
+	hero.rotation = 0
+	hero.weapon_id = "pistol"
+	hero._update_laser()
+	hero._update_highlights()
+	check(hero._laser_color==hero.AIM_GLASS and hero._laser_end.x<40,"aim stops on lock")
+	check("Тайник заперт" in world._hud._prompt,"locked hint")
+	hero._perform_interact()
+	check(not paused and not stash.unlocked and stash.collect().is_empty() and world.run.clues==0,"E cannot bypass lock")
+	var listener = world._enemies[0]
+	listener.position = stash.position+Vector2.UP*74
+	listener.state = listener.State.PATROL
+	world._boss._die(Vector2.RIGHT)
+	hero._update_highlights()
+	check(world.has_stash_code and "код от тайника" in world._hud._toast and "Открыть тайник кодом" in world._hud._prompt,"boss grants code")
+	hero._perform_interact()
+	check(paused and stash.collected and stash.unlocked and world.run.clues==1 and world._hud._clue_open,"one interaction unlocks and reads")
+	check(listener.state==listener.State.PATROL and stash.collect().is_empty(),"silent code and no duplicate page")
+	world._hud.close_clue_modal()
+	await reset(2)
+	world.begin_combat()
+	hero.set_physics_process(false)
+	stash = world._stash
+	hero.position = stash.position-Vector2.RIGHT*48
+	listener = world._enemies[0]
+	listener.position = stash.position+Vector2.UP*74
+	check(not world.has_stash_code and not stash.unlocked,"attempt starts locked")
+	hero._perform_melee_hit(DATA.WEAPONS.fists,Vector2.RIGHT,false)
+	check(not stash.unlocked,"weak hit leaves lock intact")
+	hero._perform_melee_hit(DATA.WEAPONS.fists,Vector2.RIGHT,true)
+	check(stash.unlocked and not stash.collected and not world._sparks.is_empty() and listener.state==listener.State.INVESTIGATE,"forced lock makes noise but does not collect")
+	listener.state = listener.State.ATTACK
+	hero._perform_interact()
+	check(not paused and not stash.collected,"no reading in combat after forced entry")
+	listener.state = listener.State.PATROL
+	hero._perform_interact()
+	check(paused and stash.collected and world.run.clues==1,"forced stash readable once safe")
+	world._hud.close_clue_modal()
 
 func audio_drain() -> void:
 	audio.stop_music()

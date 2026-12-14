@@ -423,6 +423,10 @@ func _map_readout() -> void:
 	ui.bar(1065,561,48,3,Mint)
 	for wall in _radar_walls:
 		ui.draw_rect(wall,Color("73647C"))
+	for panel in _world._shortcuts:
+		if not panel.broken:
+			var start := _radar(panel.bounds.position)
+			ui.draw_rect(Rect2(start,_radar(panel.bounds.end)-start),Color("73647C"))
 	for door in _world._gates:
 		ui.draw_circle(_radar(door.get_frame_center()),3.7,Hot if door.locked else Mint)
 	for guard in _world._enemies:

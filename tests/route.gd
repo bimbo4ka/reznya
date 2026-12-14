@@ -243,6 +243,8 @@ func results() -> void:
 	var r = state.run
 	if hold==1:
 		var card: Dictionary = game._hud._card
+		if r.fail_streak or r.lost_wager or (chapter>1 and not game.has_stash_code):
+			failed = "missing code or failure state after victory"
 		if not paused or not r.settled or r.kills!=game._total_enemies or r.clues!=2 or not game._exit_active or card.time!=proof_time or card.peak!=game._max_combo or card.score!=r.score() or card.rank!=r.rank_letter() or not game._hud._scorecard_overlay.visible or r.offers.size()!=3:
 			failed = "scorecard mismatch "+str(card)
 		if mix and r.paid_mix<=0:
@@ -276,6 +278,8 @@ func mark(bounds: Rect2) -> void:
 
 func refresh_map() -> void:
 	var stamp := ""
+	for panel in get_nodes_in_group("shortcuts"):
+		stamp += "." if panel.broken else "#"
 	for d in game._doors:
 		stamp += "x" if d.locked else ("o" if d._is_open and d._swing_timer<=0 else "-")
 	if doors==stamp:
@@ -290,6 +294,9 @@ func refresh_map() -> void:
 	flow.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	flow.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	flow.update()
+	for panel in get_nodes_in_group("shortcuts"):
+		if not panel.broken:
+			mark(panel.bounds)
 	for r in game._level_data.walls:
 		mark(r)
 	for prop in game._level_data.props:

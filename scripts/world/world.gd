@@ -6,6 +6,8 @@ const WEAPON_SCENE := preload("res://scenes/entities/weapon_pickup.tscn")
 const DOOR_SCENE := preload("res://scenes/entities/door.tscn")
 const CLUE_SCENE := preload("res://scenes/entities/clue_note.tscn")
 const Glass := preload("res://scripts/entities/glass_wall.gd")
+const BreakablePanel := preload("res://scripts/entities/shortcut_wall.gd")
+const ClueNote := preload("res://scripts/entities/clue_note.gd")
 const Decals := preload("res://scripts/world/decal_layer.gd")
 const Decor := preload("res://scripts/world/venue_art.gd")
 const PaintCache := preload("res://scripts/world/paint_cache.gd")
@@ -36,6 +38,9 @@ const CIVILIAN := preload("res://scenes/entities/civilian.tscn")
 var _civilians: Array[CharacterBody2D] = []
 var _doors: Array[Node2D] = []
 var _gates: Array[Node2D] = []
+var has_stash_code := false
+var _stash: ClueNote
+var _shortcuts: Array[BreakablePanel] = []
 var _total_enemies := 0
 var _alive_enemies := 0
 var _total_clues := 0
@@ -137,8 +142,13 @@ func _build_level() -> void:
 	nav_poly.parsed_collision_mask = 1 | 64
 	nav_poly.add_outline(PackedVector2Array([Vector2.ZERO,Vector2(_bounds.x,0),_bounds,Vector2(0,_bounds.y)]))
 	NavigationServer2D.parse_source_geometry_data(nav_poly,_static_nav,_nav_region)
-	NavigationServer2D.bake_from_source_geometry_data(nav_poly,_static_nav)
 	_nav_region.navigation_polygon = nav_poly
+	for rect in _level_data.get("shortcuts",[]):
+		var panel := BreakablePanel.new()
+		panel.setup(rect,self)
+		_map.add_child(panel)
+		_shortcuts.append(panel)
+	_update_passages()
 	for rect in _level_data.glass_walls:
 		var pane := Glass.new()
 		pane.setup(rect,self)
@@ -172,7 +182,9 @@ func _build_level() -> void:
 		note.position = c.pos
 		note.z_index = 2
 		_map.add_child(note)
-		note.setup(c)
+		note.setup(c,self)
+		if note.is_stash:
+			_stash = note
 	_player = PLAYER_SCENE.instantiate()
 	_player.position = _level_data.player_spawn
 	_player.setup(self)
@@ -182,6 +194,7 @@ func _build_level() -> void:
 	_player.damaged.connect(_hud.flash_damage)
 	_player.prompt_changed.connect(_hud.set_prompt)
 	_player.clue_inspected.connect(_on_clue_inspected)
+	_player.player_died.connect(run.record_failure,CONNECT_ONE_SHOT)
 	_player.player_died.connect(_hud.show_death)
 	_spawn_cast()
 	_fx_layer = Node2D.new()
@@ -200,6 +213,10 @@ func _update_passages() -> void:
 		return
 	var geometry := NavigationMeshSourceGeometryData2D.new()
 	geometry.merge(_static_nav)
+	for panel in _shortcuts:
+		if not panel.broken:
+			var r := panel.bounds
+			geometry.add_obstruction_outline(PackedVector2Array([r.position,Vector2(r.end.x,r.position.y),r.end,Vector2(r.position.x,r.end.y)]))
 	for door in _doors:
 		if door._is_open:
 			geometry.add_obstruction_outline(door.open_leaf_outline())
@@ -492,7 +509,7 @@ func fire_gun_ray(muzzle: Vector2,dir: Vector2,w_data: Dictionary,from_player: b
 	var pellets: int = w_data.get("pellets",1)
 	var spread := deg_to_rad(float(w_data.get("spread_deg",3)))
 	var max_range: float = w_data.range
-	var target_mask := 1 | 8 | 32 | ((4 | 128) if from_player else 2)
+	var target_mask: int = (_player.aim_mask() | 128) if from_player else (1 | 8 | 32 | 2)
 	_shells.append(_decal_layer.launch_casing(muzzle,dir))
 	_explosion = maxf(_explosion,1.0 if pellets>1 else 0.58 if from_player else 0.25)
 	for i in pellets:
@@ -504,6 +521,7 @@ func fire_gun_ray(muzzle: Vector2,dir: Vector2,w_data: Dictionary,from_player: b
 		# The visible flash is pushed forward, the collision query is not.
 		while true:
 			var q := PhysicsRayQueryParameters2D.create(muzzle,end_pos,target_mask,excluded)
+			q.collide_with_areas = (target_mask & ClueNote.LOCK_LAYER)!=0
 			q.hit_from_inside = true
 			var hit := space().intersect_ray(q)
 			if hit.is_empty():
@@ -517,7 +535,11 @@ func fire_gun_ray(muzzle: Vector2,dir: Vector2,w_data: Dictionary,from_player: b
 				excluded.append(hit["rid"])
 				collider.shatter(p_dir)
 				continue
-			if from_player and collider.has_method("take_hit"):
+			if collider==_stash:
+				_stash.unlock(true)
+			elif from_player and collider is BreakablePanel and collider.accepts_shot(w_data.id,muzzle.distance_to(hit.position)):
+				collider.breach(p_dir)
+			elif from_player and collider.has_method("take_hit"):
 				var killed: bool = collider.take_hit(w_data.damage,p_dir,false,"gun")
 				if killed:
 					register_combo_kill("gun")
@@ -811,7 +833,9 @@ func _on_enemy_died(enemy: Node2D) -> void:
 		_hud.show_curator_toast("Тревога! Охрана бежит из зала и гримёрки.",2.6)
 		warn_crowd(enemy.position,2400.0)
 		_studio_response(enemy.position)
+	var found_code := enemy==_boss and _stash!=null and not _stash.unlocked
 	if enemy==_boss:
+		has_stash_code = _stash!=null
 		_pulse = 0.0
 		_echo = false
 		run.papers = _alarm!=0
@@ -828,10 +852,12 @@ func _on_enemy_died(enemy: Node2D) -> void:
 			surrender = true
 			_player.lay_down()
 			AudioSynth.play_sfx("tile",0,-4)
-			_hud.show_curator_toast("Снизу слышны шаги. Вернись к выходу.",4.0)
+			_hud.show_curator_toast("Найден код от тайника. Снизу слышны шаги." if found_code else "Снизу слышны шаги. Вернись к выходу.",4.0)
 		else:
 			AudioSynth.play_sfx("stage_clear")
-			_hud.show_curator_toast("Тишина. Проверь улики и вернись к выходу.",4.0)
+			_hud.show_curator_toast("Найден код от тайника. Проверь улики и вернись к выходу." if found_code else "Тишина. Проверь улики и вернись к выходу.",4.0)
+	elif found_code:
+		_hud.show_curator_toast("Найден код от тайника",2.4)
 
 func _on_clue_inspected(data: Dictionary) -> void:
 	_found_clues = 0

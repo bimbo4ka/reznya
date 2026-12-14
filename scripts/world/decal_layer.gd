@@ -58,7 +58,7 @@ func add_blood_splatter(pos: Vector2,dir: Vector2,amount: int=18,pool_radius: fl
 		_splatters.append({"pos":end,"r":wide,"stretch":axis*_rng.randf_range(2,18),"color":color})
 	_stamp()
 
-func add_glass_shards(center: Vector2,rect_size: Vector2,dir: Vector2) -> void:
+func add_glass_shards(center: Vector2,rect_size: Vector2,dir: Vector2,wood:=false) -> void:
 	var axis := Vector2.RIGHT if rect_size.x>rect_size.y else Vector2.DOWN
 	var extent := maxf(rect_size.x,rect_size.y)
 	var count := clampi(ceili(extent*0.47),25,93)
@@ -70,7 +70,9 @@ func add_glass_shards(center: Vector2,rect_size: Vector2,dir: Vector2) -> void:
 		var spot := _floor_limit(start,start+v)
 		var tip := Vector2.from_angle(_rng.randf()*TAU)*_rng.randf_range(3,13)
 		var color := Color("7DCBDDAD") if i%3 else Color("F0F8FFF0")
-		_glass_shards.append({"pos":spot,"tip":tip,"color":color})
+		if wood:
+			color = Color("AC785E") if i%3 else Color("644453")
+		_glass_shards.append({"pos":spot,"tip":tip,"color":color,"edge":Color("E2B789A0") if wood else Color("B9F4FD91")})
 	_stamp()
 
 func launch_casing(pos: Vector2,dir: Vector2) -> Dictionary:
@@ -118,7 +120,7 @@ func _draw() -> void:
 		var v: Vector2 = shard.tip
 		var p: Vector2 = shard.pos
 		draw_colored_polygon(PackedVector2Array([p,p+v,p+v.orthogonal()*0.39]),shard.color)
-		draw_line(p,p+v,Color("B9F4FD91"),1.6)
+		draw_line(p,p+v,shard.edge,1.6)
 	for pool in _fresh:
 		draw_circle(pool.pos,pool.radius,Color("76091B"))
 		for side in pool.fringe:

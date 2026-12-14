@@ -84,11 +84,12 @@ func _open(id: String) -> void:
 		if _blockers.is_empty():
 			for rect in ApartmentRoom.EXTERIOR_COLLISIONS + ApartmentRoom.PARTITION_COLLISIONS + ApartmentRoom.FURNITURE_COLLISIONS:
 				_blockers.append(rect.grow(13))
-		_room.enter(destination,run.look)
+		_room.enter(destination,run.look,run.fail_streak,run.lost_wager)
 		AudioSynth.play_music("apartment")
 	else:
 		($ApartmentLayer/Pixels as SubViewport).render_target_update_mode = SubViewport.UPDATE_DISABLED
-		if page=="menu": AudioSynth.play_music("lobby")
+		if page=="menu" and intro_delay==0:
+			AudioSynth.play_music("lobby")
 	message_time = 0
 	changed(run.chapter-1 if page=="chapters" else 0)
 	grid = page=="chapters"
@@ -275,12 +276,22 @@ func _flat() -> void:
 	text("ЗАКАЗ · "+Run.JOBS[run.job][0],1098,94,11,PINK,-1,FACE,152)
 	text("ПАРИ · "+("$300 → $600" if run.wager_armed else "ВЫКЛ"),1098,117,11,GOLD,-1,FACE,152)
 	text(Campaign.title(destination),1098,146,11,MILK,-1,FACE,152)
-	var prompt := "[E] "+_zone_label(_apartment_zone)+_zone_detail(_apartment_zone) if _apartment_zone!="" else "WASD / СТИК — ХОДИТЬ     ·     1–4 — БЫСТРЫЙ ВЫБОР"
-	if _in_sister_room:
-		prompt = "Комната сестры. Здесь всё как в тот день, когда она ушла на последнюю репетицию."
-	slab(20,645,804,44,Color("100D20E8")); text(prompt,38,674,13,MINT if _in_sister_room else GOLD if _apartment_zone!="" else MUTED,-1,FACE,765)
+	slab(20,645,804,44,Color("100D20E8"))
+	text(_home_prompt(),38,674,13,MINT if _in_sister_room else GOLD if _apartment_zone!="" else MUTED,-1,FACE,765)
 	button("chapters","ГЛАВЫ  [TAB]",1082,624,184,34,false,PINK,12)
 	button("menu","МЕНЮ  [ESC]",1082,670,184,34,false,MINT,12)
+
+func _home_prompt() -> String:
+	if _in_sister_room:
+		return "Комната сестры. Здесь всё как в тот день, когда она ушла на последнюю репетицию."
+	if _apartment_zone!="":
+		return "[E] "+_zone_label(_apartment_zone)+_zone_detail(_apartment_zone)
+	if run.lost_wager:
+		return "Ставка сгорела. [04] не любит промахов. Придётся отыграться."
+	if run.fail_streak>=3:
+		return "Опять сбилась на восьмом счёте. Даже дома руки дрожат."
+	return "WASD / СТИК — ХОДИТЬ     ·     1–4 — БЫСТРЫЙ ВЫБОР"
+
 func _move_apartment(delta: float) -> void:
 	var motion := Input.get_vector("move_left","move_right","move_up","move_down")
 	_apartment_motion = Vector2.ZERO
@@ -354,9 +365,9 @@ func _help() -> void:
 		text(bindings[i][1],570,y,20,MILK,1,FACE,234)
 		bar(84,y+13,487,1,BORDER)
 	var actions := [
-		["01    СЛУЖЕБНЫЙ ВХОД","За дверью начинается бой. Подбери предмет. Разгонись, чтобы выбить дверь и сбить тех, кто за ней."],
+		["01    СЛУЖЕБНЫЙ ВХОД","Разгонись, чтобы открыть дверь и сбить охрану. Сильным ударом можно проломить треснувшие доски."],
 		["02    ДЕРЖИ РИТМ","Чередуй приёмы в серии. За восемь делений включай кураж. Очки за цели удвоятся."],
-		["03    СЛЕДИ ЗА КАРТОЙ","Розовые точки — охрана, жёлтые — улики. После зачистки вернись к мятной отметке у входа."],
+		["03    СЛЕДИ ЗА КАРТОЙ","Розовым отмечена охрана, жёлтым — улики. Код от сейфа у босса. Шумный взлом привлечёт охрану. Выход отмечен мятным."],
 		["04    ЕЩЁ ДУБЛЬ","Только после победы можно выбрать перк. Открой телефон в квартире для контрактов и пари."]]
 	for i in actions.size():
 		var y := 156+i*116

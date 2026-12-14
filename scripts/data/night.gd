@@ -15,7 +15,7 @@ func _init(w: int,h: int,hall: int,colors: Array) -> void:
 		"bounds":Vector2(w,h+5)*CELL+Vector2.ONE*24,
 		"palette":{"floor_a":Color(colors[2]),"floor_b":Color(colors[2]).lightened(0.05),"wall":Color("14111F"),"wall_trim":Color(colors[0]),"neon":Color(colors[1])},
 		"safe":rect(hall,h,10,5),"player_spawn":p(hall+2.55,h+2.55),"exit_rect":rect(hall+0.36,h+1.26,2.73,2.65),
-		"enemies":[],"glass_walls":[],"doors":[],"props":[],"gates":[],"weapons":[],
+		"enemies":[],"shortcuts":[],"glass_walls":[],"doors":[],"props":[],"gates":[],"weapons":[],
 		"walls":[],"rooms":[[rect(hall,h,10,5),"СЛУЖЕБНЫЙ",0,Color("302939")]]
 	}
 	horizontal(0,0,w,[])
@@ -52,6 +52,8 @@ func _split(vertical_wall: bool,fixed: float,start: float,end: float,ports: Arra
 		var b := roundf(CELL*float(gap[1]))
 		if a>last:
 			data.walls.append(Rect2(origin+axis*last-across*12,axis*(a-last)+across*24))
+		if gap[2]=="shortcut":
+			data.shortcuts.append(Rect2(origin+axis*a-across*12,axis*(b-a)+across*24))
 		if gap[2]=="glass":
 			data.glass_walls.append(Rect2(origin+axis*a-across*6,axis*(b-a)+across*12))
 		if gap[2] in ["door","gate"]:
@@ -83,7 +85,7 @@ static func aurelia() -> Dictionary:
 		v.vertical(x,0,34,[[4.4,7.6,"gate"],[14,17.17,"glass"],[20.15,22.98,""],[29.9,33,"door"]])
 	for x in [0,32]:
 		v.horizontal(12,x,x+12,[[x+4,x+7.3,"door"]])
-		v.horizontal(24,x,x+12,[[x+4.56,x+7.6,"door"]])
+		v.horizontal(24,x,x+12,[[x+4.56,x+7.6,"door"],[x+8.6,x+10.9,"shortcut"]])
 	v.horizontal(12,12,32,[[20.1,23.9,"gate"]])
 	v.horizontal(29,12,32,[[13.61,17.16,""],[20.4,23.6,"glass"],[27.4,30.4,"door"]])
 	for x in [16.67,27.27]:
@@ -155,7 +157,7 @@ static func prism() -> Dictionary:
 	v.horizontal(24,0,14,[[2.65,5.5,""],[9.1,12.28,"door"]])
 	for z in [11,21]:
 		v.horizontal(z,14,26,[[16,18.92,"door"],[21.4,24.4,"glass"]])
-		v.horizontal(z,35,47,[[38.65,42.1,"door"]])
+		v.horizontal(z,35,47,[[38.65,42.1,"door"],[44,46.25,"shortcut"]])
 	for y in [3.1,10.3,21.48,28.1]:
 		v.prop(30.6,y,1.23,1.23,"КОЛОННА")
 	v.prop(40.81,15.43,5.45,1.2,"СЕРВЕР")
@@ -218,7 +220,7 @@ static func crown() -> Dictionary:
 	for x in [12,36]:
 		v.vertical(x,0,35,[[3.55,6.55,"door"],[14.67,18.15,"gate"],[27.1,30.28,"door"]])
 	for x in [0,36]:
-		v.horizontal(12,x,x+12,[[x+4.21,x+7.44,"door"]])
+		v.horizontal(12,x,x+12,[[x+4.21,x+7.44,"door"],[x+8.6,x+10.9,"shortcut"]])
 		v.horizontal(25,x,x+12,[[x+4.09,x+7.62,"glass"]])
 	v.horizontal(8,12,36,[[22.16,25.85,"gate"]])
 	v.horizontal(23,12,36,[[22.01,25.98,"gate"]])

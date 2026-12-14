@@ -185,6 +185,7 @@ static func get_levels() -> Array:
 		s.clues = Campaign.notes(i+1)
 		for k in s.clues.size():
 			s.clues[k].pos = s.note_pos[k]
+			s.clues[k].is_stash = i>0 and k==(1 if i==1 else 0)
 		s.erase("note_pos")
 		s.civilians = []
 		for pair in _crowd(i):
@@ -323,6 +324,7 @@ static func _build_level_02() -> Dictionary:
 		},
 		"player_spawn": Vector2(110, 720),
 		"exit_rect": Rect2(44, 660, 120, 150),
+		"shortcuts": [Rect2(320,324,24,64)],
 		"safe": Rect2(24,524,298,313), "gates": [3,4], "last_group": 5, "boss_hp": 6,
 		"goals": [Vector2(1045,331),Vector2(1290,206)],
 		"rooms": [[Rect2(24,524,296,312),"СЛУЖЕБНЫЙ",0],[Rect2(24,24,296,476),"ГАРДЕРОБ",1],
@@ -339,7 +341,7 @@ static func _build_level_02() -> Dictionary:
 			Rect2(224, 500, 96, 24),
 			# Vertical x=320 with doorways (224..304, 634..714)
 			Rect2(320, 24, 24, 200),
-			Rect2(320, 304, 24, 330),
+			Rect2(320,304,24,20), Rect2(320,388,24,246),
 			Rect2(320, 714, 24, 122),
 			# Bar counters & DJ booth
 			Rect2(500, 200, 220, 36),
@@ -421,6 +423,7 @@ static func _build_level_03() -> Dictionary:
 		},
 		"player_spawn": Vector2(110, 450),
 		"exit_rect": Rect2(44, 380, 110, 150),
+		"shortcuts": [Rect2(704,300,80,24)],
 		"safe": Rect2(24,24,317,853), "gates": [7,8], "last_group": 5, "boss_hp": 6,
 		"goals": [Vector2(1106,292),Vector2(1349,209)],
 		"rooms": [[Rect2(24,24,316,852),"ОХРАНА",0],[Rect2(364,24,656,276),"ОТДЕЛ КАДРОВ",5],
@@ -441,7 +444,7 @@ static func _build_level_03() -> Dictionary:
 			Rect2(340, 740, 24, 136),
 			# Top corridor y=300 with doorways (564..644, 844..924)
 			Rect2(364, 300, 200, 24),
-			Rect2(644, 300, 200, 24),
+			Rect2(644,300,60,24), Rect2(784,300,60,24),
 			Rect2(924, 300, 96, 24),
 			# Bottom archive y=600 with doorways (524..604, 824..904)
 			Rect2(364, 600, 160, 24),
@@ -553,6 +556,8 @@ static func _insert_gallery(s: Dictionary, seam: float, locks_right: bool) -> vo
 		s.player_spawn += offset
 	for prop in s.props:
 		prop.rect = _expand_rect(prop.rect,seam)
+	for i in s.get("shortcuts",[]).size():
+		s.shortcuts[i] = _expand_rect(s.shortcuts[i],seam)
 	for i in s.glass_walls.size():
 		var pane: Rect2 = s.glass_walls[i]
 		if pane.get_center().x > seam or (locks_right and pane.get_center().x == seam):
