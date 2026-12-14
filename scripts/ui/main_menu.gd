@@ -23,7 +23,8 @@ var _apartment_message_time := 0.0
 @onready var _room: ApartmentRoom = $ApartmentLayer/Pixels/Room
 var _mono := false
 var _blockers: Array[Rect2] = []
-const ZONES := {"closet":Vector2(372,474),"phone":Vector2(916,256),"journal":Vector2(646,216),"play":Vector2(644,536)}
+const ZONES := {"closet":Vector2(368,428),"phone":Vector2(916,256),"journal":Vector2(646,216),"play":Vector2(644,536)}
+var _in_sister_room := false
 var _apartment_facing := Vector2.DOWN
 var _apartment_motion := Vector2.ZERO
 var _phone_was_near := false
@@ -46,7 +47,7 @@ func _process(delta: float) -> void:
 		intro_delay -= 1
 		if intro_delay==0:
 			AudioSynth.play_music("apartment" if page=="home" else "lobby")
-			AudioSynth.set_muffled(false)
+			AudioSynth.set_muffled(_in_sister_room)
 	time += delta
 	if message_time>0:
 		message_time = maxf(0,message_time-delta)
@@ -77,6 +78,7 @@ func _open(id: String) -> void:
 	if id=="home" and page=="menu" and run.chapter!=destination:
 		run.choose(destination)
 	page = id
+	_sync_sister_room()
 	_layer.visible = page=="home"
 	if page=="home":
 		if _blockers.is_empty():
@@ -92,6 +94,13 @@ func _open(id: String) -> void:
 	grid = page=="chapters"
 	if page=="settings":
 		GameState.prefs.hint = ""
+
+func _sync_sister_room() -> void:
+	var inside := page=="home" and _apartment_pos.x<276
+	if inside!=_in_sister_room:
+		_in_sister_room = inside
+		AudioSynth.set_muffled(inside)
+		queue_redraw()
 
 func _say(s: String) -> void:
 	message = s
@@ -257,17 +266,19 @@ func _flat() -> void:
 	text("КВАРТИРА РИН   //   ДО ГЛАВЫ %02d"%destination,22,42,16,MINT,-1,PIXEL)
 	if _apartment_message_time>0:
 		slab(320,16,600,38,Color("100D20E8")); text(_apartment_message,620,41,14,PINK,0,FACE,560)
-	if _apartment_zone!="":
-		buttons[_apartment_zone] = _zone_rect(_apartment_zone)
+	for id in ZONES:
+		buttons[id] = _zone_rect(id)
 	# HUD stays outside the centered apartment viewport.
 	slab(1082,18,184,144,Color("100D20F2")); bar(1082,18,184,2,MINT)
 	text("$%d"%run.wallet,1098,46,18,GOLD)
 	text("ОБРАЗ · "+Run.LOOKS[run.look][0],1098,71,11,MINT,-1,FACE,152)
 	text("ЗАКАЗ · "+Run.JOBS[run.job][0],1098,94,11,PINK,-1,FACE,152)
 	text("ПАРИ · "+("$300 → $600" if run.wager_armed else "ВЫКЛ"),1098,117,11,GOLD,-1,FACE,152)
-	text("%02d / %s"%[destination,Campaign.title(destination)],1098,146,11,MILK,-1,FACE,152)
+	text(Campaign.title(destination),1098,146,11,MILK,-1,FACE,152)
 	var prompt := "[E] "+_zone_label(_apartment_zone)+_zone_detail(_apartment_zone) if _apartment_zone!="" else "WASD / СТИК — ХОДИТЬ     ·     1–4 — БЫСТРЫЙ ВЫБОР"
-	slab(20,645,804,44,Color("100D20E8")); text(prompt,38,674,13,GOLD if _apartment_zone!="" else MUTED,-1,FACE,765)
+	if _in_sister_room:
+		prompt = "Комната сестры. Здесь всё как в тот день, когда она ушла на последнюю репетицию."
+	slab(20,645,804,44,Color("100D20E8")); text(prompt,38,674,13,MINT if _in_sister_room else GOLD if _apartment_zone!="" else MUTED,-1,FACE,765)
 	button("chapters","ГЛАВЫ  [TAB]",1082,624,184,34,false,PINK,12)
 	button("menu","МЕНЮ  [ESC]",1082,670,184,34,false,MINT,12)
 func _move_apartment(delta: float) -> void:
@@ -289,6 +300,7 @@ func _move_apartment(delta: float) -> void:
 	if start==_apartment_pos:
 		return
 	_apartment_motion = motion
+	_sync_sister_room()
 	var previous := _apartment_zone
 	_apartment_zone = ""
 	for id in ZONES:
@@ -302,7 +314,7 @@ func _move_apartment(delta: float) -> void:
 	_phone_was_near = _apartment_zone=="phone"
 
 func _apartment_blocked(p: Vector2) -> bool:
-	if p.x<224 or p.x>1016 or p.y<116 or p.y>548: return true
+	if p.x<94 or p.x>1016 or p.y<116 or p.y>548: return true
 	for obstacle in _blockers:
 		if obstacle.has_point(p): return true
 	return false
@@ -323,7 +335,7 @@ func _zone_detail(id: String) -> String:
 	return ""
 
 func _zone_rect(id: String) -> Rect2:
-	return {"closet":Rect2(224,434,132,98),"phone":Rect2(944,214,72,84),"journal":Rect2(548,118,196,66),"play":Rect2(602,514,84,68)}.get(id,Rect2())
+	return {"closet":ApartmentRoom.FURNITURE_COLLISIONS[4],"phone":Rect2(944,214,72,84),"journal":Rect2(548,118,196,66),"play":Rect2(600,506,88,76)}.get(id,Rect2())
 
 func _help() -> void:
 	var cfg := GameState.prefs

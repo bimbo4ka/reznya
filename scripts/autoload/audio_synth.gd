@@ -201,9 +201,18 @@ func sync_beats(fallback: float,bpm: float) -> float:
 	var measured := maxf(0.0,seconds*bpm/60.0)
 	return fallback+wrapf(measured-fallback,-64.0,64.0)
 
+var _room_fade: Tween
+
 func set_muffled(active: bool) -> void:
 	_muted_room = active
-	_music_player.volume_db = (-20.0 if active else -10.0)+_music_gain
+	var target := (-20.0 if active else -10.0)+_music_gain
+	if _room_fade and _room_fade.is_valid():
+		_room_fade.kill()
+	if _current_track=="apartment" and _music_player.playing:
+		_room_fade = create_tween()
+		_room_fade.tween_property(_music_player,"volume_db",target,0.55).set_trans(Tween.TRANS_SINE)
+	else:
+		_music_player.volume_db = target
 
 func stop_music() -> void:
 	_beat_player.stop()

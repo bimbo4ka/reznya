@@ -58,6 +58,54 @@ func is_page(id: String) -> void:
 	check(current_scene.get("page")==id,"expected "+id+" actual "+str(current_scene.get("page")))
 	await shot(id)
 
+func walk_to(p: Vector2) -> void:
+	var menu = current_scene
+	var diff: Vector2 = p-menu._apartment_pos
+	var axis := ("move_left" if diff.x<0 else "move_right") if absf(diff.x)>0.1 else ("move_up" if diff.y<0 else "move_down")
+	Input.action_press(axis)
+	menu._move_apartment(diff.length()/250.0)
+	Input.action_release(axis)
+	check(menu._apartment_pos.distance_to(p)<0.1,"walk to "+str(p))
+
+func apartment_walk() -> void:
+	var menu = current_scene
+	check(menu._room.get_viewport().size==Vector2i(1280,720),"native apartment viewport")
+	for p in [Vector2(500,396),Vector2(500,274),Vector2(170,274)]:
+		walk_to(p)
+	check(audio._muted_room and menu._interact_apartment()=="","quiet room without action")
+	await wait_frames()
+	await shot("sister")
+	await press(KEY_E)
+	await is_page("home")
+	walk_to(Vector2(500,274))
+	check(not audio._muted_room,"restore apartment ambience")
+	walk_to(Vector2(500,420))
+	walk_to(Vector2(368,420))
+	check(menu._apartment_zone=="closet","wardrobe approach")
+	await press(KEY_E)
+	await is_page("closet")
+	await press(KEY_ESCAPE)
+	walk_to(Vector2(500,420))
+	walk_to(Vector2(500,246))
+	walk_to(Vector2(646,246))
+	check(menu._apartment_zone=="journal","desk approach")
+	await click("journal")
+	await is_page("journal")
+	await press(KEY_ESCAPE)
+	walk_to(Vector2(912,246))
+	check(menu._apartment_zone=="phone","phone approach")
+	await click("phone")
+	await is_page("phone")
+	await press(KEY_ESCAPE)
+	walk_to(Vector2(774,246))
+	walk_to(Vector2(774,478))
+	walk_to(Vector2(556,478))
+	check(menu._apartment_blocked(Vector2(556,525)) and menu._hit(Vector2(556,525))=="" and menu._apartment_zone=="","solid decorative cabinet")
+	walk_to(Vector2(644,478))
+	walk_to(Vector2(644,538))
+	check(menu._apartment_zone=="play" and menu._hit(Vector2(644,565))=="play","exit approach")
+	walk_to(Vector2(644,396))
+
 func start() -> void:
 	state = root.get_node("GameState")
 	audio = root.get_node("AudioSynth")
@@ -109,6 +157,7 @@ func start() -> void:
 	state.go_to_main_menu("home")
 	await wait_frames(8)
 	await is_page("home")
+	await apartment_walk()
 	await press(KEY_1)
 	await is_page("closet")
 	await click("wear_sport")
