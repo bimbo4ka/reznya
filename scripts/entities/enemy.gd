@@ -20,6 +20,15 @@ var _patrol_idx := 0
 var _base_angle := 0.0
 var _look_t := 0.0
 var _called := false
+var _watch_time := 0.0
+var _watch_angle := 0.0
+var _scan_time := 0.0
+var _scan_angle := 0.0
+var _yield_time := 0.0
+var _yield_cooldown := 0.0
+var _sidestep := 0.0
+var _retreat_cooldown := 0.0
+var _side := 1.0
 var _target_pos := Vector2.ZERO
 var _state_timer := 0.0
 var _reaction_timer := 0.0
@@ -100,6 +109,9 @@ func _physics_process(delta: float) -> void:
 	if state==State.DEAD or sleeping or not _world or not GameState.run.entered or not is_instance_valid(_player) or _player.is_dead:
 		return
 	_move_pending = false
+	_yield_time = maxf(0,_yield_time-delta)
+	_retreat_cooldown = maxf(0,_retreat_cooldown-delta)
+	_yield_cooldown = maxf(0,_yield_cooldown-delta)
 	_hit_flash = maxf(0,_hit_flash-delta)
 	_alert_timer = maxf(0,_alert_timer-delta)
 	_swing_visual_timer = maxf(0,_swing_visual_timer-delta)
@@ -123,6 +135,7 @@ func _physics_process(delta: float) -> void:
 			if _downed_timer<=0:
 				remove_from_group("fallen_guards")
 				state = State.SEARCH
+				_scan_time = 0
 				_state_timer = 3.0
 				_alert("?",0.8)
 				_nav_agent.target_position = _target_pos
@@ -131,21 +144,27 @@ func _physics_process(delta: float) -> void:
 		if enemy_type=="sponsor" and not panicked and _isolated():
 			panic()
 		if state!=State.ATTACK:
+			var investigating := state==State.INVESTIGATE
 			state = State.ATTACK
+			_watch_time = 0
+			_sidestep = 0
 			if not _called:
 				_called = true
 				_alert_allies()
 			_reaction_timer = float(_stats.reaction_time)
+			if investigating:
+				_reaction_timer += 0.15+0.017*((get_index()*7)%11)
 			_alert("!",0.71)
 			AudioSynth.play_sfx("alert",0.06,-8.0)
 		_target_pos = _player.global_position
 	elif state==State.ATTACK:
 		state = State.SEARCH
+		_scan_time = 0
 		_state_timer = 4.0
 		_warn = 0.0
 		_alert("?",0.78)
 		_nav_agent.target_position = _target_pos
-	if state==State.PATROL:
+	if state==State.PATROL and _watch_time<=0:
 		_check_for_bodies()
 	match state:
 		State.PATROL: _process_patrol(delta)
@@ -161,15 +180,34 @@ func _alert(icon: String,seconds: float) -> void:
 func _alert_allies() -> void:
 	_world.warn_crowd(global_position,340.0)
 	if GameState.run.chapter==1:
-		for ally in _world._enemies:
-			if ally!=self:
-				ally.hear_noise(global_position,340.0)
+		_world.dispatch_noise(global_position,340.0)
+
+func can_watch_noise(pos: Vector2,radius: float) -> bool:
+	if not _has_line_of_sight_to(pos):
+		radius *= 0.45
+		if GameState.run.chapter==5:
+			radius *= 0.38
+	return position.distance_squared_to(pos)<=radius*radius
+
+func watch(pos: Vector2,duration: float) -> void:
+	_watch_angle = position.angle_to_point(pos)
+	_watch_time = duration
+	_alert("?",0.65)
 
 func _process_patrol(delta: float) -> void:
+	if _watch_time>0:
+		_watch_time -= delta
+		velocity = Vector2.ZERO
+		rotation = lerp_angle(rotation,_watch_angle,1-exp(-delta*6))
+		return
 	if patrol_points.size()<=1:
+		if position.distance_to(patrol_points[0])>20:
+			_target(patrol_points[0])
+			_move_along_nav(_stats.patrol_speed,delta)
+			return
 		velocity = Vector2.ZERO
 		_look_t += delta
-		rotation = _base_angle+sin(_look_t)*0.6
+		rotation = lerp_angle(rotation,_base_angle+sin(_look_t)*0.6,1-exp(-delta*6))
 		return
 	var wp := patrol_points[_patrol_idx]
 	if global_position.distance_to(wp)<19.0:
@@ -180,17 +218,44 @@ func _process_patrol(delta: float) -> void:
 
 func _process_search(delta: float) -> void:
 	_state_timer -= delta
-	if global_position.distance_to(_target_pos)>24.0 and not _nav_agent.is_navigation_finished():
+	if _scan_time==0 and _state_timer>0 and global_position.distance_to(_target_pos)>24.0 and not _nav_agent.is_navigation_finished():
 		_move_along_nav(_stats.speed*(0.94 if state==State.SEARCH else 0.74),delta)
-	else:
-		velocity = Vector2.ZERO
-		rotation += delta*2.57
-	if _state_timer<=0.0:
+		return
+	velocity = Vector2.ZERO
+	if _scan_time==0:
+		_scan_angle = rotation
+	_scan_time += delta
+	rotation = _scan_angle+sin(_scan_time*TAU/3.0)*0.95
+	if _scan_time>=3.0:
 		state = State.PATROL
 
 func _target(p: Vector2) -> void:
 	if _nav_agent.target_position.distance_squared_to(p)>14*14:
 		_nav_agent.target_position = p
+
+func _ally_ahead(axis: Vector2,distance: float) -> bool:
+	for ally in _world._enemies:
+		if ally==self or ally.sleeping or ally.state in [State.DEAD,State.DOWNED]:
+			continue
+		var offset: Vector2 = ally.position-position
+		var along := offset.dot(axis)
+		if along>0 and along<distance and absf(offset.cross(axis))<17:
+			return true
+	return false
+
+func _step_aside(dir: Vector2,back: bool,delta: float) -> void:
+	if _sidestep<=0:
+		_side = 1 if get_index()%2 else -1
+		_sidestep = 0.26
+	_sidestep -= delta
+	for attempt in 2:
+		var goal := position+dir.orthogonal()*_side*60-dir*(72 if back else 0)
+		if _clear_contact(goal):
+			_target(goal)
+			_move_along_nav(167,delta,false)
+			return
+		_side *= -1
+	velocity = Vector2.ZERO
 
 func _process_attack(delta: float) -> void:
 	var diff := _player.global_position-global_position
@@ -210,6 +275,10 @@ func _process_attack(delta: float) -> void:
 			_locked = diff.normalized()
 		rotation = _locked.angle()
 		velocity = Vector2.ZERO
+		if gun and _ally_ahead(_locked,dist):
+			_warn = 0
+			_step_aside(diff.normalized(),false,delta)
+			return
 		if _warn==0:
 			if gun:
 				_fire_gun(data,_locked)
@@ -221,10 +290,23 @@ func _process_attack(delta: float) -> void:
 		_reaction_timer -= delta
 		velocity = velocity.move_toward(Vector2.ZERO,950.0*delta)
 		return
+	var axis := diff.normalized()
+	var retreat := gun and dist<115 and _retreat_cooldown<=0
+	if retreat:
+		_retreat_cooldown = 0.95
+	if gun and (retreat or _sidestep>0 or _ally_ahead(axis,dist) or (dist<190 and _attack_cooldown>0)):
+		_step_aside(axis,dist<190,delta)
+		return
 	var blocked := not gun and not _clear_contact(_player.global_position)
-	var preferred := 245.0 if gun else float(data.range)*0.85
+	var preferred := 210.0+get_index()%4*20 if gun else float(data.range)*0.85
 	if (dist>preferred or blocked) and not (panicked and _state_timer>0):
-		_target(_player.global_position)
+		var goal := _player.global_position
+		if not gun and dist>90 and dist<320:
+			var wide := enemy_type=="hunter" and (blocked or _ally_ahead(axis,dist))
+			var flank := axis.orthogonal()*(1 if get_index()%2 else -1)*(78 if wide else 34)
+			if _clear_contact(goal+flank):
+				goal += flank
+		_target(goal)
 		var speed := float(_stats.speed)*(0.76 if gun else 1.0)
 		if weapon_id=="fists":
 			speed = maxf(speed,231)
@@ -242,11 +324,28 @@ func _process_attack(delta: float) -> void:
 		rotation = diff.angle()
 
 func _move_along_nav(spd: float,delta: float,turn_to_vel: bool=true) -> void:
+	if _yield_time>0:
+		velocity = Vector2.ZERO
+		return
 	var dir := Vector2.ZERO
 	if not _nav_agent.is_navigation_finished():
 		dir = global_position.direction_to(_nav_agent.get_next_path_position())
 	elif state==State.ATTACK:
 		dir = global_position.direction_to(_target_pos)
+	if _yield_cooldown<=0:
+		for door in _world._doors:
+			if position.distance_squared_to(door.get_frame_center())>64*64:
+				continue
+			for other in _world._enemies:
+				if other==self or other.sleeping or other.state in [State.DEAD,State.DOWNED]:
+					continue
+				var offset: Vector2 = other.position-position
+				if offset.length_squared()<42*42 and offset.dot(dir)>0 and position.distance_to(_target_pos)>other.position.distance_to(other._target_pos)+2:
+					_yield_time = 0.25
+					_yield_cooldown = 0.68
+					velocity = Vector2.ZERO
+					return
+			break
 	_move_pending = true
 	_turn_to_vel = turn_to_vel
 	var desired := dir*spd if dir!=Vector2.ZERO else velocity.move_toward(Vector2.ZERO,delta*1050)
@@ -330,7 +429,7 @@ func _check_for_bodies() -> void:
 			continue
 		if global_position.distance_squared_to(other.global_position)<240*240 and _has_line_of_sight_to(other.global_position):
 			_memory[other.get_instance_id()] = true
-			hear_noise(other.global_position,300.0)
+			watch(other.global_position,2.5)
 			return
 
 func hear_noise(noise_pos: Vector2,radius: float) -> void:
@@ -347,6 +446,8 @@ func hear_noise(noise_pos: Vector2,radius: float) -> void:
 		investigate(noise_pos)
 
 func investigate(noise_pos: Vector2) -> void:
+	_scan_time = 0
+	_watch_time = 0
 	state = State.INVESTIGATE
 	_target_pos = noise_pos
 	_state_timer = 4.0

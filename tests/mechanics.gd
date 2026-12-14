@@ -71,6 +71,7 @@ func begin() -> void:
 	await last_round()
 	await katana_pickup()
 	await crowd_and_posts()
+	await squad_behavior()
 	await audio_drain()
 	print("PASS " if failures==0 else "FAIL ",checks," checks, P restart, shift, inertia, wound, doors, perception, ammo, props, glass, finishers, clue safety")
 	quit(int(failures!=0))
@@ -402,9 +403,22 @@ func crowd_and_posts() -> void:
 		check(e.sleeping and not e.visible and e.collision_layer==0,"reserve hidden before alarm")
 	hero.position = world._enemies[1].position
 	guard._die(Vector2.RIGHT)
+	world.emit_noise(guard.position,1000)
+	var responders := []
+	var nearest_post := INF
 	for e in world._enemies.slice(1,world._total_enemies-world._level_data.last_group):
-		check(e.visible and e.collision_layer==4 and e.state==guard.State.INVESTIGATE,"wave investigates")
+		check(e.visible and e.collision_layer==4 and not e.sleeping,"wave awake")
+		if e.state==guard.State.INVESTIGATE:
+			responders.append(e)
+		else:
+			check(e._watch_time>0,"hold entrance")
+			nearest_post = minf(nearest_post,e.position.distance_to(guard.position))
 		check(e.position.distance_to(hero.position)>=240,"no wave spawn beside Rin")
+	check(responders.size()==2,"only two responders")
+	if responders.size()==2:
+		check(responders[0]._ai_boot_delay!=responders[1]._ai_boot_delay,"staggered response")
+		for unit in responders:
+			check(unit.position.distance_to(guard.position)<=nearest_post,"nearest guards respond")
 	check(guest.state==guest.State.PANIC,"alarm reaches guests")
 	check(world._boss.sleeping and world._boss.state==guard.State.PATROL,"locked office stays idle")
 	await frame(110)
@@ -426,6 +440,59 @@ func crowd_and_posts() -> void:
 	for e in world._enemies.slice(1,world._total_enemies-world._level_data.last_group):
 		e._die(Vector2.RIGHT)
 	check(world._final_open and not world._boss.sleeping and world._boss.visible and world._boss.collision_layer==4,"manager appears after wave")
+
+func squad_behavior() -> void:
+	await reset()
+	world.begin_combat()
+	hero.set_physics_process(false)
+	for i in 7:
+		var unit = world._enemies[i]
+		world._reserve(unit)
+		unit.position = Lane+Vector2.RIGHT*(310-40*i)
+	world.emit_noise(Lane,400)
+	var goals := {}
+	for i in 7:
+		var unit = world._enemies[i]
+		if i>=4:
+			check(unit.state==unit.State.INVESTIGATE,"nearest three investigate")
+			goals[unit._nav_agent.target_position] = true
+		else:
+			check(unit.state==unit.State.PATROL and (unit._watch_time>0)==(i>0),"next three watch")
+	check(goals.size()==3,"distinct investigation goals")
+	var shooter = world._enemies[6]
+	hero.position = Lane+Vector2.RIGHT*280
+	shooter.state = shooter.State.ATTACK
+	shooter._locked = Vector2.RIGHT
+	shooter._warn = 0.01
+	var ammo = shooter._ammo
+	shooter._process_attack(0.02)
+	check(shooter._warn==0 and shooter._ammo==ammo and shooter._sidestep>0,"ally interrupts aimed shot")
+	for i in range(1,6):
+		world._enemies[i].state = shooter.State.DOWNED
+	check(not shooter._ally_ahead(Vector2.RIGHT,210),"ignore downed and distant allies")
+	hero.position = shooter.position+Vector2.RIGHT*84
+	shooter._sidestep = 0
+	shooter._attack_cooldown = 0
+	shooter._process_attack(0.02)
+	check(shooter._sidestep>0 and shooter._nav_agent.target_position.x<shooter.position.x,"retreat before close shot")
+	var scout = world._enemies[0]
+	scout.investigate(scout.position)
+	var base = scout.rotation
+	var sweep := 0.0
+	for tick in 181:
+		scout._process_search(1.0/60)
+		sweep = maxf(sweep,absf(angle_difference(base,scout.rotation)))
+	check(sweep>0.94 and sweep<=0.96,"bounded search")
+	check(scout.state==scout.State.PATROL,"search ends")
+	var doorway: Vector2 = world._doors[2].get_frame_center()
+	scout.position = doorway+Vector2.UP*58
+	shooter.position = doorway+Vector2.UP*24
+	var beyond := doorway+Vector2.DOWN*90
+	scout.investigate(beyond)
+	shooter.investigate(beyond)
+	scout._move_along_nav(140,1.0/60)
+	shooter._move_along_nav(140,1.0/60)
+	check(scout._yield_time==0.25 and shooter._yield_time==0,"trailing guard yields at doorway")
 
 func audio_drain() -> void:
 	audio.stop_music()

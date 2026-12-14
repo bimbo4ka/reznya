@@ -58,6 +58,7 @@ var _rng := RandomNumberGenerator.new()
 var _final_open := false
 var _boss: CharacterBody2D
 var _alarm := -1.0
+var _studio_delay := 0.0
 var _phase := 0
 var _pulse := 0.0
 var _pulse_start := 1.0
@@ -284,6 +285,7 @@ func _ray(a: Vector2,b: Vector2,mask: int) -> Dictionary:
 	return space().intersect_ray(q)
 
 func _physics_process(delta: float) -> void:
+	_studio_delay = maxf(0,_studio_delay-delta)
 	if _parts:
 		_update_parts(delta)
 	if _shells:
@@ -402,8 +404,53 @@ func emit_noise(pos: Vector2,radius: float) -> void:
 		radius *= 1.45
 	if run.chapter==2 and _in_hall(pos):
 		radius *= 0.28 if on_beat() else 0.57
+	dispatch_noise(pos,radius)
+
+func _nearer(a: Node2D,b: Node2D,source: Vector2) -> bool:
+	return a.position.distance_squared_to(source)<b.position.distance_squared_to(source)
+
+func dispatch_noise(pos: Vector2,radius: float) -> void:
+	# The triggering hit and its sound can arrive in the same physics tick.
+	if _studio_delay>0:
+		return
+	var candidates := []
 	for e in _enemies:
-		e.hear_noise(pos,radius)
+		if not e.sleeping and e.state in [e.State.PATROL,e.State.SEARCH,e.State.INVESTIGATE] and e.position.distance_squared_to(pos)<=radius*radius:
+			candidates.append(e)
+	candidates.sort_custom(_nearer.bind(pos))
+	var sent := 0
+	var watching := 0
+	for e in candidates:
+		if sent<3:
+			# Test hearing against the sound itself, then offset only the destination.
+			e.hear_noise(pos,radius)
+			if e.state==e.State.INVESTIGATE and e._target_pos==pos:
+				var offset := Vector2.from_angle(sent*TAU/3)*31
+				if _ray(pos,pos+offset,1|8|32|64).is_empty():
+					e._target_pos = pos+offset
+					e._target(e._target_pos)
+				sent += 1
+		elif e.state==e.State.PATROL and e.can_watch_noise(pos,radius):
+			e.watch(pos,2.8)
+			watching += 1
+			if watching==3:
+				break
+
+func _studio_response(source: Vector2) -> void:
+	var wave := _enemies.slice(1,_total_enemies-int(_level_data.last_group))
+	for unit in wave:
+		_reserve(unit)
+	wave.sort_custom(_nearer.bind(source))
+	_studio_delay = 0.85
+	for i in wave.size():
+		var unit = wave[i]
+		if i<2:
+			unit.investigate(source+Vector2(0,-29 if i==0 else 29))
+			unit._ai_boot_delay = 0.32 if i==0 else 0.76
+		else:
+			var room: Rect2 = _level_data.rooms[3][0]
+			var door = _doors[3] if room.has_point(unit.position) else _doors[0 if unit.position.y<400 else 1]
+			unit.watch(door.get_frame_center(),4.0)
 
 func spawn_blood(pos: Vector2,dir: Vector2,amount:=18,pool_r:=16.0) -> void:
 	_decal_layer.add_blood_splatter(pos,dir,amount,pool_r)
@@ -606,6 +653,7 @@ func _reserve(guard: CharacterBody2D) -> void:
 		for post: Vector2 in _level_data.reserve_posts:
 			if post.distance_to(_player.position)>=240 and not _enemies.any(func(e): return e.position.distance_to(post)<36):
 				guard.position = post
+				guard.patrol_points[0] = post
 				break
 	elif guard.patrol_points.size()>1 and guard.global_position.distance_to(_player.global_position)<54.0:
 		guard.position = guard.patrol_points[1]
@@ -614,10 +662,8 @@ func _reserve(guard: CharacterBody2D) -> void:
 	guard.collision_layer = 4
 	guard._nav_agent.avoidance_enabled = true
 	if run.chapter==1:
-		guard.hear_noise(_player.global_position,2400.0)
-		# The building alarm reaches even the far side of the dressing room.
-		if guard.state==guard.State.PATROL:
-			guard.investigate(_player.global_position)
+		if _final_open:
+			guard.watch(_player.position,3.0)
 		return
 	guard._stagger = 0.53
 	guard.hear_noise(_player.global_position,2400.0)
@@ -764,8 +810,7 @@ func _on_enemy_died(enemy: Node2D) -> void:
 		AudioSynth.play_sfx("alert")
 		_hud.show_curator_toast("Тревога! Охрана бежит из зала и гримёрки.",2.6)
 		warn_crowd(enemy.position,2400.0)
-		for i in range(1,_total_enemies-int(_level_data.last_group)):
-			_reserve(_enemies[i])
+		_studio_response(enemy.position)
 	if enemy==_boss:
 		_pulse = 0.0
 		_echo = false
