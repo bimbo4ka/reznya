@@ -354,7 +354,7 @@ func _draw_status() -> void:
 		ui.text(hint[r.chapter-1],origin.x+164,origin.y+20,14,Gold,0)
 	if r.entered and not _world._exit_active:
 		ui.slab(20,560,248,60,Dark)
-		var title := "ВОСЕМЬ СЧЁТОВ" if not r.kills else "СМЕНЫ  %d   /   +$%d"%[r.moves,r.banked]
+		var title := "АДРЕНАЛИН" if not r.kills else "СМЕНЫ  %d   /   +$%d"%[r.moves,r.banked]
 		if r.rush>0:
 			title = "КУРАЖ   ×2     %.1f"%r.rush
 		elif r.charge==8:

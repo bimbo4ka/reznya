@@ -136,7 +136,7 @@ func failure_traces() -> void:
 		var menu = current_scene
 		check(menu.run.fail_streak==attempt and menu._room.injured and menu._room._background_node.injured,"visible bandage after reload")
 		check(menu._room.restless==(attempt>=2) and menu._room._background_node.restless==(attempt>=2),"clutter from second loss")
-		check(("восьмом" in menu._home_prompt())==(attempt==3),"thought from third loss")
+		check((menu._home_prompt()=="Опять не выдержала. Руки дрожат, но отступать некуда.")==(attempt==3),"thought from third loss")
 		await shot("loss-"+str(attempt))
 	var home = current_scene
 	home.run.lost_wager = true
@@ -246,6 +246,12 @@ func start() -> void:
 	check(current_scene.index==1,"advance")
 	await press(KEY_LEFT)
 	check(current_scene.index==0,"previous page")
+	await press(KEY_ENTER)
+	await press(KEY_ENTER)
+	check(current_scene.frames[current_scene.index][0]=="room","Rin at home before the message")
+	await shot("intro-room")
+	await press(KEY_ENTER)
+	check(current_scene.frames[current_scene.index][0]=="phone","the curator's message follows the delivery")
 	await press(KEY_ESCAPE)
 	check(current_scene.name=="World" and state.current_level_index==0,"skip intro to game")
 	await pause_hearts()
