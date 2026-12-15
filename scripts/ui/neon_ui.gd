@@ -139,14 +139,15 @@ func panel(x: float,y: float,w: float,h: float,tint:=PINK) -> void:
 	for i in 10:
 		slab(x+w-15-i*13,y,6,13,tint,4)
 
-func heart(x: int,y: int,live: bool) -> void:
-	var glyph := ["0110110","1111111","1111111","0111110","0011100","0001000"]
-	for row in 6:
-		for col in 7:
-			if glyph[row][col]=="1":
-				bar(x+col*4,y+row*4,4,4,HOT if live else BORDER)
+func heart(x: int,y: int,live: bool,unit:=4) -> void:
+	var color := HOT if live else BORDER
+	bar(x+unit,y,2*unit,unit,color)
+	bar(x+4*unit,y,2*unit,unit,color)
+	bar(x,y+unit,7*unit,2*unit,color)
+	for i in range(1,4):
+		bar(x+i*unit,y+(i+2)*unit,(7-2*i)*unit,unit,color)
 	if live:
-		bar(x+4,y+4,6,4,MILK)
+		bar(x+unit,y+unit,roundi(unit*1.5),unit,MILK)
 
 static func clock(seconds: float,exact:=false) -> String:
 	var s := "%02d:%02d"%[int(seconds)/60,int(seconds)%60]
@@ -173,11 +174,11 @@ func illustration(tag: String,r: Rect2,tint:=Color.WHITE) -> void:
 	var source := Rect2(Vector2(i%cols,i/cols)*dims,dims).grow(-3)
 	draw_texture_rect_region(texture,r,source,tint)
 
-func options() -> void:
+func options(resume_hp: int = -1) -> void:
 	var cfg := GameState.prefs
 	panel(95,30,1090,660)
 	text("НАСТРОЙКИ",145,101,42)
-	text("ЗВУК И ЭКРАН",148,152,20,MINT)
+	text("ОБЩИЕ",148,152,20,MINT)
 	text("УПРАВЛЕНИЕ",642,152,20,PINK)
 	var entries := [["music","Музыка",str(cfg.music)+"%"],["effects","Звуки",str(cfg.effects)+"%"],
 		["shake","Тряска",str(cfg.shake)+"%"],["lights","Пульсация света","Вкл" if cfg.lights else "Выкл"],
@@ -186,6 +187,21 @@ func options() -> void:
 	for i in entries.size():
 		var e: Array = entries[i]
 		button(e[0],e[1]+"    /    "+e[2],143,178+i*49,396,39,false,MINT,17)
+	slab(143,521,396,39,PANEL,8)
+	slab(143,521,4,39,HOT,8)
+	heart(164,531,true,3)
+	text("Жизни Рин",196,547,17)
+	var hearts_focused := false
+	for i in cfg.HEART_OPTIONS.size():
+		var count: int = cfg.HEART_OPTIONS[i]
+		var x := 310+i*59
+		var selected: bool = count==cfg.hearts
+		var focus := zone("hearts_"+str(count),Rect2(x,521,55,39))
+		hearts_focused = hearts_focused or focus
+		slab(x,521,52,39,HOT if selected else BORDER if focus else INK,8)
+		if focus:
+			slab(x,557,52,3,MINT,1)
+		text(str(count),x+30,548,21,INK if selected else MILK,0)
 	var j := 0
 	for id in cfg.KEYS:
 		var active: bool = cfg.capture==id
@@ -193,6 +209,11 @@ func options() -> void:
 		button("key_"+id,cfg.KEYS[id][0]+"    /    "+key,638,178+j*35,476,30,active,PINK,15)
 		j += 1
 	var hint := cfg.hint if cfg.hint else "Нажми на параметр, чтобы изменить.    Esc    /    Назад"
+	if not cfg.hint:
+		if resume_hp>=0:
+			hint = "После паузы у Рин будет %d из %d сердец. При перезапуске главы запас восстановится."%[resume_hp,cfg.hearts]
+		elif hearts_focused:
+			hint = "Выбери, сколько сердец будет у Рин в начале каждой главы."
 	text(hint,148,585,16,MUTED)
 	button("done","ГОТОВО",142,610,395,48,true)
 	button("restore","ВЕРНУТЬ КЛАВИШИ",638,610,475,47,false,PINK)
@@ -201,6 +222,8 @@ func option_click(id: String) -> void:
 	var cfg := GameState.prefs
 	if id=="restore":
 		cfg.restore_keys()
+	elif id.begins_with("hearts_"):
+		cfg.set_hearts(id.trim_prefix("hearts_").to_int())
 	elif id.begins_with("key_"):
 		cfg.capture = id.trim_prefix("key_")
 		cfg.hint = ""

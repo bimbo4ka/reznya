@@ -102,7 +102,7 @@ func _ready() -> void:
 	_hud.set_level_info(_level_data.code,_level_data.name)
 	_hud.set_enemies_remaining(_alive_enemies,_total_enemies)
 	_hud.set_clues_count(_found_clues,_total_clues)
-	_hud.set_hp(_player.hp,_player.MAX_HP)
+	_hud.set_hp(_player.hp,_player.max_hp)
 	_hud.set_weapon(_player.weapon_id,_player.ammo)
 	_hud.set_score(0)
 	_hud.show_curator_toast(_level_data.curator_intro,3.8)
@@ -115,6 +115,7 @@ func _exit_tree() -> void:
 
 func _on_pause(open: bool) -> void:
 	if not open:
+		_player.apply_health_setting()
 		_player.release_required()
 	if not _exit_active:
 		AudioSynth.set_muffled(open or not run.entered)

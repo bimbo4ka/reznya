@@ -9,7 +9,6 @@ signal player_died
 
 const Ink := preload("res://scripts/entities/character_ink.gd")
 const ClueNote := preload("res://scripts/entities/clue_note.gd")
-const MAX_HP := 2
 const INVULN_DURATION := 0.28
 const MOVE_SPEED := 282.0
 const SOLID := 1 | 8 | 32 | 64
@@ -20,8 +19,14 @@ const AIM_FREE := Color("92EFDE")
 
 var weapon_id := "fists"
 var ammo := -1
-var hp := MAX_HP
 var is_dead := false
+# Keep the damage separate from the selected capacity. Lowering it on pause
+# cannot kill Rin, and cycling it back up cannot erase earlier hits.
+@onready var max_hp: int = GameState.prefs.hearts
+var _lost_hearts := 0
+var hp: int:
+	get:
+		return health_at_capacity(max_hp)
 var _world: Node
 var _camera: Camera2D
 var _col: CollisionShape2D
@@ -74,7 +79,15 @@ func _ready() -> void:
 	_fx_rng.seed = 619
 	release_required()
 	weapon_changed.emit(weapon_id,ammo)
-	hp_changed.emit(hp,MAX_HP)
+	hp_changed.emit(hp,max_hp)
+
+func health_at_capacity(capacity: int) -> int:
+	return 0 if is_dead else maxi(1,capacity-_lost_hearts)
+
+func apply_health_setting() -> void:
+	if not is_dead and max_hp!=GameState.prefs.hearts:
+		max_hp = GameState.prefs.hearts
+		hp_changed.emit(hp,max_hp)
 
 func release_required() -> void:
 	_pressed = Input.is_action_pressed("attack")
@@ -509,17 +522,18 @@ func take_damage(amount: int, hit_dir: Vector2) -> void:
 	if is_dead or _invuln_timer>0 or _world._exit_active:
 		return
 	var r := GameState.run
-	hp = maxi(0,hp-maxi(1,amount))
-	if hp==0 and r.charge==8 and "coda" in r.perks and not r.rescue_used:
+	var damage := maxi(1,amount)
+	if damage>=hp and r.charge==8 and "coda" in r.perks and not r.rescue_used:
 		r.rescue_used = true
 		r.charge = 0
-		hp = 1
+		damage = hp-1
 		hint("Кода    /    Последний шанс")
-	hp_changed.emit(hp,MAX_HP)
 	_world.on_wound()
-	if hp<=0:
+	if damage>=hp:
 		die(hit_dir)
 		return
+	_lost_hearts += damage
+	hp_changed.emit(hp,max_hp)
 	_invuln_timer = INVULN_DURATION
 	_hit_flash = 0.12
 	_windup = 0
@@ -537,9 +551,8 @@ func take_damage(amount: int, hit_dir: Vector2) -> void:
 func die(hit_dir: Vector2) -> void:
 	if is_dead:
 		return
-	hp = 0
-	hp_changed.emit(0,MAX_HP)
 	is_dead = true
+	hp_changed.emit(0,max_hp)
 	collision_layer = 0
 	collision_mask = SOLID
 	velocity = hit_dir.normalized()*180.0

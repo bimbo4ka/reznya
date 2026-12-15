@@ -28,8 +28,8 @@ var _clue_open := false
 var _world
 var _mode := "play"
 var _level := ""
-var _health := 4
-var _capacity := 4
+var _health := 0
+var _capacity := 0
 var _alive := 0
 var _total := 0
 var _found := 0
@@ -294,8 +294,11 @@ func _draw_status() -> void:
 	var pink := Milk if r.mono else Pink
 	ui.slab(20,18,260,80,Dark)
 	ui.slab(20,97,176,4,Hot,2)
+	# Fit every preset before the chapter counter, including eight hearts.
+	var unit := 4 if _capacity<=4 else 3 if _capacity==6 else 2
+	var spacing := 38 if _capacity<=4 else 26 if _capacity==6 else 20
 	for i in _capacity:
-		ui.heart(44+i*38,31,_health>i)
+		ui.heart(44+i*spacing,43-3*unit,_health>i,unit)
 	ui.text("%02d / %02d"%[_total-_alive,_total],264,50,16,Milk,1)
 	if _world.surrender:
 		ui.text("ОРУЖИЕ НА ПОЛУ",36,83,16,mint)
@@ -463,7 +466,7 @@ func _draw_pause() -> void:
 	var c := _pause_overlay
 	c.buttons.clear()
 	if _mode=="settings":
-		c.options()
+		c.options(_world._player.health_at_capacity(GameState.prefs.hearts))
 		return
 	c.panel(372,122,536,472,Mint)
 	c.text("ПАУЗА",640,215,53,Milk,0)

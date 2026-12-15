@@ -165,7 +165,7 @@ func born() -> void:
 	game = current_scene
 	hero = game._player
 	last_count = -1
-	last_health = 2
+	last_health = state.prefs.hearts
 	proof_time = -1
 	doors = ""
 	path.clear()
@@ -178,7 +178,7 @@ func born() -> void:
 	last_proof = 0
 	pickup_target = Vector2.INF
 	pickup_tries = 0
-	if state.run.chapter!=chapter or game.run.mix!=mix or hero.hp!=2 or state.run.entered:
+	if state.run.chapter!=chapter or game.run.mix!=mix or hero.hp!=state.prefs.hearts or game._hud._health!=hero.hp or state.run.entered:
 		failed = "unexpected start %d, mode %d"%[state.run.chapter,game.run.mix]
 	if state.run.next_perk!=saved_perk:
 		failed = "missing reward before next run"

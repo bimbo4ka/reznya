@@ -61,8 +61,10 @@ func begin() -> void:
 	state.use_profile("")
 	state.prefs.source = ""
 	state.prefs.restore_keys()
+	state.prefs.set_hearts(2)
 	await reset()
 	await camera_and_restart()
+	await health_options()
 	await door_physics()
 	await doorway_detour()
 	await perception()
@@ -146,6 +148,42 @@ func camera_and_restart() -> void:
 	key(KEY_P)
 	await frame(6)
 	check(current_scene._player.hp==2 and audio._music_player.get_stream_playback()==track,"P after defeat")
+
+func health_options() -> void:
+	for count in [2,4,6,8]:
+		state.prefs.set_hearts(count)
+		await reset()
+		check(hero.max_hp==count and hero.hp==count and world._hud._capacity==count and world._hud._health==count,"spawn and HUD at %d hearts"%count)
+		for i in count:
+			hero.take_damage(1,Vector2.ZERO)
+			var left: int = count-i-1
+			check(hero.hp==left and world._hud._health==left and world._hud._capacity==count and world.run.wounds==i+1,"damage and HUD at %d/%d"%[left,count])
+			if left>0:
+				check(not hero.is_dead and world._hud._mode=="play","only the last hit ends the attempt")
+				await frame(19)
+		check(hero.is_dead and world._hud._mode=="dead" and world.run.fail_streak==1,"one defeat at %d hearts"%count)
+		key(KEY_P)
+		await frame(8)
+		check(current_scene._player.hp==count and current_scene._hud._health==count,"restore %d hearts on restart"%count)
+	await reset()
+	hero.take_damage(5,Vector2.ZERO)
+	await frame(20)
+	key(KEY_ESCAPE)
+	state.prefs.set_hearts(2)
+	key(KEY_ESCAPE)
+	check(hero.hp==1 and hero.max_hp==2 and not hero.is_dead,"lowering capacity cannot kill Rin")
+	key(KEY_ESCAPE)
+	state.prefs.set_hearts(8)
+	key(KEY_ESCAPE)
+	check(hero.hp==3 and hero.max_hp==8 and world._hud._health==3 and world.run.wounds==1,"changing capacity does not heal or add wounds")
+	world.run.perks.append("coda")
+	world.run.charge = 8
+	hero.take_damage(3,Vector2.ZERO)
+	check(hero.hp==1 and not hero.is_dead and world.run.rescue_used and world.run.charge==0,"Coda rescues once at eight hearts")
+	await frame(19)
+	hero.take_damage(1,Vector2.ZERO)
+	check(hero.is_dead and world.run.fail_streak==1,"Coda does not make Rin invulnerable")
+	state.prefs.set_hearts(6)
 
 func door_physics() -> void:
 	await reset()
@@ -341,7 +379,7 @@ func interactions() -> void:
 	hero._perform_interact()
 	check(item.is_queued_for_deletion() and hero.weapon_id=="pistol" and hero.ammo==3,"read note never blocks pickup")
 	hero.position = Lane
-	hero.hp = 3
+	hero.take_damage(3,Vector2.ZERO)
 	foe.position = Lane+Vector2.RIGHT*51
 	foe.apply_knockdown(Vector2.RIGHT)
 	# The finish line is clear, but the destination overlaps the corner.

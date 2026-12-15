@@ -11,8 +11,9 @@ func _initialize() -> void:
 	start.call_deferred()
 
 func _finalize() -> void:
-	if FileAccess.file_exists(profile):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(profile))
+	for file in [profile,profile+".settings"]:
+		if FileAccess.file_exists(file):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
 
 func check(result: bool,what: String) -> void:
 	checks += 1
@@ -40,11 +41,19 @@ func press(key: Key) -> void:
 		root.push_input(event,true)
 	await wait_frames()
 
-func click(id: String) -> void:
-	check(id in current_scene.buttons,"control "+id)
-	if id not in current_scene.buttons:
+func pad(button: JoyButton) -> void:
+	for down in [true,false]:
+		var event := InputEventJoypadButton.new()
+		event.button_index = button
+		event.pressed = down
+		root.push_input(event,true)
+	await wait_frames()
+
+func click(id: String,screen=current_scene) -> void:
+	check(id in screen.buttons,"control "+id)
+	if id not in screen.buttons:
 		return
-	var at: Vector2 = current_scene.buttons[id].get_center()
+	var at: Vector2 = screen.buttons[id].get_center()
 	for down in [true,false]:
 		var ev := InputEventMouseButton.new()
 		ev.position = at
@@ -142,12 +151,65 @@ func failure_traces() -> void:
 	await wait_frames()
 	check(not home._room.injured and not home._room.restless and not home._room._background_node.injured and not home._room._background_node.restless,"clear cached traces without changing chapter")
 
+func health_settings() -> void:
+	var temp := profile+".settings"
+	var cfg := ConfigFile.new()
+	cfg.set_value("view","music",40)
+	check(cfg.save(temp)==OK,"temporary legacy settings")
+	var loaded = state.Prefs.new()
+	loaded.open(temp)
+	check(loaded.hearts==6 and loaded.music==40,"legacy settings default to six hearts")
+	loaded.close()
+	cfg.set_value("game","hearts",99)
+	cfg.save(temp)
+	loaded = state.Prefs.new()
+	loaded.open(temp)
+	check(loaded.hearts==6,"invalid heart count falls back to six")
+	loaded.close()
+	state.prefs.source = temp
+	await click("hearts_8")
+	check(state.prefs.hearts==8,"mouse selects eight hearts")
+	loaded = state.Prefs.new()
+	loaded.open(temp)
+	check(loaded.hearts==8 and loaded.music==state.prefs.music,"heart count survives a settings reload")
+	loaded.close()
+	state.prefs.source = ""
+
+func pause_hearts() -> void:
+	var hud = current_scene._hud
+	var player = current_scene._player
+	check(player.hp==8 and hud._capacity==8 and hud._health==8,"start with the menu selection")
+	await shot("eight-hearts")
+	player.take_damage(2,Vector2.ZERO)
+	await wait_frames(35)
+	await shot("six-of-eight")
+	await press(KEY_ESCAPE)
+	check(paused and hud._mode=="pause","pause")
+	await shot("pause")
+	await click("options",hud._pause_overlay)
+	check(paused and hud._mode=="settings","settings on pause")
+	await click("hearts_2",hud._pause_overlay)
+	check(state.prefs.hearts==2,"mouse changes lives on pause")
+	for i in 8:
+		await pad(JOY_BUTTON_DPAD_DOWN)
+	await pad(JOY_BUTTON_A)
+	check(state.prefs.hearts==4,"controller selects four hearts")
+	await press(KEY_RIGHT)
+	await press(KEY_ENTER)
+	check(state.prefs.hearts==6 and paused,"keyboard selects six hearts")
+	await shot("hearts-setting")
+	await pad(JOY_BUTTON_B)
+	await press(KEY_ESCAPE)
+	check(not paused and player.max_hp==6 and player.hp==4 and hud._health==4 and hud._capacity==6,"resume with the same damage and updated HUD")
+	await shot("four-of-six")
+
 func start() -> void:
 	state = root.get_node("GameState")
 	audio = root.get_node("AudioSynth")
 	state.use_profile(profile)
 	state.prefs.source = ""
 	state.prefs.restore_keys()
+	state.prefs.set_hearts(6)
 	graphics = DisplayServer.get_name()!="headless"
 	state.go_to_main_menu()
 	await wait_frames(8)
@@ -163,13 +225,14 @@ func start() -> void:
 	await press(KEY_ESCAPE)
 	await click("settings")
 	await is_page("settings")
+	await health_settings()
 	await click("key_look_ahead")
 	await press(KEY_P)
 	check(state.prefs.capture=="look_ahead","refuse duplicate")
 	await press(KEY_Z)
 	check(state.prefs.bound.look_ahead==KEY_Z,"new binding")
 	await click("restore")
-	check(state.prefs.bound.look_ahead==KEY_SHIFT,"default shift")
+	check(state.prefs.bound.look_ahead==KEY_SHIFT and state.prefs.hearts==8,"key reset leaves hearts intact")
 	await click("palette")
 	check(state.run.mono,"mono button")
 	await press(KEY_F2)
@@ -185,11 +248,7 @@ func start() -> void:
 	check(current_scene.index==0,"previous page")
 	await press(KEY_ESCAPE)
 	check(current_scene.name=="World" and state.current_level_index==0,"skip intro to game")
-	await press(KEY_ESCAPE)
-	check(paused and current_scene._hud._mode=="pause","pause")
-	await shot("pause")
-	await press(KEY_ESCAPE)
-	check(not paused,"resume")
+	await pause_hearts()
 	await failure_traces()
 	await is_page("home")
 	await apartment_walk()
