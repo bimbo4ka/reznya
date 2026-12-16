@@ -11,10 +11,8 @@ const ClueNote := preload("res://scripts/entities/clue_note.gd")
 const Decals := preload("res://scripts/world/decal_layer.gd")
 const Decor := preload("res://scripts/world/venue_art.gd")
 const PaintCache := preload("res://scripts/world/paint_cache.gd")
-const Campaign := preload("res://scripts/pink_step/campaign.gd")
 const Run := preload("res://scripts/pink_step/run.gd")
 const Ink := preload("res://scripts/entities/character_ink.gd")
-const COMEDOWN_TIME := 0.60
 const MEMORY_TIME := 2.4
 const RIPPLE_TIME := 0.42
 
@@ -54,31 +52,23 @@ var _max_combo := 0
 var _score := 0
 var _clear_time := 0.0
 var _hitstop := 0.0
-var _beat := 0.0
-var _tracers: Array[Dictionary] = []
+var _light_time := 0.0
+var _bullets: Array[Dictionary] = []
+var _flashes: Array[Dictionary] = []
 var _sparks: Array[Dictionary] = []
 var _parts: Array[Dictionary] = []
 var _shells: Array[Dictionary] = []
 const SHELL_TIME := 0.46
-var _notices: Array[Dictionary] = []
 var _wet := 0
 var _side := 1
 var _rng := RandomNumberGenerator.new()
 var _final_open := false
 var _boss: CharacterBody2D
-var _alarm := -1.0
 var _studio_delay := 0.0
-var _phase := 0
-var _pulse := 0.0
-var _pulse_start := 1.0
-var _danger := Vector2.ZERO
-var _echo := false
 var _last_victim: CharacterBody2D
 var _hit_confirm := 0.0
 var _explosion := 0.0
-var _pending_rush := 0.0
 var _grade_active := true
-var _comedown_left := 0.0
 var _exit_cold := 0.0
 var _memory_position := Vector2.ZERO
 var _memory_delay := 0.35
@@ -103,7 +93,6 @@ func _ready() -> void:
 	_hud.scorecard_continued.connect(_on_scorecard_continued)
 	_hud.pause_toggled.connect(_on_pause)
 	_build_level()
-	# The audio autoload keeps an already playing track and its playhead on P.
 	AudioSynth.play_music(_level_data.music)
 	AudioSynth.set_muffled(true)
 	_hud.setup(self)
@@ -112,8 +101,6 @@ func _ready() -> void:
 	_hud.set_clues_count(_found_clues,_total_clues)
 	_hud.set_hp(_player.hp,_player.max_hp)
 	_hud.set_weapon(_player.weapon_id,_player.ammo)
-	_hud.set_score(0)
-	_hud.show_curator_toast(_level_data.curator_intro,3.8)
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 
 func _exit_tree() -> void:
@@ -143,7 +130,7 @@ func _build_level() -> void:
 		_obstacle(r,1)
 	for prop in _level_data.props:
 		_create_prop(prop)
-	# Cache permanent solids. Closed doors can be pushed, swung leaves need a detour.
+	# Doors open on approach and never become obstacles again.
 	var nav_poly := NavigationPolygon.new()
 	nav_poly.agent_radius = 18.0
 	nav_poly.source_geometry_mode = NavigationPolygon.SOURCE_GEOMETRY_ROOT_NODE_CHILDREN
@@ -172,7 +159,6 @@ func _build_level() -> void:
 		door.setup(d.vertical,d.length,_palette.wall_trim,self)
 		_map.add_child(door)
 		_doors.append(door)
-		door.passage_changed.connect(_schedule_passage_update)
 		if door.locked:
 			_gates.append(door)
 	for w in _level_data.weapons:
@@ -226,9 +212,6 @@ func _update_passages() -> void:
 		if not panel.broken:
 			var r := panel.bounds
 			geometry.add_obstruction_outline(PackedVector2Array([r.position,Vector2(r.end.x,r.position.y),r.end,Vector2(r.position.x,r.end.y)]))
-	for door in _doors:
-		if door._is_open:
-			geometry.add_obstruction_outline(door.open_leaf_outline())
 	var polygon := _nav_region.navigation_polygon
 	NavigationServer2D.bake_from_source_geometry_data(polygon,geometry)
 	_nav_region.navigation_polygon = polygon
@@ -269,10 +252,6 @@ func _spawn_cast() -> void:
 		if i==cast.size()-1:
 			e.promote(_level_data.boss_hp)
 			_boss = e
-		elif run.chapter==6 and i in [_total_enemies-3,_total_enemies-2]:
-			e.hide()
-			e.collision_layer = 0
-			e._nav_agent.avoidance_enabled = false
 		e.died.connect(_on_enemy_died)
 		_enemies.append(e)
 	for guest in _level_data.civilians:
@@ -325,31 +304,22 @@ func _physics_process(delta: float) -> void:
 	if _transitioning or _player.is_dead:
 		_forget_memory()
 		return
+	if _bullets:
+		_update_bullets(delta)
+		if _player.is_dead:
+			return
 	if _last_victim:
 		register_combo_kill()
 	if not run.entered and not _level_data.safe.has_point(_player.global_position):
 		begin_combat()
-	_comedown_left = maxf(0.0,_comedown_left-delta)
 	if run.entered and not _exit_active:
-		var was_rushing := run.rush>0.0
 		run.tick(delta)
-		if was_rushing and run.rush<=0.0:
-			_comedown_left = COMEDOWN_TIME
 		if run.pills_taken and run.chapter>=3:
 			_update_memory(delta)
 		if run.combo!=_combo:
 			_combo = run.combo
 			_hud.set_combo(_combo)
-		if not run.pills_flushed and Input.is_action_just_pressed("rush"):
-			_pending_rush = 0.20
-		if _pending_rush>0:
-			_pending_rush -= delta
-			if run.activate():
-				_pending_rush = 0
-				_comedown_left = 0.0
-				AudioSynth.play_sfx("clue")
-		_update_finale(delta)
-		AudioSynth.ambience(_in_hall(_player.global_position),run.rush>0,_player.hp==1,delta)
+		AudioSynth.ambience(_in_hall(_player.global_position),_player.hp==1,delta)
 	if _exit_active:
 		_exit_cold = minf(1.0,_exit_cold+delta*1.6)
 		_forget_memory()
@@ -359,7 +329,7 @@ func _physics_process(delta: float) -> void:
 func _cold_grade() -> float:
 	var base := 0.48 if run.pills_flushed else 0.0
 	var after := smoothstep(0.0,1.0,_exit_cold)*(0.72 if run.pills_flushed else 0.46)
-	return maxf(maxf(base,after),0.94*smoothstep(0.0,COMEDOWN_TIME,_comedown_left))
+	return maxf(base,after)
 
 func _forget_memory() -> void:
 	if _memory_left>0 or _memory_ripple>0:
@@ -429,9 +399,6 @@ func _in_hall(pos: Vector2) -> bool:
 			return room[1] in ["ТАНЦПОЛ","БАНКЕТ","ПАРКЕТ","ГАЛЕРЕЯ","МАСТЕРИНГ","ПАНОРАМА"]
 	return false
 
-func on_beat() -> bool:
-	return run.chapter==2 and absf(_beat-roundf(_beat))<0.20
-
 func _process(delta: float) -> void:
 	var cold := _cold_grade()
 	var needs_grade := GameState.prefs.lights or GameState.prefs.shadows or run.mono or run.mix==1 or cold>0
@@ -451,21 +418,18 @@ func _process(delta: float) -> void:
 		if _grade_active:
 			_grade.set_shader_parameter("emergency",smoothstep(0.4,2.3,_dawn)*wave)
 	if not _exit_active:
-		_beat += delta*Campaign.BPM[run.chapter-1]/60.0
-		if run.chapter==2:
-			_beat = AudioSynth.sync_beats(_beat,Campaign.BPM[1])
+		_light_time += delta
 	_explosion = maxf(0,_explosion-delta*9.0)
 	_hit_confirm = maxf(0,_hit_confirm-delta*7.7)
 	if _grade_active:
 		_grade.set_shader_parameter("mono",run.mono)
 		_grade.set_shader_parameter("blackout",run.mix==1 and not _exit_active)
 		_grade.set_shader_parameter("shock",_player.shock_amount())
-		_grade.set_shader_parameter("rush",smoothstep(0,0.4,run.rush) if not _exit_active and not run.pills_flushed else 0.0)
 		_grade.set_shader_parameter("comedown",cold)
 		_grade.set_shader_parameter("origin",_player.get_global_transform_with_canvas().origin/Vector2(1280,720))
 		_grade.set_shader_parameter("impact",_explosion if GameState.prefs.lights else 0)
-	_floor_layer.animate(_beat,_exit_active,GameState.prefs.lights,_player._camera.get_screen_center_position())
-	for list in [_tracers,_sparks,_notices]:
+	_floor_layer.animate(_light_time,_exit_active,GameState.prefs.lights,_player._camera.get_screen_center_position())
+	for list in [_flashes,_sparks]:
 		for i in range(list.size()-1,-1,-1):
 			var fx: Dictionary = list[i]
 			fx.life -= delta
@@ -474,7 +438,7 @@ func _process(delta: float) -> void:
 			elif fx.has("velocity"):
 				fx.pos += fx.velocity*delta
 				fx.velocity *= exp(-7.0*delta)
-	if not _tracers.is_empty() or not _sparks.is_empty() or not _parts.is_empty() or not _notices.is_empty() or _pulse>0.0:
+	if _flashes or _sparks or _parts:
 		_fx_layer.queue_redraw()
 
 func trigger_hitstop(duration: float,shake:=0.0) -> void:
@@ -492,12 +456,9 @@ func warn_crowd(pos: Vector2,radius: float) -> void:
 func civilian_lost() -> void:
 	run.combo = 0
 	run.remaining = 0
-	run.points -= 250
 	_combo = 0
-	_score = run.score() if _exit_active else run.points
-	_hud.set_score(_score)
 	_hud.set_combo(0)
-	_hud.show_curator_toast("НЕ ТРОГАЙ ГРАЖДАНСКИХ  −250",1.8)
+	_hud.show_curator_toast("Пострадал мирный житель · Комбо прервано",1.8)
 
 func emit_noise(pos: Vector2,radius: float) -> void:
 	if not run.entered:
@@ -505,8 +466,6 @@ func emit_noise(pos: Vector2,radius: float) -> void:
 	warn_crowd(pos,maxf(radius,280))
 	if run.chapter==1:
 		radius *= 1.45
-	if run.chapter==2 and _in_hall(pos):
-		radius *= 0.28 if on_beat() else 0.57
 	dispatch_noise(pos,radius)
 
 func _nearer(a: Node2D,b: Node2D,source: Vector2) -> bool:
@@ -590,61 +549,90 @@ func footstep(actor: Node2D) -> void:
 	var step := "wood" if run.chapter in [1,4] and _in_hall(pos) else "tile"
 	AudioSynth.play_sfx("splash" if _wet>0 else step,0.14,-13 if run.entered else -8)
 
-func fire_gun_ray(muzzle: Vector2,dir: Vector2,w_data: Dictionary,from_player: bool) -> void:
+func fire_gun(muzzle: Vector2,dir: Vector2,w_data: Dictionary,from_player: bool) -> void:
 	AudioSynth.play_sfx(w_data.sfx,0.05,-0.6 if from_player else -4.0)
 	var pellets: int = w_data.get("pellets",1)
 	var spread := deg_to_rad(float(w_data.get("spread_deg",3)))
 	var max_range: float = w_data.range
-	var target_mask: int = (_player.aim_mask() | 128) if from_player else (1 | 8 | 32 | 2)
+	var target_mask := (1|4|8|32|128) if from_player else (1|8|32|2)
+	if from_player and w_data.id=="shotgun":
+		target_mask |= ClueNote.LOCK_LAYER
 	_shells.append(_decal_layer.launch_casing(muzzle,dir))
 	_explosion = maxf(_explosion,1.0 if pellets>1 else 0.58 if from_player else 0.25)
 	for i in pellets:
 		var p_dir := dir.rotated(randf_range(-spread,spread)).normalized()
-		var end_pos := muzzle+p_dir*max_range
 		var excluded: Array[RID] = []
-		var pierce := from_player and "duet" in run.perks
-		# Always start at the actor's centre, even with a wall at point blank.
-		# The visible flash is pushed forward, the collision query is not.
-		while true:
-			var q := PhysicsRayQueryParameters2D.create(muzzle,end_pos,target_mask,excluded)
-			q.collide_with_areas = (target_mask & ClueNote.LOCK_LAYER)!=0
-			q.hit_from_inside = true
-			var hit := space().intersect_ray(q)
-			if hit.is_empty():
-				break
-			var collider: Object = hit.collider
-			if collider.is_in_group("civilians"):
-				excluded.append(hit.rid)
-				collider.struck(p_dir)
-				continue
-			if collider.has_method("shatter"):
-				excluded.append(hit["rid"])
-				collider.shatter(p_dir)
-				continue
-			if collider==_stash:
-				_stash.unlock(true)
-			elif from_player and collider is BreakablePanel and collider.accepts_shot(w_data.id,muzzle.distance_to(hit.position)):
-				collider.breach(p_dir)
-			elif from_player and collider.has_method("take_hit"):
-				var killed: bool = collider.take_hit(w_data.damage,p_dir,false,"gun")
-				if killed:
-					register_combo_kill("gun")
-					trigger_hitstop(0.032,4.5)
-				if pierce and not collider.boss:
-					excluded.append(hit.rid)
-					pierce = false
-					continue
-			elif not from_player and collider.has_method("take_damage"):
-				collider.take_damage(1,p_dir)
-			else:
-				spark(hit.position,hit.normal if hit.normal!=Vector2.ZERO else -p_dir,5 if pellets>1 else 9)
-				if collider.has_meta("door_root"):
-					collider.get_meta("door_root").kick_open(p_dir,from_player,true)
-			end_pos = hit.position
-			break
-		var flash := muzzle+p_dir*minf(34,muzzle.distance_to(end_pos))
-		_tracers.append({"from":flash,"to":end_pos,"dir":p_dir,"hero":from_player,"life":0.083,"size":1.4 if pellets>1 else 2.2,"flare":i==0})
+		_bullets.append({
+			"pos":muzzle,"dir":p_dir,"remaining":max_range,"distance":0.0,
+			"speed":(950.0 if pellets>1 else 1020.0) if from_player else 820.0,
+			"hero":from_player,"weapon":w_data,"mask":target_mask,"excluded":excluded,
+			"pierce":from_player and "duet" in run.perks
+		})
+	_flashes.append({"from":muzzle+dir*27,"dir":dir,"hero":from_player,"life":0.083})
 	_fx_layer.queue_redraw()
+
+func _update_bullets(delta: float) -> void:
+	for i in range(_bullets.size()-1,-1,-1):
+		if not _advance_bullet(_bullets[i],delta):
+			_bullets.remove_at(i)
+	_fx_layer.queue_redraw()
+
+func _advance_bullet(shot: Dictionary,delta: float) -> bool:
+	# Sweep only this physics step. Keep exclusions across ticks for thick glass
+	# and the second target of a piercing shot.
+	var start: Vector2 = shot.pos
+	var dir: Vector2 = shot.dir
+	var step := minf(shot.remaining,shot.speed*delta)
+	var next := start+dir*step
+	var query := PhysicsRayQueryParameters2D.create(start,next,shot.mask,shot.excluded)
+	query.collide_with_areas = (shot.mask & ClueNote.LOCK_LAYER)!=0
+	query.hit_from_inside = true
+	while true:
+		var hit := space().intersect_ray(query)
+		if hit.is_empty():
+			break
+		var body: Object = hit.collider
+		if body.is_in_group("civilians"):
+			body.struck(dir)
+		elif body.has_method("shatter"):
+			body.shatter(dir)
+		elif body==_stash:
+			_stash.unlock(true)
+			return false
+		elif body is BreakablePanel and shot.hero and body.accepts_shot(shot.weapon.id,shot.distance+start.distance_to(hit.position)):
+			body.breach(dir)
+			return false
+		elif shot.hero and body.has_method("take_hit"):
+			if body.take_hit(shot.weapon.damage,dir,false,"gun"):
+				register_combo_kill("gun")
+				trigger_hitstop(0.032,4.5)
+			if not shot.pierce or body.boss:
+				return false
+			shot.pierce = false
+		elif not shot.hero and body.has_method("take_damage"):
+			body.take_damage(1,dir)
+			return false
+		else:
+			spark(hit.position,hit.normal if hit.normal!=Vector2.ZERO else -dir,5)
+			if body.has_meta("door_root"):
+				body.get_meta("door_root").kick_open(dir,shot.hero)
+			return false
+		shot.excluded.append(hit.rid)
+		query.exclude = shot.excluded
+	shot.pos = next
+	shot.remaining -= step
+	shot.distance += step
+	return shot.remaining>0.0
+
+func breach_near_door(center: Vector2,dir: Vector2,reach: float) -> void:
+	for panel in _shortcuts:
+		if panel.broken:
+			continue
+		var point := center.clamp(panel.bounds.position,panel.bounds.end)
+		if center.distance_to(point)<=reach and _ray(center,point+center.direction_to(point)*2,1|32|64).get("collider")==panel:
+			panel.breach(dir)
+	if _stash and not _stash.unlocked and center.distance_to(_stash.position)<=reach and _ray(center,_stash.position,1|32|64).is_empty():
+		_stash.unlock(true)
 
 func spark(at: Vector2,dir: Vector2,count: int,tint:=Color("FFD598")) -> void:
 	for i in count:
@@ -697,12 +685,17 @@ func _draw_fx() -> void:
 		c.draw_line(pos-axis,pos+axis,Color("572535"),5)
 		c.draw_line(pos-axis,pos+axis,Color("FFB542"),3)
 		c.draw_circle(pos+axis,1.8,Color("FFF4BC"))
-	for t in _tracers:
+	for shot in _bullets:
+		var head: Vector2 = shot.pos
+		var tail: Vector2 = head-shot.dir*minf(shot.distance,32.0)
+		var hue := Color("FFE49B") if shot.hero else Color("FF3E60")
+		c.draw_line(tail,head,Color(hue,0.28),8)
+		c.draw_line(tail,head,hue,3)
+		c.draw_circle(head,3.0,Color("FFFFE0"))
+	for t in _flashes:
 		var a := clampf(t.life/0.083,0.0,1.0)
 		var tint := Color("FFE3A5") if t.hero else Color("FF627B")
-		c.draw_line(t.from,t.to,Color(tint,a*0.22),t.size*3)
-		c.draw_line(t.from,t.to,Color(tint,a),t.size)
-		if t.flare and a>0.02 and not t.dir.is_zero_approx():
+		if a>0.02 and not t.dir.is_zero_approx():
 			c.draw_circle(t.from,30*a,Color(tint,0.17*a))
 			c.draw_circle(t.from,11*a,Color(tint,0.77*a))
 			var v: Vector2 = t.dir*10*a
@@ -714,49 +707,6 @@ func _draw_fx() -> void:
 	for part in _parts:
 		c.draw_circle(part.pos,7,Color("140D2494"))
 		Decals.draw_piece(c,part,absf(sin(part.age*10))*maxf(0,23-42*part.age))
-	if _pulse>0:
-		_draw_alert(c)
-	for fx in _notices:
-		var alpha := minf(1,fx.life*3.1)
-		var at: Vector2 = fx.pos
-		c.draw_string(Decor.FONT,at+Vector2(-70,3),fx.text,HORIZONTAL_ALIGNMENT_CENTER,140,16,Color("0D0918",alpha))
-		c.draw_string(Decor.FONT,at-Vector2(70,0),fx.text,HORIZONTAL_ALIGNMENT_CENTER,140,16,Color("FFECA8",alpha))
-
-func _draw_alert(c: Node2D) -> void:
-	var h := Color("F82F66")
-	var u := Color("FFD178")
-	var amount := _pulse/_pulse_start
-	var outer := Color("EF163B36")
-	if run.chapter in [2,3]:
-		for i in (2 if run.chapter==3 else 1):
-			var horizontal := _phase==1 if run.chapter==2 else i==0
-			var half := Vector2(184,41) if horizontal else Vector2(41,184)
-			c.draw_rect(Rect2(_danger-half,half*2),outer)
-			c.draw_rect(Rect2(_danger-half,half*2),h,false,3)
-			half[1 if horizontal else 0] *= amount
-			c.draw_rect(Rect2(_danger-half,half*2),u,false,2)
-	elif run.chapter==4:
-		c.draw_arc(_danger,84,0,TAU,48,outer,88)
-		c.draw_arc(_danger,40,0,TAU,32,u,3)
-		c.draw_arc(_danger,128,0,TAU,56,h,3)
-		c.draw_arc(_danger,40.0+88.0*amount,0,TAU,48,u,2)
-	else:
-		c.draw_circle(_danger,82,outer)
-		c.draw_arc(_danger,82,0,TAU,48,h,3)
-		c.draw_arc(_danger,82*amount,0,TAU,48,u,2)
-
-func start_finale() -> void:
-	if _alarm>=0 or _boss.state==_boss.State.DEAD:
-		return
-	_alarm = [12.0,14.0,16.0,15.0,18.0,20.0][run.chapter-1]
-	AudioSynth.play_sfx("alert")
-	_hud.show_curator_toast(Campaign.TARGETS[run.chapter-1]+" стирает копию. Останови его.",1.85)
-
-func boss_waypoint(pos: Vector2) -> Vector2:
-	var goals: Array = _level_data.goals
-	var hero := _player.global_position
-	var dest: Vector2 = goals[0] if hero.distance_to(goals[0])>hero.distance_to(goals[1]) else goals[1]
-	return dest if pos.distance_to(dest)>24 else pos
 
 func _reserve(guard: CharacterBody2D) -> void:
 	if not guard.sleeping:
@@ -774,90 +724,18 @@ func _reserve(guard: CharacterBody2D) -> void:
 	guard.show()
 	guard.collision_layer = 4
 	guard._nav_agent.avoidance_enabled = true
-	if run.chapter==1:
-		if _final_open:
-			guard.watch(_player.position,3.0)
-		return
-	guard._stagger = 0.53
-	guard.hear_noise(_player.global_position,2400.0)
-	spark(guard.global_position,Vector2.UP,9)
-	AudioSynth.play_sfx("door_kick")
-
-func boss_hit(actor: CharacterBody2D) -> void:
-	start_finale()
-	if _phase>=2 or actor._hp>ceili(actor.max_health*(2-_phase)/3.0):
-		return
-	_phase += 1
-	actor._shield = 1.22
-	actor._attack_cooldown = 0.26
-	actor._warn = 0
-	_pulse_start = 1.09
-	_danger = _player.global_position
-	AudioSynth.play_sfx("alert")
-	match run.chapter:
-		3:
-			_pulse_start = 1.33
-			if _alive_enemies>1:
-				actor._shield = 1.82
-		4:
-			for e in _enemies:
-				if e.enemy_type=="sponsor":
-					e.panic()
-		5: _echo = true
-		6:
-			_reserve(_enemies[_total_enemies-4+_phase])
-			_hud.show_curator_toast("Личная охрана   /   "+("Левый лифт" if _phase==1 else "Правый лифт"),1.35)
-	_pulse = _pulse_start
-
-func danger_hit(v: Vector2) -> bool:
-	if not _ray(_danger,_player.global_position,1|8).is_empty():
-		return false
-	var horizontal := absf(v.x)<184 and absf(v.y)<41
-	var vertical := absf(v.y)<184 and absf(v.x)<41
-	match run.chapter:
-		2: return horizontal if _phase==1 else vertical
-		3: return horizontal or vertical
-		4: return v.length()>=40 and v.length()<128
-	return v.length()<82
-
-func _update_finale(delta: float) -> void:
-	if _alarm>0:
-		_alarm = maxf(0,_alarm-delta)
-		if _alarm==0:
-			_hud.show_curator_toast("Копия стёрта. Улики остались на месте.")
-	if _pulse>0:
-		_pulse = maxf(0,_pulse-delta)
-		if _pulse==0:
-			var offset := _player.global_position-_danger
-			AudioSynth.play_sfx("thump")
-			spark(_danger,Vector2.UP,21)
-			if danger_hit(offset):
-				_player.take_damage(1,offset.normalized())
-			if _echo:
-				_echo = false
-				_pulse_start = 0.92
-				_pulse = _pulse_start
-				_danger = _player.global_position
-				AudioSynth.play_sfx("alert")
+	if _final_open:
+		guard.watch(_player.position,3.0)
 
 func _check_access() -> void:
 	if _final_open or _alive_enemies>int(_level_data.last_group):
-		return
-	if run.terminals<_level_data.get("terminals",[]).size():
-		_hud.show_curator_toast("Восстанови обе дорожки в аппаратных" if run.chapter==5 else "Найди оба терминала с делом сестры")
-		return
-	if run.mix==3 and run.consoles<2:
-		_hud.show_curator_toast("Включи оба пульта, отмеченных жёлтым на карте")
 		return
 	_final_open = true
 	for gate in _gates:
 		gate.unlock()
 	for e in _enemies:
-		if run.chapter==1 and e.sleeping:
+		if e.sleeping:
 			_reserve(e)
-		elif e.visible:
-			e.sleeping = false
-	AudioSynth.play_sfx("door_kick",0,-3)
 	_hud.show_curator_toast(["Кабинет менеджера открыт","VIP-зал открыт","Кабинет директора открыт","Патрон ждёт в приёмной","Мастеринг открыт","Кабинет владельца открыт"][run.chapter-1],2.4)
 
 func use_objective(item: Node2D) -> void:
@@ -875,43 +753,28 @@ func use_objective(item: Node2D) -> void:
 			_hud.show_curator_toast(("Дело №14-Б" if run.chapter==3 else "Дубль 07")+"    /    %d из 2"%run.terminals,2.0)
 		_: return
 	item.queue_free()
-	run.rhythm(2)
 	AudioSynth.play_sfx("memory" if item.weapon_id=="tape" else "sms",0,-3)
-	_check_access()
 
 func register_combo_kill(style: String="gun") -> void:
 	if not _last_victim or run.settled:
 		return
 	var victim := _last_victim
 	_last_victim = null
-	var pay := run.register_kill(style,victim.boss)
-	var text := "+$%d"%pay
-	if on_beat():
-		run.beat_kills += 1
-		run.rhythm()
-		run.points += 60
-		text += "  В ТАКТ +60"
+	run.register_kill(style,victim.boss)
 	if run.combo>=2 and "encore" in run.perks and LevelData.WEAPONS[_player.weapon_id].type=="gun":
 		_player.ammo = mini(_player.ammo+1,LevelData.WEAPONS[_player.weapon_id].ammo)
 		_hud.set_weapon(_player.weapon_id,_player.ammo)
-	_notices.append({"pos":victim.position+Vector2.UP*29,"velocity":Vector2.UP*188,"life":0.72,"text":text})
 	_hit_confirm = 1.0
 	_combo = run.combo
 	_max_combo = maxi(_max_combo,_combo)
-	_score = run.score() if _exit_active else run.points
 	_hud.set_combo(_combo)
-	_hud.set_score(_score)
 	if _exit_active:
-		if run.rush>0:
-			_comedown_left = COMEDOWN_TIME
 		run.clear_stage()
 
 func on_wound() -> void:
-	var lost := run.wounded()
+	run.wounded()
 	_combo = 0
 	_hud.set_combo(0)
-	if lost>0:
-		_hud.show_curator_toast("Ставка потеряна    −$%d"%lost,1.3)
 
 func _on_enemy_died(enemy: Node2D) -> void:
 	if not run.entered:
@@ -929,13 +792,7 @@ func _on_enemy_died(enemy: Node2D) -> void:
 	var found_code := enemy==_boss and _stash!=null and not _stash.unlocked
 	if enemy==_boss:
 		has_stash_code = _stash!=null
-		_pulse = 0.0
-		_echo = false
-		run.papers = _alarm!=0
-		_alarm = -1
-		for unit in _enemies:
-			if unit.sleeping:
-				_reserve(unit)
+		run.papers = true
 	_check_access()
 	if not _alive_enemies and not _exit_active:
 		_exit_active = true
@@ -960,9 +817,6 @@ func _on_clue_inspected(data: Dictionary) -> void:
 			_found_clues += 1
 	run.clues = _found_clues
 	_hud.set_clues_count(_found_clues,_total_clues)
-	if _exit_active:
-		_score = run.score()
-		_hud.set_score(_score)
 	_hud.show_clue_modal(data)
 
 func _show_results() -> void:

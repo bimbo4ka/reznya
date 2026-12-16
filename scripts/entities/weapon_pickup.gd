@@ -1,5 +1,6 @@
 extends Area2D
 
+const ClueNote := preload("res://scripts/entities/clue_note.gd")
 var weapon_id: String = "pistol"
 var ammo: int = -1
 var is_thrown: bool = false
@@ -41,11 +42,16 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	_pulse += delta*4.5
 	queue_redraw()
+	if weapon_id in ["tape","console","terminal"]:
+		var hero = _world._player
+		if not hero.is_dead and position.distance_squared_to(hero.position)<=36*36 and _world._ray(position,hero.position,1|8|32|64).is_empty():
+			_world.use_objective(self)
+		return
 	if not is_thrown:
 		return
 	rotation += delta*18
 	var space := get_world_2d().direct_space_state
-	var mask := 1 | 8 | 32 | 64 | (4 if thrown_by_player else 2)
+	var mask := 1 | 8 | 32 | 64 | ((4|ClueNote.LOCK_LAYER) if thrown_by_player else 2)
 	var dir := throw_velocity.normalized()
 	var left := throw_velocity.length()*delta
 	var excluded: Array[RID] = []
@@ -53,6 +59,7 @@ func _physics_process(delta: float) -> void:
 	while left>0.01:
 		var to := global_position+dir*left
 		var q := PhysicsRayQueryParameters2D.create(global_position,to,mask,excluded)
+		q.collide_with_areas = thrown_by_player
 		q.hit_from_inside = true
 		var hit := space.intersect_ray(q)
 		if hit.is_empty():
@@ -67,12 +74,14 @@ func _physics_process(delta: float) -> void:
 			throw_velocity *= 0.6
 			continue
 		global_position = hit.position-dir*6
-		if thrown_by_player and weapon_id in ["mic_stand","bottle"] and collider.has_method("breach"):
+		if thrown_by_player and collider==_world._stash:
+			collider.unlock(true)
+		elif thrown_by_player and collider.has_method("breach"):
 			collider.breach(dir)
 			_stop_throw()
 			return
 		elif collider.has_meta("door_root"):
-			collider.get_meta("door_root").kick_open(dir,thrown_by_player,true)
+			collider.get_meta("door_root").kick_open(dir,thrown_by_player)
 		elif collider.has_method("apply_knockdown") and thrown_by_player:
 			if weapon_id=="mirror_shard" or ("vinyl" in GameState.run.perks and collider.enemy_type=="bouncer" and not collider.boss):
 				if collider.take_hit(2,dir,true,"thrown"):
@@ -101,10 +110,6 @@ func _stop_throw() -> void:
 	queue_redraw()
 
 func get_display_label() -> String:
-	match weapon_id:
-		"console": return "Включить пульт"
-		"terminal": return "Извлечь дело" if GameState.run.chapter==3 else "Забрать дорожку"
-		"tape": return "Забрать демо"
 	var data: Dictionary = LevelData.WEAPONS.get(weapon_id, {})
 	var base: String = data.get("name", weapon_id)
 	if data.get("type", "melee") == "gun":

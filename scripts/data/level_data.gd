@@ -113,7 +113,7 @@ const ENEMY_TYPES := {
 		"hp": 1,
 		"speed": 175.0,
 		"patrol_speed": 85.0,
-		"sight_range": 430.0,
+		"sight_range": 360.0,
 		"sight_fov": 115.0,
 		"reaction_time": 0.38,
 		"weapon": "mic_stand",
@@ -125,7 +125,7 @@ const ENEMY_TYPES := {
 		"hp": 1,
 		"speed": 165.0,
 		"patrol_speed": 80.0,
-		"sight_range": 490.0,
+		"sight_range": 385.0,
 		"sight_fov": 125.0,
 		"reaction_time": 0.36,
 		"weapon": "pistol",
@@ -137,7 +137,7 @@ const ENEMY_TYPES := {
 		"hp": 1,
 		"speed": 245.0,
 		"patrol_speed": 105.0,
-		"sight_range": 450.0,
+		"sight_range": 370.0,
 		"sight_fov": 135.0,
 		"reaction_time": 0.30,
 		"weapon": "mirror_shard",
@@ -149,7 +149,7 @@ const ENEMY_TYPES := {
 		"hp": 2,
 		"speed": 140.0,
 		"patrol_speed": 70.0,
-		"sight_range": 470.0,
+		"sight_range": 380.0,
 		"sight_fov": 110.0,
 		"reaction_time": 0.44,
 		"weapon": "shotgun",
@@ -158,7 +158,7 @@ const ENEMY_TYPES := {
 	},
 	"sponsor": {
 		"label": "Патрон", "hp": 1, "speed": 148.0, "patrol_speed": 62.0,
-		"sight_range": 394.0, "sight_fov": 100.0, "reaction_time": 0.51,
+		"sight_range": 360.0, "sight_fov": 100.0, "reaction_time": 0.51,
 		"weapon": "pistol", "body_color": Color("9A5750"), "accent_color": Color("FFCF78")
 	}
 }
@@ -178,10 +178,8 @@ static func get_levels() -> Array:
 		s.code = "%02d"%(i+1)
 		s.name = Campaign.NAMES[i]
 		s.subtitle = Campaign.PLACES[i]
-		s.curator_intro = "04    /    "+Campaign.OPENING[i]
 		s.music = Campaign.TRACKS[i]
 		s.next_cutscene = "CS_01_B" if i==0 else "CS_%02d"%(i+1)
-		s.strobe = i==1
 		s.clues = Campaign.notes(i+1)
 		for k in s.clues.size():
 			s.clues[k].pos = s.note_pos[k]
@@ -236,9 +234,8 @@ static func _build_level_01() -> Dictionary:
 		},
 		"player_spawn": Vector2(160, 864),
 		"exit_rect": Rect2(76, 816, 86, 88),
-		"safe": Rect2(64,788,192,128), "gates": [4,5], "last_group": 3, "boss_hp": 5,
+		"safe": Rect2(64,788,192,128), "gates": [4,5], "last_group": 3, "boss_hp": 2,
 		"reserve_posts": [Vector2(636,170),Vector2(800,198),Vector2(667,615),Vector2(792,635),Vector2(1140,300),Vector2(890,150),Vector2(1050,345)],
-		"goals": [Vector2(930,515),Vector2(1104,598)],
 		"rooms": [[Rect2(64,788,192,128),"ТАМБУР",0],[Rect2(24,24,316,740),"РЕСЕПШН",1],
 			[Rect2(364,24,476,740),"ПАРКЕТ",2],[Rect2(864,24,312,376),"ГРИМЁРКА",3],[Rect2(864,424,312,340),"КАБИНЕТ",1]],
 		"panels": [Vector2(125,318),Vector2(775,137)],
@@ -332,8 +329,7 @@ static func _build_level_02() -> Dictionary:
 		"player_spawn": Vector2(110, 720),
 		"exit_rect": Rect2(44, 660, 120, 150),
 		"shortcuts": [Rect2(320,324,24,64)],
-		"safe": Rect2(24,524,298,313), "gates": [3,4], "last_group": 5, "boss_hp": 6,
-		"goals": [Vector2(1045,331),Vector2(1290,206)],
+		"safe": Rect2(24,524,298,313), "gates": [3,4], "last_group": 5, "boss_hp": 3,
 		"rooms": [[Rect2(24,524,296,312),"СЛУЖЕБНЫЙ",0],[Rect2(24,24,296,476),"ГАРДЕРОБ",1],
 			[Rect2(344,24,596,812),"ТАНЦПОЛ",4],[Rect2(964,24,372,406),"VIP-ЗАЛ",3],[Rect2(964,454,372,382),"ЛОЖА",1]],
 		"panels": [Vector2(76,361),Vector2(824,81)],
@@ -431,8 +427,7 @@ static func _build_level_03() -> Dictionary:
 		"player_spawn": Vector2(110, 450),
 		"exit_rect": Rect2(44, 380, 110, 150),
 		"shortcuts": [Rect2(704,300,80,24)],
-		"safe": Rect2(24,24,317,853), "gates": [7,8], "last_group": 5, "boss_hp": 6,
-		"goals": [Vector2(1106,292),Vector2(1349,209)],
+		"safe": Rect2(24,24,317,853), "gates": [7,8], "last_group": 5, "boss_hp": 3,
 		"rooms": [[Rect2(24,24,316,852),"ОХРАНА",0],[Rect2(364,24,656,276),"ОТДЕЛ КАДРОВ",5],
 			[Rect2(364,324,656,276),"ГАЛЕРЕЯ",1],[Rect2(364,624,656,252),"АРХИВ",5],
 			[Rect2(1044,24,372,426),"ДИРЕКТОР",3],[Rect2(1044,474,372,402),"ПЕРЕГОВОРЫ",5]],
@@ -579,6 +574,6 @@ static func _insert_gallery(s: Dictionary, seam: float, locks_right: bool) -> vo
 			guest.refuge += offset
 	for enemy in s.enemies:
 		_shift_points(enemy.patrol,seam)
-	for key in ["panels","tapes","goals","terminals","memories"]:
+	for key in ["panels","tapes","terminals","memories"]:
 		_shift_points(s.get(key,[]),seam)
 	_shift_points(s.get("reserve_posts",[]),seam)

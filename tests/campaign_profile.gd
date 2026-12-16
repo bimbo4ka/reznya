@@ -85,7 +85,7 @@ func verify() -> void:
 	check(r.full_archive() and r.next_stop()==0 and r.cleared==63 and r.finds==4095 and r.wallet==last_wallet,"full completion after reload")
 	check(not r.recording and r.records[0]==4255 and r.ranks[0]=="A","preserve Pink Step")
 	for i in range(1,6):
-		check(r.ranks[i]=="S" and r.records[i]>Campaign.GOALS[i] and r.best_times[i]==34125+i*1000,"individual records")
+		check(r.ranks[i]=="S" and r.records[i]==Campaign.GOALS[i] and r.best_times[i]==34125+i*1000,"individual records")
 	r.choose(3)
 	var old_top := r.record
 	r.wounded()

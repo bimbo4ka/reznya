@@ -1,7 +1,5 @@
 extends Node2D
 
-signal passage_changed
-
 var vertical := true
 var length := 80.0
 var trim_color := Color("F4A6C1")
@@ -16,7 +14,6 @@ var _target_angle := 0.0
 var _base_angle := 0.0
 var _is_open := false
 var _swing_timer := 0.0
-var _cooldown := 0.0
 
 func setup(p_vertical: bool, p_length: float, p_color: Color, world_ref: Node) -> void:
 	vertical = p_vertical
@@ -65,68 +62,52 @@ func get_center_global() -> Vector2:
 func get_frame_center() -> Vector2:
 	return to_global(Vector2.from_angle(_base_angle)*length*0.5)
 
-func open_leaf_outline() -> PackedVector2Array:
-	# Plan around the final swing immediately, even while the collider is disabled.
-	var along := Vector2.from_angle(_target_angle)
-	var half_width := along.orthogonal()*6.0
-	var tip := position+along*length
-	return PackedVector2Array([position-half_width,tip-half_width,tip+half_width,position+half_width])
-
 func _physics_process(delta: float) -> void:
-	_cooldown = maxf(0.0,_cooldown-delta)
 	if _swing_timer<=0.0:
 		return
 	_swing_timer = maxf(0.0,_swing_timer-delta)
 	_pivot.rotation = lerp_angle(_pivot.rotation,_target_angle,1.0-exp(-delta*25.0))
 	if _swing_timer==0.0:
 		_pivot.rotation = _target_angle
-		# Never close or re-enable a solid leaf on top of a passing actor.
-		var query := PhysicsShapeQueryParameters2D.new()
-		query.shape = _body_col.shape
-		query.transform = _body_col.global_transform
-		query.collision_mask = 2 | 4
-		if not get_world_2d().direct_space_state.intersect_shape(query,1).is_empty():
-			_swing_timer = 0.05
-		else:
-			_body_col.set_deferred("disabled",false)
+		set_physics_process(false)
 
 func _on_body_entered(body: Node2D) -> void:
-	if _is_open or locked or _cooldown>0.0:
+	if _is_open or locked:
 		return
 	var dir := body.global_position.direction_to(get_center_global())
 	if body.is_in_group("player"):
 		kick_open(dir,true)
-	elif body.is_in_group("enemies") and not body.sleeping:
+	elif body.is_in_group("enemies") and not body.sleeping and body.state not in [body.State.DEAD,body.State.DOWNED]:
 		kick_open(dir,false)
 
 func unlock() -> void:
+	if not locked:
+		return
 	locked = false
 	_pivot.queue_redraw()
+	AudioSynth.play_sfx("empty",0.0,1.0)
+	kick_open(Vector2.RIGHT if vertical else Vector2.DOWN,false)
 
-func toggle(push_dir: Vector2) -> void:
-	kick_open(push_dir,true,false)
-
-func kick_open(push_dir: Vector2, is_player_kick: bool=true, force_open: bool=true) -> void:
-	if locked or (_cooldown>0 and (_is_open or not force_open)):
+func kick_open(push_dir: Vector2, is_player_kick: bool=true) -> void:
+	if locked or _is_open:
 		return
 	var center := get_center_global()
-	var closing := _is_open and not force_open
 	var leaf := Vector2.from_angle(_base_angle)
 	var swing := 1.0 if leaf.cross(push_dir)>=0 else -1.0
-	_is_open = not closing
-	_target_angle = _base_angle if closing else _base_angle+swing*PI*0.515
-	passage_changed.emit()
-	_cooldown = 0.25
+	_is_open = true
+	_target_angle = _base_angle+swing*PI*0.5
 	_swing_timer = 0.18
 	_body_col.set_deferred("disabled",true)
-	AudioSynth.play_sfx("door_kick",0.09,-2.0 if is_player_kick and not closing else -12.0)
-	if not is_player_kick or closing:
+	_sensor.set_deferred("monitoring",false)
+	AudioSynth.play_sfx("door_kick",0.09,-2.0 if is_player_kick else -12.0)
+	if not is_player_kick:
 		return
 	if _world:
 		if _world.has_method("begin_combat"):
 			_world.begin_combat()
 		_world.emit_noise(center,240.0)
 		_world.trigger_hitstop(0.025,4.0)
+		_world.breach_near_door.call_deferred(center,push_dir,length*0.95)
 	for enemy in get_tree().get_nodes_in_group("enemies"):
 		if not enemy.has_method("apply_knockdown") or enemy.global_position.distance_to(center)>length*0.95:
 			continue

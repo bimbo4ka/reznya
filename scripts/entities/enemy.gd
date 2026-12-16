@@ -42,7 +42,6 @@ var _swing_visual_timer := 0.0
 var _stagger := 0.0
 var _step := 0.0
 var _recoil := 0.0
-var _shield := 0.0
 var _warn := 0.0
 var _locked := Vector2.ZERO
 var _move_pending := false
@@ -116,13 +115,12 @@ func _physics_process(delta: float) -> void:
 	_alert_timer = maxf(0,_alert_timer-delta)
 	_swing_visual_timer = maxf(0,_swing_visual_timer-delta)
 	_attack_cooldown = maxf(0,_attack_cooldown-delta)
-	_shield = maxf(0,_shield-delta)
 	_stagger = maxf(0,_stagger-delta)
 	_recoil = maxf(0,_recoil-delta*8)
 	_step += velocity.length()*0.057*delta
 	# Keep simulation active outside the camera, including long warning lines.
 	var offset: Vector2 = global_position-_player._camera.get_screen_center_position()
-	if _warn>0 or (absf(offset.x)<580 and absf(offset.y)<365):
+	if _warn>0 or (absf(offset.x)<630 and absf(offset.y)<375):
 		queue_redraw()
 	if _ai_boot_delay>0:
 		_ai_boot_delay -= delta
@@ -262,13 +260,6 @@ func _process_attack(delta: float) -> void:
 	var dist := diff.length()
 	var data: Dictionary = LevelData.WEAPONS[weapon_id]
 	var gun: bool = data.type=="gun"
-	if boss:
-		_world.start_finale()
-	if _shield>0:
-		var goal: Vector2 = _world.boss_waypoint(global_position)
-		_target(goal)
-		_move_along_nav(227.0,delta)
-		return
 	if _warn>0:
 		_warn = maxf(0,_warn-delta)
 		if _warn>0.17:
@@ -294,7 +285,7 @@ func _process_attack(delta: float) -> void:
 	var retreat := gun and dist<115 and _retreat_cooldown<=0
 	if retreat:
 		_retreat_cooldown = 0.95
-	if gun and (retreat or _sidestep>0 or _ally_ahead(axis,dist) or (dist<190 and _attack_cooldown>0)):
+	if (boss and _sidestep>0) or (gun and (retreat or _sidestep>0 or _ally_ahead(axis,dist) or (dist<190 and _attack_cooldown>0))):
 		_step_aside(axis,dist<190,delta)
 		return
 	var blocked := not gun and not _clear_contact(_player.global_position)
@@ -373,16 +364,18 @@ func _on_safe_velocity(safe: Vector2) -> void:
 		elif col.has_meta("door_root"):
 			var door = col.get_meta("door_root")
 			if not door._is_open:
-				door.kick_open(safe.normalized(),false,true)
+				door.kick_open(safe.normalized(),false)
 
 func _fire_gun(data: Dictionary,dir: Vector2) -> void:
+	if not _on_screen():
+		return
 	if _ammo<=0:
 		weapon_id = "fists"
 		return
 	_ammo -= 1
 	_recoil = 1
 	_attack_cooldown = float(data.cooldown)*1.46
-	_world.fire_gun_ray(global_position,dir,data,false)
+	_world.fire_gun(global_position,dir,data,false)
 	_world.emit_noise(global_position,data.noise)
 	if _ammo==0:
 		weapon_id = "fists"
@@ -400,8 +393,12 @@ func _swing_melee(data: Dictionary) -> void:
 	if dir.length()<=float(data.range)+12.0 and _clear_contact(_player.global_position) and absf(_locked.angle_to(dir))<1.15:
 		_player.take_damage(1,dir.normalized())
 
+func _on_screen() -> bool:
+	# The canvas uses the 1280×720 virtual resolution, including camera look-ahead.
+	return Rect2(18,18,1244,684).has_point(get_global_transform_with_canvas().origin)
+
 func _can_see_player() -> bool:
-	if sleeping or not is_instance_valid(_player) or _player.is_dead:
+	if sleeping or not is_instance_valid(_player) or _player.is_dead or not _on_screen():
 		return false
 	var to_player := _player.global_position-global_position
 	var dist := to_player.length()
@@ -470,8 +467,9 @@ func panic() -> void:
 	_reaction_timer = 0.44
 
 func apply_knockdown(dir: Vector2,duration: float=3.2) -> void:
-	if sleeping or state==State.DEAD or _shield>0:
+	if sleeping or state==State.DEAD:
 		return
+	armor = false
 	_move_pending = false
 	_warn = 0
 	_alert("!",0.48)
@@ -490,7 +488,7 @@ func apply_knockdown(dir: Vector2,duration: float=3.2) -> void:
 	queue_redraw()
 
 func take_hit(damage: int,dir: Vector2,lethal_melee: bool=false,source: String="gun") -> bool:
-	if state==State.DEAD or sleeping or _shield>0:
+	if state==State.DEAD or sleeping:
 		return false
 	_move_pending = false
 	_warn = 0
@@ -503,15 +501,15 @@ func take_hit(damage: int,dir: Vector2,lethal_melee: bool=false,source: String="
 			_stagger = 0.21
 			velocity = dir*142
 			_hit_flash = 0.13
-			GameState.run.rhythm()
 			return false
-	if damage<=0 and state!=State.DOWNED:
+	# Bosses cannot be finished on the ground, so fists must deal damage directly.
+	if damage<=0 and state!=State.DOWNED and not boss:
 		apply_knockdown(dir,3.1)
 		return false
 	_hp -= maxi(1,damage)
 	_hit_flash = 0.11
 	if _hp<=0 or state==State.DOWNED:
-		_die(dir,source in ["strong","finish","thrown"] or damage>=2 or boss)
+		_die(dir,source in ["finish","thrown"] or damage>=2 or boss)
 		return true
 	_stagger = 0.13
 	velocity = dir.normalized()*138
@@ -519,7 +517,9 @@ func take_hit(damage: int,dir: Vector2,lethal_melee: bool=false,source: String="
 	_world.spawn_blood(global_position,dir,16,8)
 	AudioSynth.play_sfx("melee_hit",0.16,-3)
 	if boss:
-		_world.boss_hit(self)
+		_side = -1 if _side>0 else 1
+		_sidestep = 0.32
+		_target(_player.global_position+dir.orthogonal()*_side*72)
 	elif lethal_melee:
 		apply_knockdown(dir,2.2)
 	else:
@@ -576,7 +576,7 @@ func _draw() -> void:
 	if _swing_visual_timer>0:
 		draw_arc(Vector2.ZERO,41,-0.89,0.89,14,Color("F8918F"),4)
 	if boss:
-		draw_arc(Vector2.ZERO,27,0,TAU,8,accent if _shield<=0 else Color("FFFFFF"),4.0 if _shield>0 else 2.0)
+		draw_arc(Vector2.ZERO,27,0,TAU,8,accent,2.0)
 	Ink.person(self,"boss" if boss else enemy_type,body,accent,weapon_id,_step,velocity.length()/220,_recoil,_swing_visual_timer,_hit_flash,_warn)
 	if armor or (enemy_type=="heavy" and _hp>1):
 		for side in [-1,1]:

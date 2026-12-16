@@ -49,7 +49,7 @@ func _physics_process(delta: float) -> void:
 	elapsed += delta
 	if state==State.IDLE:
 		if dance:
-			rotation = phase+0.25*sin(world._beat*TAU+phase)
+			rotation = phase+0.25*sin(elapsed*6+phase)
 			queue_redraw()
 		scan -= delta
 		if scan<=0 and world.run.entered:
@@ -75,11 +75,6 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector2.ZERO
 	queue_redraw()
 
-func _panic_echo() -> bool:
-	if not GameState.prefs.lights or not world.run.pills_taken or world.run.chapter not in [4,5]:
-		return false
-	return state==State.PANIC and world.run.rush>0 and not world._exit_active and fmod(world.run.rush+phase,1.1)<0.18
-
 func _draw() -> void:
 	if state==State.DEAD:
 		Ink.fallen(self,jacket,false)
@@ -93,11 +88,7 @@ func _draw() -> void:
 			Ink.segment(self,Vector2(8,side*10),Vector2(-1,side*5),Ink.SKIN,5)
 		draw_set_transform(Vector2.ZERO)
 	else:
-		var step: float = world._beat*TAU+phase if dance and state==State.IDLE else elapsed*17
-		if _panic_echo():
-			for side in [-1,1]:
-				draw_line(Vector2(-10,side*14),Vector2(12,side*15),Color("FF213E"),14)
-			draw_circle(Vector2.ZERO,18,Color("FF213E"))
+		var step := elapsed*6+phase if dance and state==State.IDLE else elapsed*17
 		Ink.person(self,"civilian",jacket,Ink.WHITE,"fists",step,1 if state==State.PANIC else 0.55 if dance else 0,0,0,0,0)
 	if state!=State.IDLE and elapsed<0.82:
 		draw_set_transform(Vector2(0,-32).rotated(-rotation),-rotation)

@@ -372,9 +372,9 @@ func _home_prompt() -> String:
 		return "Опять не выдержала. Руки дрожат, но отступать некуда."
 	var basics := "WASD / СТИК — ХОДИТЬ     ·     1–4 — БЫСТРЫЙ ВЫБОР"
 	if run.pills_flushed:
-		return basics+"     ·     Ясная голова. Кураж недоступен."
+		return basics+"     ·     Ясная голова."
 	if run.pills_taken:
-		return basics+"     ·     В начале боя +3 к куражу"
+		return basics+"     ·     Лекарство принято."
 	return basics+("     ·     Капсулы у кровати или раковина в ванной" if destination==6 else "     ·     Лекарство у кровати")
 
 func _move_apartment(delta: float) -> void:
@@ -436,8 +436,6 @@ func _zone_label(id: String) -> String:
 
 func _zone_detail(id: String) -> String:
 	if id=="journal": return "   (%d/12)"%run.pages()
-	if id=="flush": return "   ·   Без куража"
-	if id=="pills": return "   ·   +3 к куражу в начале боя"
 	return ""
 
 func _zone_rect(id: String) -> Rect2:
@@ -450,9 +448,9 @@ func _help() -> void:
 	var bindings := [
 		["Ход",cfg.label("move_up")+cfg.label("move_left")+cfg.label("move_down")+cfg.label("move_right")+"   /   Стрелки"],
 		["Прицел", "Мышь"],["Огонь или удар", cfg.label("attack")],
-		["Бросить предмет",cfg.label("throw_weapon")],["Сильный удар",cfg.label("strong")],
-		["Взять, добить, открыть",cfg.label("interact")+"   /   Пробел"],
-		["Кураж",cfg.label("rush")],["Дальний обзор",cfg.label("look_ahead")],
+		["Взять, сменить или бросить",cfg.label("throw_weapon")],
+		["Добить или осмотреть",cfg.label("interact")+"   /   Пробел"],
+		["Дальний обзор",cfg.label("look_ahead")],
 		["Заново",cfg.label("restart")],["Пауза","Esc"]]
 	for i in bindings.size():
 		var y := 156+44*i
@@ -460,16 +458,15 @@ func _help() -> void:
 		text(bindings[i][1],570,y,20,MILK,1,FACE,234)
 		bar(84,y+13,487,1,BORDER)
 	var actions := [
-		["01    СЛУЖЕБНЫЙ ВХОД","Разгонись, чтобы открыть дверь и сбить охрану. Сильным ударом можно проломить треснувшие доски."],
-		["02    КОПИ АДРЕНАЛИН","Чередуй приёмы в серии. Когда шкала заполнится, включи кураж и получай вдвое больше очков за цели."],
-		["03    СЛЕДИ ЗА КАРТОЙ","Розовым отмечена охрана, жёлтым — улики. Код от сейфа у босса. Шумный взлом привлечёт охрану. Выход отмечен мятным."],
-		["04    ЕЩЁ ДУБЛЬ","Только после победы можно выбрать перк. Открой телефон в квартире для контрактов и пари."]]
+		["01    ПРОХОД","Двери открываются сами. Убери охрану, чтобы попасть к главной цели. После зачистки стрелка укажет на выход."],
+		["02    ПРЕДМЕТЫ",cfg.label("throw_weapon")+" рядом с оружием — взять или сменить. Если целишься во врага или рядом ничего нет, Рин бросит то, что в руке."],
+		["03    ОБХОД","Сломай доски или замок ударом оружия, броском или выстрелом из дробовика в упор. Код от сейфа у главной цели."],
+		["04    КОМБО","За каждую цель получаешь 100 × комбо. До следующей есть 3,5 секунды. Ранение обрывает серию. Улики и пульты дают премию."]]
 	for i in actions.size():
 		var y := 156+i*116
 		text(actions[i][0],651,y,21,MINT)
 		para(actions[i][1],651,y+32,536,17)
-	var extra := "Shift — дальний обзор" if cfg.bound.look_ahead==KEY_SHIFT else cfg.label("look_ahead")+" — дальний обзор"
-	text(extra+"      /      F2 — палитра      /      F11 — весь экран",86,659,17,MUTED)
+	text("F2 — палитра      /      F11 — весь экран",86,659,17,MUTED)
 	button("menu","НАЗАД",909,617,267,52,true)
 
 func _bonus() -> void:
@@ -484,7 +481,7 @@ func _closet() -> void:
 	panel(104,38,1072,646)
 	text("ГАРДЕРОБ",148,113,44,MILK)
 	text("$%d"%run.wallet,1126,110,27,MINT,1)
-	text("Образ остаётся навсегда. Подходящий перк даёт 4 деления куража на старте.",150,149,17,MUTED)
+	text("Купленные образы остаются в гардеробе. Меняй их перед выездом.",150,149,17,MUTED)
 	for i in Run.LOOKS.size():
 		var id: String = Run.LOOKS.keys()[i]
 		var row: Array = Run.LOOKS[id]
@@ -500,7 +497,6 @@ func _closet() -> void:
 		var status := "НАДЕТО" if run.look==id else "ВЫБРАТЬ" if id in run.owned else "КУПИТЬ   $%d"%row[3]
 		text(status,pos.x+459,pos.y+38,15,MINT if id in run.owned else GOLD,1)
 		para(row[4],pos.x+87,pos.y+58,377,15,MUTED)
-		text("%s   /   %s"%[Run.PERKS[Run.DUOS[id][0]][0],Run.PERKS[Run.DUOS[id][1]][0]],pos.x+87,pos.y+104,13,MINT)
 	button("room","В КВАРТИРУ",148,599,273,47,true)
 	if message_time>0:
 		text(message,1101,633,20,HOT,1)

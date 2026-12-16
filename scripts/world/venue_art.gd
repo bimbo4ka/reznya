@@ -13,7 +13,7 @@ var edge: Color
 var chapter: int
 var rng := RandomNumberGenerator.new()
 var live := Node2D.new()
-var beat := 0.0
+var light_time := 0.0
 var cleared := false
 var pulsate := true
 var shadows := true
@@ -44,10 +44,10 @@ func animate(t: float,done: bool,lights: bool,center: Vector2) -> void:
 		queue_redraw()
 	cleared = done
 	pulsate = lights
-	if lights and int(t*20)!=int(beat*20) or changed:
-		view = Rect2(center-Vector2(572,357),Vector2(1144,714))
+	if lights and int(t*20)!=int(light_time*20) or changed:
+		view = Rect2(center-Vector2(660,404),Vector2(1320,808))
 		live.queue_redraw()
-	beat = t
+	light_time = t
 
 func _draw() -> void:
 	rng.seed = 7307+chapter*43
@@ -361,19 +361,19 @@ func _lights() -> void:
 		if not view.has_point(p):
 			continue
 		for j in 4:
-			var v := Vector2.from_angle(beat*0.32+i+j*PI/2)
+			var v := Vector2.from_angle(light_time*0.32+i+j*PI/2)
 			live.draw_line(p,p+v*26,Color("1A1729"),8)
-	var kick := 0.0 if cleared or not pulsate else pow(1-fmod(beat,1.0),2)
+	var kick := 0.0 if cleared or not pulsate else 0.35+0.25*sin(light_time*1.6)
 	for i in led.size():
 		if not view.has_point(led[i]):
 			continue
-		var level := 0.55+0.35*sin(i+beat*1.52) if pulsate else 0.68
+		var level := 0.55+0.35*sin(i+light_time*1.52) if pulsate else 0.68
 		live.draw_circle(led[i],3.3,Color(edge,level))
 	if chapter==2 and not cleared:
 		for i in 6:
 			var x := 396.0+i*96
 			var c := edge if i%2 else accent
-			var sway := (sin(beat*0.47+i)*211) if pulsate else 0.0
+			var sway := (sin(light_time*0.47+i)*211) if pulsate else 0.0
 			var pts := PackedVector2Array([Vector2(x-9,37),Vector2(x+9,37),Vector2(x+sway+50,808),Vector2(x+sway-50,808)])
 			live.draw_colored_polygon(pts,Color(c,0.053+kick*0.055))
 			_pool(live,Vector2(x+sway,689),160,Color(c,0.13+kick*0.095))

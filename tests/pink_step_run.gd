@@ -12,16 +12,14 @@ func medicine() -> void:
 	var plain := Run.new("")
 	check(not plain.choose_pills(true),"sink is only available in the final chapter")
 	plain.enter()
-	check(plain.charge==0 and not plain.choose_pills(),"a dose is optional and cannot be taken in combat")
+	check(not plain.pills_taken and not plain.choose_pills(),"a dose is optional and cannot be taken in combat")
 	for perk in ["","velvet"]:
 		var dose := Run.new("")
 		dose.next_perk = perk
 		check(dose.choose_pills() and not dose.choose_pills(),"one choice per attempt")
 		dose.enter()
 		dose.enter()
-		check(dose.charge==(7 if perk else 3),"apply dose and any matching perk exactly once")
-		dose.rhythm(9)
-		check(dose.charge==8 and dose.activate(),"rush still works")
+		check(dose.pills_taken and dose.perks.size()==int(not perk.is_empty()),"keep choice and consume perk once")
 	var last := Run.new("")
 	last.choose(6)
 	check(last.choose_pills() and not last.choose_pills(true),"taking and flushing are exclusive")
@@ -33,10 +31,7 @@ func medicine() -> void:
 	last.next_perk = "velvet"
 	last.enter()
 	last.register_kill("finish",false)
-	last.rhythm(8)
-	check(last.pills_flushed and last.charge==0 and not last.activate(),"neither a perk nor a combo can restore the locked meter")
-	last.charge = 8
-	check(not last.activate() and last.rush==0,"even a full meter cannot activate on the clear path")
+	check(last.pills_flushed and last.score()==100,"story choice does not modify points")
 
 func _initialize() -> void:
 	medicine()
@@ -78,28 +73,30 @@ func _initialize() -> void:
 	check(risk.wallet==430 and risk.stake==0,"Partial bonus paid on clear")
 	for score in [1999,2000,2599,2600,3499,3500,5049,5050,6599,6600]:
 		var test := Run.new("")
-		test.points = score-1100
+		test.points = score
 		var expected := "S" if score>=6600 else "A+" if score>=5050 else "A" if score>=3500 else "B" if score>=2600 else "C" if score>=2000 else "D"
 		check(test.rank_letter()==expected,"Rank at %d"%score)
 	var skilled := Run.new("")
 	skilled.points = 6700
 	skilled.wounded()
-	check(skilled.rank_letter()=="A","Repeated move with a wound caps the rank at A")
-	skilled.moves = 3
-	check(skilled.rank_letter()=="S","Three changes within combos allow S after damage")
+	check(skilled.rank_letter()=="S","grade depends only on combo points")
 	var dance := Run.new("")
 	dance.look = "stage"
 	dance.contract(2)
-	for method in ["strong","melee","gun","finish","gun","throw"]:
+	for method in ["gun","melee","gun","finish","gun","throw"]:
 		dance.register_kill(method,false)
-	check(dance.moves==5 and dance.job_complete() and dance.window()==2.5 and dance.points==2525,"Variety bonus and choreography")
+	check(dance.peak==6 and dance.job_complete() and dance.window()==3.5 and dance.points==2100,"combo contract")
+	dance.tick(3.49)
+	check(dance.combo==6,"combo lasts for the whole window")
+	dance.tick(0.02)
+	check(dance.combo==0 and dance.score()==2100,"timeout resets only the streak")
 	var original := Run.new("")
 	original.contract(3)
 	original.clues = 2
 	check(not original.job_complete(),"Finding notes alone does not fulfil the recording contract")
 	original.papers = true
 	original.finish()
-	check(original.wallet==800,"Recording and notes contract")
+	check(original.wallet==1100 and original.paid_job==800,"Recording and notes contract")
 	var business := Run.new("")
 	business.look = "business"
 	business.contract(1)

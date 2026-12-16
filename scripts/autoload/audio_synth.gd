@@ -14,11 +14,8 @@ var _filter := AudioEffectLowPassFilter.new()
 var _bus := -1
 var _space: Array[AudioStreamPlayer2D] = []
 var _room := AudioEffectReverb.new()
-var _beat_player := AudioStreamPlayer.new()
 var _scene_player := AudioStreamPlayer.new()
 var _withdrawal := AudioStreamPlayer.new()
-var _output_latency := 0.0
-var _refresh_at := 0
 var _heartbeat := 0.0
 var _music_gain := 0.0
 var _effect_gain := 0.0
@@ -27,7 +24,6 @@ var _muted_room := false
 func mix_levels(music: int, effects: int) -> void:
 	_music_gain = linear_to_db(maxf(0.00001,music/100.0))
 	_effect_gain = linear_to_db(maxf(0.00001,effects/100.0))
-	_beat_player.volume_db = -13.5+_music_gain
 	_withdrawal.volume_db = -14.0+_effect_gain
 	set_muffled(_muted_room)
 
@@ -38,17 +34,13 @@ func set_withdrawal(active: bool) -> void:
 	elif not active and _withdrawal.playing:
 		_withdrawal.stop()
 
-func ambience(large: bool,rush: bool,low: bool,delta: float) -> void:
+func ambience(large: bool,low: bool,delta: float) -> void:
 	_room.room_size = 0.65 if large else 0.31
 	_room.wet = 0.092 if large else 0.038
 	_heartbeat -= delta
 	if low and _heartbeat<=0.0:
 		_heartbeat = 0.68
 		play_sfx("pulse",0.023,-7)
-	if rush and _current_track=="side_a" and not _beat_player.playing:
-		_beat_player.play()
-	elif not rush:
-		_beat_player.stop()
 
 func spatial(id: String,pan: float,level: float) -> void:
 	if id not in _sfx_streams:
@@ -88,9 +80,6 @@ func _ready() -> void:
 		player.panning_strength = 1.6
 		add_child(player)
 		_space.append(player)
-	_beat_player.bus = STUDIO_BUS
-	_beat_player.volume_db = -13.5
-	add_child(_beat_player)
 	_scene_player.bus = STUDIO_BUS
 	add_child(_scene_player)
 	_withdrawal.bus = STUDIO_BUS
@@ -112,7 +101,6 @@ func _ready() -> void:
 
 	_build_sfx()
 	_build_music_loops()
-	_beat_player.stream = _music_streams["pink_step"]
 
 func _build_sfx() -> void:
 	_sfx_streams["crack"] = _foley(0.29,0)
@@ -151,8 +139,6 @@ func _build_music_loops() -> void:
 	for id in ["after_hours","carbon","gilded","take_07","crown","sirens","lobby"]:
 		_music_streams[id] = load("res://assets/pink_step/"+id+".ogg")
 	_music_streams["apartment"] = _make_room_loop()
-	# Extra percussion layer for the first chapter.
-	_music_streams["pink_step"] = _make_synth_loop(124.0, [110.0, 110.0, 130.81, 146.83, 110.0, 110.0, 164.81, 146.83], true)
 
 func _make_room_loop() -> AudioStreamWAV:
 	# Low refrigerator and rain-like room tone; deliberately far below level music.
@@ -243,18 +229,6 @@ func play_music(track_id: String) -> void:
 	set_muffled(false)
 	_music_player.play()
 
-# Use the audible beat even after pausing, resizing or looping the club track.
-func sync_beats(fallback: float,bpm: float) -> float:
-	if not _music_player.playing or DisplayServer.get_name()=="headless" or OS.has_feature("movie"):
-		return fallback
-	var now := Time.get_ticks_msec()
-	if now>=_refresh_at:
-		_output_latency = AudioServer.get_output_latency()
-		_refresh_at = now+1500
-	var seconds := _music_player.get_playback_position()+AudioServer.get_time_since_last_mix()-_output_latency
-	var measured := maxf(0.0,seconds*bpm/60.0)
-	return fallback+wrapf(measured-fallback,-64.0,64.0)
-
 var _room_fade: Tween
 
 func fade_music_out(duration: float) -> void:
@@ -276,7 +250,6 @@ func set_muffled(active: bool) -> void:
 
 func stop_music() -> void:
 	set_withdrawal(false)
-	_beat_player.stop()
 	_room.wet = 0.0
 	_current_track = ""
 	_music_player.stop()
@@ -440,60 +413,6 @@ func _make_glass_shatter(dur: float) -> AudioStreamWAV:
 		var burst := randf_range(-1.0, 1.0) * exp(-t * 14.0) * 0.75
 		samples[i] = clampf((ring + burst) * 0.8, -1.0, 1.0)
 	return _pack_wav(samples)
-
-func _make_synth_loop(bpm: float, bass_notes: Array, bright_lead: bool) -> AudioStreamWAV:
-	var beat_dur := 60.0 / bpm
-	var sixteenth := beat_dur / 4.0
-	var total_steps := bass_notes.size() * 2 # 16 sixteenth steps = 1 bar or 2 bars
-	var total_dur := total_steps * sixteenth
-	var count := int(total_dur * SAMPLE_RATE)
-	var samples := PackedFloat32Array()
-	samples.resize(count)
-
-	var bass_phase := 0.0
-	var kick_phase := 0.0
-	var lead_phase := 0.0
-
-	for i in range(count):
-		var sec := float(i) / float(SAMPLE_RATE)
-		var step_f := sec / sixteenth
-		var step_idx := int(step_f) % total_steps
-		var step_t: float = step_f - floorf(step_f)
-
-		# Driving synthwave bass on every 16th note
-		var note_freq: float = bass_notes[(step_idx / 2) % bass_notes.size()]
-		bass_phase += TAU * note_freq / SAMPLE_RATE
-		var saw := 2.0 * fmod(bass_phase / TAU, 1.0) - 1.0
-		var bass_env := exp(-step_t * 3.8)
-		var bass := (saw * 0.45 + sin(bass_phase * 0.5) * 0.55) * bass_env * 0.38
-
-		# Four-on-the-floor kick on steps 0, 4, 8, 12
-		var kick := 0.0
-		if step_idx % 4 == 0:
-			var kt: float = step_t
-			var kf := lerpf(135.0, 46.0, pow(kt, 0.4))
-			kick_phase += TAU * kf / SAMPLE_RATE
-			kick = sin(kick_phase) * exp(-kt * 7.5) * 0.55
-		else:
-			kick_phase = 0.0
-
-		# Snare/hat noise on 4 & 12 or offbeats
-		var hat := 0.0
-		if step_idx % 4 == 2:
-			hat = randf_range(-1.0, 1.0) * exp(-step_t * 14.0) * 0.16
-		elif step_idx % 8 == 4:
-			hat = randf_range(-1.0, 1.0) * exp(-step_t * 8.0) * 0.25
-
-		# Sparse neon arp
-		var lead := 0.0
-		if bright_lead and (step_idx % 2 == 1):
-			var lf := note_freq * 4.0
-			lead_phase += TAU * lf / SAMPLE_RATE
-			lead = sin(lead_phase) * exp(-step_t * 5.0) * 0.12
-
-		samples[i] = clampf(bass + kick + hat + lead, -0.95, 0.95)
-	return _pack_wav(samples, true)
-
 
 # Short synthetic effort sounds. A noise source excites a pair of formants.
 func _foley(duration: float,kind: int) -> AudioStreamWAV:

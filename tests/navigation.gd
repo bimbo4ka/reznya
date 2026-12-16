@@ -74,15 +74,18 @@ func test() -> void:
 				print("FAIL shortcut initially walkable ",center)
 			w._player.position = start
 			if i==1:
-				w.fire_gun_ray(start,normal,LevelData.WEAPONS.pistol,true)
+				w.fire_gun(start,normal,LevelData.WEAPONS.pistol,true)
+				for tick in 6:
+					await physics_frame
 				if panel.broken:
 					failures += 1
 					print("FAIL pistol breached panel")
-				w.fire_gun_ray(start,normal,LevelData.WEAPONS.shotgun,true)
+				w.fire_gun(start,normal,LevelData.WEAPONS.shotgun,true)
 			elif i==2:
 				w.spawn_thrown_weapon("mic_stand",start,normal)
 			else:
-				w._player._perform_melee_hit(LevelData.WEAPONS.fists,normal,true)
+				w._player.weapon_id = "mic_stand"
+				w._player._perform_melee_hit(LevelData.WEAPONS.mic_stand,normal)
 			for tick in 9:
 				await physics_frame
 			var path := NavigationServer2D.map_get_path(map,start,center+normal*50,true)
@@ -92,9 +95,12 @@ func test() -> void:
 		var stash = w._stash
 		w._player.position = stash.position-Vector2.RIGHT*38
 		if i%2==0:
-			w._player._perform_melee_hit(LevelData.WEAPONS.fists,Vector2.RIGHT,true)
+			w._player.weapon_id = "katana"
+			w._player._perform_melee_hit(LevelData.WEAPONS.katana,Vector2.RIGHT)
 		else:
-			w.fire_gun_ray(w._player.position,Vector2.RIGHT,LevelData.WEAPONS.pistol,true)
+			w.fire_gun(w._player.position,Vector2.RIGHT,LevelData.WEAPONS.shotgun,true)
+			for tick in 6:
+				await physics_frame
 		if not stash.unlocked or stash.collected or w.has_stash_code:
 			failures += 1
 			print("FAIL forced stash ",i+1)

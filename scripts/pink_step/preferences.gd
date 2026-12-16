@@ -5,13 +5,12 @@ const DEFAULT_HEARTS := 6
 const KEYS := {
 	"move_up":["Вверх",KEY_W], "move_down":["Вниз",KEY_S],
 	"move_left":["Влево",KEY_A], "move_right":["Вправо",KEY_D],
-	"interact":["Действие",KEY_E], "restart":["Заново",KEY_P],
-	"rush":["Кураж",KEY_Q], "strong":["Сильный удар",KEY_F],
+	"interact":["Действие",KEY_E], "restart":["Заново",KEY_R],
 	"look_ahead":["Обзор",KEY_SHIFT],
-	"attack":["Атака",0], "throw_weapon":["Бросок",0]
+	"attack":["Атака",0], "throw_weapon":["Оружие",0]
 }
-const PAD := {"interact":JOY_BUTTON_A,"throw_weapon":JOY_BUTTON_X,"strong":JOY_BUTTON_LEFT_SHOULDER,"look_ahead":JOY_BUTTON_RIGHT_SHOULDER,"rush":JOY_BUTTON_Y,"restart":JOY_BUTTON_BACK}
-const BLOCKED := [KEY_ESCAPE,KEY_TAB,KEY_ENTER,KEY_KP_ENTER,KEY_SPACE,KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN,KEY_F2,KEY_F11,KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6]
+const PAD := {"interact":JOY_BUTTON_A,"throw_weapon":JOY_BUTTON_X,"look_ahead":JOY_BUTTON_RIGHT_SHOULDER,"restart":JOY_BUTTON_BACK}
+const BLOCKED := [KEY_ESCAPE,KEY_TAB,KEY_ENTER,KEY_KP_ENTER,KEY_SPACE,KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN,KEY_F2,KEY_F3,KEY_F11,KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6]
 var hearts := DEFAULT_HEARTS
 var music := 100
 var effects := 100
@@ -39,14 +38,17 @@ func open(path:=FILE) -> void:
 	shadows = cfg.get_value("view","shadows",true)
 	lights = cfg.get_value("view","lights",true)
 	fullscreen = cfg.get_value("view","fullscreen",false)
+	# Older saves stored the old default even for untouched actions.
+	var legacy := not cfg.has_section_key("keys","version")
+	var reserved_r := KEYS.keys().any(func(action): return action!="restart" and cfg.get_value("keys",action,0)==KEY_R)
 	for id in KEYS:
 		if not InputMap.has_action(id):
 			added.append(id)
 			InputMap.add_action(id,0.22)
 		defaults[id] = InputMap.action_get_events(id)
 		var key := int(cfg.get_value("keys",id,KEYS[id][1]))
-		if id=="strong" and key==KEY_SHIFT and not cfg.has_section_key("keys","look_ahead"):
-			key = KEY_F
+		if legacy and id=="restart" and key in [KEY_P,KEY_R]:
+			key = KEY_P if reserved_r else KEY_R
 		bound[id] = KEYS[id][1] if key in BLOCKED or key<0 else key
 		_bind(id)
 
@@ -64,6 +66,7 @@ func save() -> void:
 		return
 	var cfg := ConfigFile.new()
 	cfg.set_value("game","hearts",hearts)
+	cfg.set_value("keys","version",2)
 	for key in ["music","effects","shake","shadows","fullscreen","lights"]:
 		cfg.set_value("view",key,get(key))
 	for id in bound:

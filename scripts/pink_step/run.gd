@@ -3,20 +3,16 @@ extends RefCounted
 const Campaign := preload("res://scripts/pink_step/campaign.gd")
 const PROFILE := "user://pink_step.cfg"
 const PERKS := {
-	"coda": ["КОДА","Один раз за бой полная шкала спасает от гибели.","СПАСЕНИЕ"],
-	"loop": ["ПЕТЛЯ","Кураж длится 6 секунд вместо 4.","КУРАЖ"],
-	"echo": ["ЭХО", "Окно комбо длиннее на 2 секунды.", "КОМБО"],
+	"coda": ["КОДА","Один раз за бой смертельный удар оставляет одно сердце.","СПАСЕНИЕ"],
+	"loop": ["ПЕТЛЯ","За завершение главы получи ещё $500.","НАГРАДА"],
+	"echo": ["ЭХО", "Удваивает денежный бонус за комбо.", "КОМБО"],
 	"tempo": ["ТЕМП", "Между атаками проходит на 25% меньше времени.", "СКОРОСТЬ"],
 	"encore": ["НА БИС", "Каждое убийство со второй цели в комбо возвращает патрон.", "ПАТРОНЫ"],
 	"duet": ["ДУЭТ", "Выстрел пробивает первую цель и может задеть вторую.", "ВЫСТРЕЛ"],
-	"velvet": ["БАРХАТ", "После добивания шок проходит сразу. Получи 2 деления куража.", "ЗДОРОВЬЕ"],
+	"velvet": ["БАРХАТ", "Добивание восстанавливает одно сердце.", "ЗДОРОВЬЕ"],
 	"tip": ["ЧАЕВЫЕ", "За ближний бой, бросок и добивание платят вдвое больше.", "ДЕНЬГИ"],
 	"vinyl": ["ВИНИЛ", "Бросок сразу выводит из боя обычного охранника.", "БРОСОК"],
 	"solo": ["СОЛО", "За 3 цели без ран удвой бонус. Рана сжигает ставку.", "БОНУС"],
-}
-const DUOS := {
-	"daily":["velvet","duet"], "sport":["tempo","echo"], "stage":["echo","encore"],
-	"biker":["vinyl","tip"], "business":["tip","solo"], "black":["solo","tempo"]
 }
 const RARE := ["coda","loop"]
 const AWARDS := [
@@ -29,9 +25,9 @@ const AWARDS := [
 ]
 const MIXES := [
 	["Обычная смена","Знакомые маршруты охраны. Обычные условия.",0],
-	["Затмение","Свет погас. На карте видна только ближайшая охрана.",700],
-	["Демо сестры","Собери три розовые кассеты, отмеченные кругами на карте.",900],
-	["Генеральная","Включи два пульта. Ещё четверо противников получают броню.",1200]
+	["Затмение","Свет погас. Найди выход в темноте.",700],
+	["Демо сестры","Пройди рядом с тремя розовыми кассетами, чтобы забрать их.",900],
+	["Генеральная","У четверых противников броня. Для премии подойди к двум пультам.",1200]
 ]
 const WAGER := 300
 var mix := 0
@@ -50,7 +46,6 @@ var fail_streak := 0
 var lost_wager := false
 var wager_return := 0
 var tier := 0
-var repeat_style := 0
 var entered := false
 # Only the completed ending belongs to the archive. A new attempt starts undecided.
 var pills_taken := false
@@ -75,9 +70,6 @@ func toggle_bet() -> void:
 	if not entered and (wallet>=WAGER or wager_armed):
 		wager_armed = not wager_armed
 
-func matched(id: String) -> bool:
-	return id in DUOS[look]
-
 func job_level(index: int) -> int:
 	return mini(2,wins[index])
 
@@ -90,7 +82,7 @@ func job_text(index: int) -> String:
 		return JOBS[index][1]
 	match index:
 		1: return "Без ранений." if level==1 else "Без ранений, время боя до 65 с."
-		2: return "Смени приём в серии не менее %d раз."%(5+level)
+		2: return "Собери комбо ×%d."%(5+level)
 		3: return "Спаси запись и забери обе улики за %d с боя."%(90 if level==1 else 65)
 	return JOBS[index][1]
 
@@ -98,15 +90,15 @@ const REROLL_COST := 150
 const LOOKS := {
 	"daily":["ПОВСЕДНЕВНЫЙ","1E1C24","C81D25",0,"Рин, 20 лет, студентка. Её пальто на каждый день. Обычный разгон и торможение."],
 	"sport":["СПОРТИВНЫЙ","28BCA7","FFEFDD",1250,"Быстрее разгон и торможение. У промаха дольше восстановление."],
-	"stage":["СЦЕНИЧЕСКИЙ","BB59EC","FFE4AA",1800,"Вдвое больше за смену приёма. Серия короче на секунду."],
-	"biker":["БАЙКЕРСКИЙ","55556A","FF673B",2200,"Сильный удар быстрее на 30%. Скорость ниже на 8%."],
+	"stage":["СЦЕНИЧЕСКИЙ","BB59EC","FFE4AA",1800,"Двойная оплата начиная со второй цели в комбо."],
+	"biker":["БАЙКЕРСКИЙ","55556A","FF673B",2200,"Пауза между ударами короче на 30%. Скорость ниже на 8%."],
 	"business":["ДЕЛОВОЙ","F4E5DC","CE184D",2700,"Оплата за цель выше на 50%. Для ранга S нужно ещё 450 очков."],
-	"black":["ТРАУРНЫЙ","39334B","FF3358",3200,"С одним сердцем атаки быстрее на 40%. Шок длится дольше."]
+	"black":["ТРАУРНЫЙ","39334B","FF3358",3200,"С одним сердцем атаки быстрее на 40%."]
 }
 const JOBS := [
 	["Свободный заход","Без дополнительного условия.",0],
 	["Чистая запись","Заверши вылазку с одним ранением или меньше.",650],
-	["Хореография","Смени приём в серии не менее пяти раз.",750],
+	["Хореография","Собери комбо ×5.",750],
 	["Оригинал","Спаси запись и забери обе улики.",800]
 ]
 var look := "daily"
@@ -116,12 +108,6 @@ var paid_job := 0
 var papers := false
 var finds := 0
 var visits := 0
-var moves := 0
-var last_style := ""
-var used := {}
-var charge := 0
-var rush := 0.0
-var shows := 0
 var redraws := 0
 
 func price() -> int:
@@ -148,18 +134,6 @@ func found(index: int) -> void:
 	finds |= 1<<((chapter-1)*2+index)
 	_save()
 
-func activate() -> bool:
-	if pills_flushed or charge<8 or rush>0 or settled:
-		return false
-	charge = 0
-	rush = 6.0 if "loop" in perks else 4.0
-	shows += 1
-	return true
-
-func rhythm(n:=1) -> void:
-	if not pills_flushed and rush<=0 and not settled:
-		charge = mini(8,charge+n)
-
 var wallet := 0
 # Completed chapters, high scores and evidence are independent. Money,
 # clothes, contracts and the one-use reward travel with the heroine.
@@ -176,7 +150,6 @@ var best_rank: String:
 	get: return ranks[chapter-1]
 	set(value): ranks[chapter-1] = value
 var terminals := 0
-var beat_kills := 0
 
 func choose(number: int) -> void:
 	if not entered and number>=1 and number<=Campaign.COUNT:
@@ -330,21 +303,16 @@ func enter() -> void:
 		wallet -= WAGER
 	wager_armed = false
 	if next_perk in PERKS and perks.is_empty():
-		if matched(next_perk):
-			rhythm(4)
 		perks.append(next_perk)
 		next_perk = ""
-	if pills_taken:
-		rhythm(3)
 	if wager_live or not perks.is_empty():
 		_save()
 
 func window() -> float:
-	return (5.5 if "echo" in perks else 3.5) - (1.0 if look=="stage" else 0.0)
+	return 3.5
 
 func tick(delta: float) -> void:
 	elapsed += delta
-	rush = maxf(0.0,rush-delta)
 	remaining = maxf(0, remaining - delta)
 	if remaining <= 0:
 		combo = 0
@@ -362,25 +330,12 @@ func register_kill(style: String, boss: bool) -> int:
 		fee = fee*3/2
 	if style != "gun" and "tip" in perks:
 		fee *= 2
+	if look=="stage" and combo>1:
+		fee *= 2
 	wallet += fee
 	earned += fee
-	var swap := combo>1 and last_style!=style
-	repeat_style = repeat_style+1 if last_style==style else 1
-	var value := 100+40*mini(combo-1,6)-mini(65,maxi(0,repeat_style-3)*18)
-	if swap:
-		moves += 1
-		value += 180 if look=="stage" else 90
-	if style in ["desk","wall","chain"]:
-		value += 75
-	if style not in used:
-		value += 85
-		used[style] = true
-	last_style = style
-	points += value*2 if rush>0 else value
-	rhythm(2 if swap or style in ["finish","desk","wall"] else 1)
-	var bonus := 10 * mini(8, combo)
-	if style in ["finish","desk","wall"] and "velvet" in perks:
-		rhythm(2)
+	points += 100*combo
+	var bonus := (20 if "echo" in perks else 10)*mini(8,combo)
 	if "solo" in perks:
 		if needed == 0:
 			needed = 3
@@ -443,7 +398,6 @@ func wounded() -> int:
 	return lost
 
 func clear_stage() -> void:
-	rush = 0.0
 	_credit(stake)
 	stake = 0
 	needed = 0
@@ -465,13 +419,13 @@ func plus_goal() -> int:
 	return (a_goal()+s_goal())/2
 
 func score() -> int:
-	return points + peak * 75 + clues * 150 + maxi(0, 500 - wounds * 100) + maxi(0, 600 - int(elapsed) * 5)
+	return points
 
 func rank_letter() -> String:
 	var result := score()
-	if result >= s_goal() and (moves>=3 or wounds==0):
+	if result>=s_goal():
 		return "S"
-	if result>=plus_goal() and (moves>=1 or wounds==0):
+	if result>=plus_goal():
 		return "A+"
 	if result>=a_goal():
 		return "A"
@@ -483,7 +437,7 @@ func job_complete() -> bool:
 	var level := tier if settled else job_level(job)
 	match job:
 		1: return wounds<=(1 if level==0 else 0) and (level<2 or elapsed<=65.0)
-		2: return moves>=5+level
+		2: return peak>=5+level
 		3: return papers and clues==2 and (level==0 or elapsed<=(90.0 if level==1 else 65.0))
 	return true
 
@@ -505,7 +459,9 @@ func finish() -> void:
 		paid_mix = MIXES[mix][2]
 	if wager_live and rank_letter() in ["A","A+","S"]:
 		wager_return = WAGER*2
-	var extra := paid_job+paid_mix+wager_return
+	var extra := paid_job+paid_mix+wager_return+100*terminals+150*clues
+	if "loop" in perks:
+		extra += 500
 	wallet += extra
 	earned += extra-(WAGER if wager_live else 0)
 	recording = recording or (papers and chapter==1)
@@ -516,7 +472,6 @@ func finish() -> void:
 			earned_badges |= 1<<i
 	trophies |= earned_badges
 	_draw_perks()
-	# A higher score can still be an A when a player repeats one move.
 	# Preserve the best grade and fastest valid clear independently.
 	var ms := roundi(elapsed*1000.0)
 	if ms>0 and (not best_times[chapter-1] or ms<best_times[chapter-1]):

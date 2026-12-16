@@ -20,7 +20,7 @@ var journal_page := 1
 var closing := false
 var profile := Run.PROFILE
 var _fps := Label.new()
-var _fps_enabled := true
+var _fps_enabled := false
 var _fps_time := 0.0
 
 func _ready() -> void:
@@ -39,6 +39,7 @@ func _ready() -> void:
 	_fps.add_theme_color_override("font_color",Color("A8A4AA"))
 	_fps.add_theme_color_override("font_outline_color",Color("09080C"))
 	_fps.add_theme_constant_override("outline_size",5)
+	_fps.visible = _fps_enabled
 	overlay.add_child(_fps)
 	_refresh_fps()
 

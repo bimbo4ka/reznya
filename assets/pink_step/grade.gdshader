@@ -3,7 +3,6 @@ render_mode unshaded;
 
 uniform bool blackout = false;
 uniform vec2 origin;
-uniform float rush = 0.0;
 uniform float comedown : hint_range(0.0, 1.0) = 0.0;
 uniform vec2 tremor = vec2(0.0);
 uniform float relief : hint_range(0.0, 1.0) = 0.0;
@@ -26,9 +25,6 @@ void fragment() {
 	float pink = smoothstep(0.24,0.6,ink.r-ink.g)*smoothstep(0.23,0.44,ink.b);
 	shades += vec3(0.18*pink);
 	vec3 color = mono ? mix(shades,ink*vec3(1.28,0.86,0.87),red) : mix(ink,vec3(luma),0.09*(1.0-red));
-	if (rush>0.0) {
-		color += (mono ? vec3(0.18) : vec3(0.024,0.29,0.22))*edge*edge*rush;
-	}
 	if (relief>0.0) {
 		vec3 tint = mix(vec3(0.94,0.20,0.46),vec3(0.18,0.94,0.85),smoothstep(-0.75,0.75,q.x));
 		color += (mono ? vec3(0.50) : tint)*(0.12+0.48*edge)*relief;

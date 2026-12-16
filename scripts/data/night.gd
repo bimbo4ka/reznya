@@ -109,7 +109,6 @@ static func aurelia() -> Dictionary:
 	v.prop(5.69,28.26,4.59,1.35,"РЕСЕПШН")
 	v.prop(5.81,32.75,8.14,0.88,"ГАРДЕРОБ")
 	v.data.note_pos = [p(2.21,30.57),p(25.3,7.4)]
-	v.data.goals = [p(15.1,2.2),p(29,2.35)]
 	v.data.panels = [p(3.22,2.6),p(42.37,10.19)]
 	v.data.tapes = [p(1.5,25.38),p(41.42,2.68),p(16.5,2.51)]
 	v.data.terminals = []
@@ -145,7 +144,7 @@ static func aurelia() -> Dictionary:
 		[28.8,4.8,"gunner","smg",27.8,8],
 		[22.7,9.5,"sponsor","pistol",20.3,9.5],
 		[21.9,2.8,"boss","pistol",25.6,3.1]
-	],17,6,[["bottle",38,32],["smg",29.6,30.5],["shotgun",8.79,29.78],["mirror_shard",6.6,14],["pistol",2.1,8.2],["mic_stand",18.6,21.2],["smg",30.12,21.15],["pistol",41.1,21.7],["shotgun",39,9.74],["bottle",14,8.9],["smg",30,3.2]],[6,10,14,17])
+	],17,3,[["bottle",38,32],["smg",29.6,30.5],["shotgun",8.79,29.78],["mirror_shard",6.6,14],["pistol",2.1,8.2],["mic_stand",18.6,21.2],["smg",30.12,21.15],["pistol",41.1,21.7],["shotgun",39,9.74],["bottle",14,8.9],["smg",30,3.2]],[6,10,14,17])
 	return v.data
 
 static func prism() -> Dictionary:
@@ -174,7 +173,6 @@ static func prism() -> Dictionary:
 	v.prop(5.6,30.93,7.88,1,"АРХИВ")
 	v.prop(7.82,16.13,6.24,1.36,"ПУЛЬТ")
 	v.data.note_pos = [p(17.2,15.94),p(2.35,19.91)]
-	v.data.goals = [p(2.21,11.62),p(2.21,21.7)]
 	v.data.panels = [p(45.51,18.97),p(32.74,7.28)]
 	v.data.tapes = [p(44.2,2.45),p(16.09,23.01),p(2.3,5.5)]
 	v.data.terminals = [p(16.02,3.66),p(23.8,29.1)]
@@ -212,7 +210,7 @@ static func prism() -> Dictionary:
 		[11.6,11.6,"guard","mic_stand",8,11.6],
 		[10,21.3,"gunner","shotgun",6,21.4],
 		[3,15.72,"boss","smg",3,12.2]
-	],16,7,[["smg",44.5,24],["shotgun",37.1,18.7],["bottle",40.2,9.2],["pistol",32.5,2.7],["mic_stand",27.6,12.7],["smg",28.9,29.3],["shotgun",22.2,23],["smg",23.7,8.53],["mirror_shard",18.7,12.4],["shotgun",6,3.6],["smg",11.3,30.35],["pistol",10.6,13.67]],[4,7,13,16,20])
+	],16,3,[["smg",44.5,24],["shotgun",37.1,18.7],["bottle",40.2,9.2],["pistol",32.5,2.7],["mic_stand",27.6,12.7],["smg",28.9,29.3],["shotgun",22.2,23],["smg",23.7,8.53],["mirror_shard",18.7,12.4],["shotgun",6,3.6],["smg",11.3,30.35],["pistol",10.6,13.67]],[4,7,13,16,20])
 	return v.data
 
 static func crown() -> Dictionary:
@@ -240,7 +238,6 @@ static func crown() -> Dictionary:
 	v.prop(13.16,13.26,1,3,"VIP-ДИВАН")
 	v.prop(34.79,13.26,1,3,"VIP-ДИВАН")
 	v.data.note_pos = [p(17.3,26.62),p(27.36,12.6)]
-	v.data.goals = [p(15.2,10.4),p(32.46,10.4)]
 	v.data.panels = [p(2.36,3.66),p(45.61,3.33)]
 	v.data.tapes = [p(2.55,13.51),p(44.51,10.13),p(14.59,20.96)]
 	v.data.terminals = []
@@ -279,5 +276,5 @@ static func crown() -> Dictionary:
 		[18.9,20.5,"hunter","mirror_shard",22,20.3],
 		[29.8,20,"guard","mic_stand",26.9,20.3],
 		[24,10.6,"boss","smg",26.5,10.6]
-	],19,8,[["shotgun",28.77,30.2],["smg",3.46,32.7],["mirror_shard",9.2,20.23],["pistol",2.34,8.4],["mic_stand",17.14,3.2],["shotgun",26.8,5.89],["smg",44.5,4.6],["pistol",39,20.3],["smg",45.4,30.4],["shotgun",14.34,14.41],["smg",33.88,18.8],["mirror_shard",28.4,9.4]],[3,4,7,12,14,19,22])
+	],19,3,[["shotgun",28.77,30.2],["smg",3.46,32.7],["mirror_shard",9.2,20.23],["pistol",2.34,8.4],["mic_stand",17.14,3.2],["shotgun",26.8,5.89],["smg",44.5,4.6],["pistol",39,20.3],["smg",45.4,30.4],["shotgun",14.34,14.41],["smg",33.88,18.8],["mirror_shard",28.4,9.4]],[3,4,7,12,14,19,22])
 	return v.data

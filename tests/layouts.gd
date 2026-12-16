@@ -71,7 +71,10 @@ func verify(s: Dictionary) -> void:
 		who += 1
 	for e in s.weapons+s.clues:
 		points.append([e.pos,19 if e.get("is_stash",false) else 6,e.id])
-	for p in s.goals+s.tapes+s.panels+s.get("terminals",[]):
+	if s.boss_hp not in [2,3]:
+		print("FAIL ",s.code," boss HP ",s.boss_hp)
+		issues += 1
+	for p in s.tapes+s.panels+s.get("terminals",[]):
 		points.append([p,9,"objective"])
 	for p in points:
 		count += 1

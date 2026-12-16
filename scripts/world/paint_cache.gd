@@ -2,7 +2,8 @@ extends SubViewport
 
 # One canvas texel per gameplay pixel. Source art is in world coordinates,
 # just like actors and collision shapes. Each surface is private to a run.
-const DENSITY := 1.28 / 2.0
+const Player := preload("res://scripts/entities/player.gd")
+const DENSITY := Player.CAMERA_ZOOM / 2.0
 var sheet: Sprite2D
 
 func mount(map: Node2D,art: Node2D,bounds: Vector2,margin: Vector2,layer: int,accumulate:=false) -> void:

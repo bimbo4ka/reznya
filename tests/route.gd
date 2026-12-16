@@ -2,7 +2,7 @@ extends SceneTree
 # End-to-end run. Only the input map, cursor and UI events drive the character.
 # No writes to the world, actors, scores, progression or physics parameters.
 const DATA := preload("res://scripts/data/level_data.gd")
-const ACTIONS := ["move_left","move_right","move_up","move_down","attack","throw_weapon","strong","interact","rush","look_ahead"]
+const ACTIONS := ["move_left","move_right","move_up","move_down","attack","throw_weapon","interact","look_ahead"]
 const STEP := 8
 const INVALID := Vector2(-1000,-1000)
 var args := OS.get_cmdline_user_args()
@@ -266,7 +266,7 @@ func update() -> void:
 					if attempts>7:
 						failed = "attempt limit"
 					else:
-						tap(KEY_P)
+						tap(KEY_R)
 			"score": results()
 			_: failed = "interruption "+game._hud._mode
 		return
@@ -339,7 +339,7 @@ func refresh_map() -> void:
 	for panel in get_nodes_in_group("shortcuts"):
 		stamp += "." if panel.broken else "#"
 	for d in game._doors:
-		stamp += "x" if d.locked else ("o" if d._is_open and d._swing_timer<=0 else "-")
+		stamp += "x" if d.locked else "-"
 	if doors==stamp:
 		return
 	doors = stamp
@@ -360,7 +360,7 @@ func refresh_map() -> void:
 	for prop in game._level_data.props:
 		mark(prop.rect)
 	for d in game._doors:
-		if d.locked or (d._is_open and d._swing_timer<=0):
+		if d.locked:
 			var v: Vector2 = d.get_center_global()-d.position
 			mark(Rect2(d.position,v*2).abs().grow(6))
 
@@ -446,39 +446,11 @@ func move(dir: Vector2) -> void:
 	if absf(dir.y)>0.30:
 		Input.action_press("move_up" if dir.y<0 else "move_down",absf(dir.y))
 
-func avoid_pulse(here: Vector2,step: Vector2) -> Vector2:
-	if game._pulse<=0:
-		return step
-	# Don't turn straight back into the warning after crossing its edge.
-	# Allow for braking distance when steering away from a moving approach.
-	var offset: Vector2 = here-game._danger
-	var drift: Vector2 = hero.velocity*0.065
-	var unsafe: bool = game.danger_hit(offset)
-	if not unsafe and not game.danger_hit(offset+drift+step*54):
-		return step
-	var best := -INF
-	var escape := step if unsafe else Vector2.ZERO
-	for i in 16:
-		var vec := Vector2.RIGHT.rotated(i*TAU/16)
-		var ahead := offset+drift+vec*54
-		if not unsafe and game.danger_hit(ahead):
-			continue
-		var end := here+vec*114
-		if game.danger_hit(end-game._danger) or not direct(here,end):
-			continue
-		var score := vec.dot(step)*25+end.distance_to(game._danger)
-		if score>best:
-			escape = vec
-			best = score
-	return escape
-
 func drive() -> void:
 	var here: Vector2 = hero.position
-	var r = state.run
 	var gear: Dictionary = DATA.WEAPONS[hero.weapon_id]
 	var gun: bool = gear.type=="gun" and hero.ammo>0
-	var can_act: bool = hero._windup<=0.0
-	var ready: bool = can_act and hero._attack_cooldown<=0.001
+	var ready: bool = hero._attack_cooldown<=0.001
 	var gun_item
 	var goal_item
 	var nearest
@@ -500,17 +472,19 @@ func drive() -> void:
 			continue
 		if not game._ray(here,e.position,1|8 if gun else 1|8|64|32).is_empty():
 			continue
-		var cost: float = dist+(600 if e._shield>0 else 0)-(60 if e._warn>0 else 0)
+		var cost: float = dist-(60 if e._warn>0 else 0)
 		if e._warn>0 and e.state==e.State.ATTACK and e._warn<0.19:
 			danger = e
-		if sight>cost and e._shield<=0:
+		if sight>cost:
 			visible = e
 			sight = cost
 	for wp in get_nodes_in_group("pickups"):
 		if wp.is_queued_for_deletion() or wp.is_thrown or wp.position in blocked:
 			continue
 		var dist := here.distance_to(wp.position)
-		if wp.weapon_id in ["tape","console","terminal"]:
+		if wp.weapon_id=="terminal":
+			continue # Verify that every chapter can finish without detours.
+		if wp.weapon_id in ["tape","console"]:
 			if dist<priority:
 				goal_item = wp
 				priority = dist
@@ -544,8 +518,6 @@ func drive() -> void:
 	var facing := intended
 	var aim_distance := 137.0
 	var action := ""
-	if r.charge>=8 and (visible or closest<208):
-		Input.action_press("rush")
 	if visible:
 		var pos: Vector2 = visible.position
 		var dist := here.distance_to(pos)
@@ -554,6 +526,9 @@ func drive() -> void:
 		if visible.state==visible.State.DOWNED and dist<52 and hero._find_nearest_downed(58):
 			action = "interact"
 		elif gun:
+			var future: Vector2 = pos+visible.velocity*(dist/(950.0 if hero.weapon_id=="shotgun" else 1020.0))
+			if game._ray(here,future,1|8).is_empty():
+				facing = here.direction_to(future)
 			if ready and dist<gear.range:
 				action = "attack"
 			if dist<134 and visible.state!=visible.State.DOWNED:
@@ -563,11 +538,7 @@ func drive() -> void:
 		elif gear.type=="gun":
 			action = "throw_weapon"
 		elif ready and dist<gear.range+12:
-			action = "strong" if visible.boss and hero.weapon_id=="fists" else "attack"
-		elif ready and dist<91 and hero.weapon_id!="mirror_shard":
-			action = "strong"
-		elif not gun and dist<88 and hero._windup>0 and dist<39:
-			step = Vector2.ZERO
+			action = "attack"
 		if not gun and dist>40 and direct(here,pos) and level_goal!=gun_item_position(gun_item):
 			step = facing
 		if dist>435 and gun:
@@ -575,11 +546,12 @@ func drive() -> void:
 	if danger and danger.weapon_id in ["pistol","smg","shotgun"]:
 		var evade := here.direction_to(danger.position).orthogonal()*deviation
 		step = evade if direct(here,here+evade*51) else -evade
-	if level_goal!=INVALID and level_goal.distance_to(here)<49 and can_act and not hero._interacting:
+	if level_goal!=INVALID and level_goal.distance_to(here)<49 and not hero._interacting:
 		if (goal_item and level_goal==goal_item.position) or (gun_item and level_goal==gun_item.position):
 			if pickup_safe:
-				# E picks the nearest item. If repeated swaps left the target
-				# on the floor, approach it before trying again.
+				if goal_item and level_goal==goal_item.position and goal_item.is_in_group("pickups"):
+					move(intended)
+					return
 				if gun_item and level_goal == gun_item.position:
 					if pickup_target != level_goal:
 						pickup_target = level_goal
@@ -592,7 +564,12 @@ func drive() -> void:
 						move(here.direction_to(level_goal))
 						return
 				step = Vector2.ZERO
-				action = "interact"
+				if gun_item and level_goal==gun_item.position:
+					action = "throw_weapon"
+					if visible:
+						facing = -here.direction_to(visible.position)
+				else:
+					action = "interact"
 				next_path = 0
 				last_proof = age
 	if intended!=Vector2.ZERO and not visible:
@@ -604,9 +581,9 @@ func drive() -> void:
 		step = intended.rotated(1.4*deviation)
 		if age%93==0:
 			deviation *= -1.0
-	move(avoid_pulse(here,step))
+	move(step)
 	aim(facing,aim_distance)
-	if can_act and action:
+	if action:
 		Input.action_press(action)
 	if debug and age%120==0:
 		print("at ",age," ",here.round()," hp",hero.hp," ",hero.weapon_id," ",hero.ammo," goal ",level_goal.round()," walk ",step.snapped(Vector2.ONE*0.1)," path ",path.slice(0,2)," act ",action," left ",game._alive_enemies)
