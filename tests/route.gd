@@ -27,6 +27,7 @@ var pickup_target := Vector2.INF
 var pickup_tries := 0
 var attempts := 0
 var won := 0
+var club_visits := 0
 var deaths := 0
 var failed := ""
 var ended := false
@@ -123,6 +124,7 @@ func start() -> void:
 						failed = "wrong final line"
 				if current_scene.elapsed>(3.35 if film else 0.067):
 					tap(KEY_TAB if ending and current_scene._can_go_home() else KEY_ENTER)
+			"SecretClub": meet_maya()
 			"MainMenu":
 				if current_scene.page=="home" and won==6 and state.run.full_archive():
 					if age>(86 if film else 5):
@@ -143,6 +145,9 @@ func start() -> void:
 	elif won!=(1 if single else 6):
 		failed = "incomplete"
 		print("FAIL incomplete")
+	elif not single and club_visits!=1:
+		failed = "expected one club visit after Starlight"
+		print("FAIL ",failed)
 	else:
 		print("PASS ",won," chapters, ",deaths," restarts, mode ",mix,", ",state.run.pages()," pages and ",now," frames using inputs")
 	paused = true
@@ -185,6 +190,31 @@ func stop_controls() -> void:
 	for id in ACTIONS:
 		if Input.is_action_pressed(id):
 			Input.action_release(id)
+
+func meet_maya() -> void:
+	stop_controls()
+	if age==1:
+		club_visits += 1
+	if won!=3 or chapter!=4 or age>2000:
+		failed = "wrong chapter or stuck at Luna"
+		return
+	if current_scene.leaving:
+		return
+	# Check both the shortcut and the full conversation using player inputs.
+	if not ending and not film:
+		if age==5:
+			tap(KEY_ESCAPE)
+	elif current_scene.line>=0:
+		if age%(203 if film else 11)==0:
+			tap(KEY_TAB if ending and current_scene.line==5 else KEY_ENTER)
+	elif current_scene.near_table:
+		tap(KEY_E)
+	else:
+		var at: Vector2 = current_scene.get_node("Field/Pixels/Rin").position
+		if at.x<281 or (at.y<=311 and at.x<746):
+			Input.action_press("move_right")
+		else:
+			Input.action_press("move_up")
 
 func born() -> void:
 	game = current_scene

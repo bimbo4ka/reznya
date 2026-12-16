@@ -333,6 +333,131 @@ func delivery_choices() -> void:
 	await click("play")
 	check(current_scene.name=="World" and state.run.pills_taken,"menu preserves a pending choice for the same chapter")
 
+func club_step(action: String,distance: float) -> void:
+	Input.action_press(action)
+	current_scene._walk(distance/current_scene.WALK)
+	Input.action_release(action)
+
+func club_stick(value: float) -> void:
+	var motion := InputEventJoypadMotion.new()
+	motion.axis = JOY_AXIS_LEFT_X
+	motion.axis_value = value
+	Input.parse_input_event(motion)
+	Input.flush_buffered_events()
+	await wait_frames()
+
+func club_replay() -> void:
+	await shot("club-journal")
+	var before := [state.current_level_index,state.run.finds,state.run.cleared,state.run.wallet,state.run.next_perk,state.run.wager_armed]
+	await click("replay_club")
+	check(state.replay and current_scene.name=="SecretClub","replay the meeting separately")
+	if current_scene.name!="SecretClub":
+		return
+	var club = current_scene
+	var rin = club.get_node("Field/Pixels/Rin")
+	check(club.pixels.size==Vector2i(640,360) and club.pixels.size_2d_override==Vector2i(1280,720),"Luna pixel scale")
+	check(audio._current_track=="closed_club" and audio._muted_room,"quiet room, no dance beat")
+	await wait_frames(22)
+	await shot("club-wide")
+	await press(KEY_E)
+	check(club.line==-1 and not club.near_table and "talk" not in club.buttons,"cannot speak from service entrance")
+	club_step("move_right",76)
+	club_step("move_up",400)
+	check(rin.position.y>=217 and rin.position.y<225,"bar blocks long steps")
+	club_step("move_down",68)
+	club_step("move_right",494)
+	club_step("move_up",140)
+	await wait_frames()
+	check(club.near_table and "talk" in club.buttons and rin.position.y>=253,"can reach but not cross the table")
+	await shot("club-near")
+	var place: Vector2 = rin.position
+	await press(KEY_E)
+	Input.action_press("move_down")
+	await wait_frames(41)
+	Input.action_release("move_down")
+	check(club.line==0 and club.LINES.size()==6 and rin.position==place,"dialogue locks walking")
+	check(club._focus==1 and club._camera.zoom.x>2,"frame Maya and the table")
+	await shot("club-talk")
+	await press(KEY_F2)
+	check(state.run.mono and club._grade.get_shader_parameter("mono"),"Luna F2 grade")
+	await shot("club-mono")
+	await press(KEY_F2)
+	await press(KEY_SPACE)
+	check(club.line==1 and club._ember>0.6,"cigarette reacts to next line")
+	await click("next")
+	check(club.line==2,"mouse next line")
+	await shot("club-velvet")
+	await pad(JOY_BUTTON_A)
+	check(club.line==3 and club._pad,"gamepad advances and changes prompts")
+	await shot("club-rin")
+	await press(KEY_ENTER)
+	await shot("club-warning")
+	await press(KEY_ENTER)
+	await wait_frames(30)
+	check(club.line==5 and club._flip==1 and "home" not in club.buttons,"photo clue, no campaign action in replay")
+	await shot("club-photo")
+	await click("next")
+	await wait_frames(24)
+	check(current_scene.get("page")=="journal" and current_scene.diary==3 and not state.replay,"conversation returns to page 03")
+	check(before==[state.current_level_index,state.run.finds,state.run.cleared,state.run.wallet,state.run.next_perk,state.run.wager_armed],"club replay preserves campaign")
+	check(audio._current_track=="lobby" and not audio._muted_room,"lobby audio restored")
+	await click("replay_club")
+	var origin: Vector2 = current_scene._rin.position
+	await club_stick(0.75)
+	await club_stick(0)
+	check(current_scene._pad and current_scene._rin.position.x>origin.x,"left stick moves Rin")
+	check(not Input.is_action_pressed("move_right"),"stick release stops movement")
+	await pad(JOY_BUTTON_B)
+	await wait_frames(24)
+	check(current_scene.get("page")=="journal" and current_scene.diary==3 and not state.replay,"skip a replay while walking")
+
+func club_campaign() -> void:
+	state.play_cutscene("CS_03")
+	await wait_frames()
+	await press(KEY_ENTER)
+	check(current_scene.story.next_action=="club" and not current_scene._can_go_home(),"Starlight leads to Luna before apartment")
+	if graphics:
+		await wait_frames(14)
+		await shot("club-invitation")
+	await press(KEY_ENTER)
+	check(current_scene.name=="SecretClub" and not state.replay,"meeting before Aurelia")
+	if current_scene.name!="SecretClub":
+		return
+	club_step("move_right",78)
+	club_step("move_up",256)
+	club_step("move_right",412)
+	await wait_frames()
+	state.prefs.capture = "interact"
+	state.prefs.rebind(KEY_R)
+	await press(KEY_E)
+	check(current_scene.line==-1,"old interact key cannot start the meeting")
+	await press(KEY_R)
+	check(current_scene.line==0,"rebound interact key starts meeting")
+	state.prefs.restore_keys()
+	await press(KEY_ESCAPE)
+	await wait_frames(24)
+	check(current_scene.name=="World" and state.current_level_index==3,"skip while talking continues to Aurelia")
+	state.play_secret_club()
+	await wait_frames()
+	club_step("move_right",78)
+	club_step("move_up",256)
+	club_step("move_right",412)
+	await wait_frames()
+	await click("talk")
+	check(current_scene.line==0,"start meeting by mouse from west")
+	await wait_frames(40)
+	await shot("club-west")
+	for i in 5:
+		await press(KEY_ENTER)
+	await wait_frames(27)
+	check("home" in current_scene.buttons,"apartment option on last line")
+	await shot("club-next")
+	await press(KEY_ENTER)
+	await wait_frames(24)
+	check(current_scene.name=="World" and state.current_level_index==3 and state.run.chapter==4,"continue to Aurelia after last line")
+	# All missions start with their own muffled theme in the entry corridor.
+	check(audio._current_track==current_scene._level_data.music and audio._muted_room,"Aurelia entrance theme replaces club ambience")
+
 func start() -> void:
 	state = root.get_node("GameState")
 	audio = root.get_node("AudioSynth")
@@ -415,6 +540,11 @@ func start() -> void:
 	await is_page("journal")
 	await press(KEY_LEFT)
 	check(current_scene.diary==6 and "replay_film" not in current_scene.buttons,"journal wraps, hides spoilers")
+	for i in 3:
+		await press(KEY_LEFT)
+	check(current_scene.diary==3 and "replay_club" not in current_scene.buttons,"club locked before clearing Starlight")
+	for i in 3:
+		await press(KEY_RIGHT)
 	state.run.finds = 4095
 	state.run.cleared = 63
 	state.run.found(0)
@@ -436,6 +566,8 @@ func start() -> void:
 				check(audio._current_track=="sirens","siren cue")
 			await press(KEY_ENTER)
 		check(current_scene.get("page")=="journal" and current_scene.diary==n and audio._current_track=="lobby","return to diary")
+		if n==3:
+			await club_replay()
 	await press(KEY_ESCAPE)
 	await press(KEY_TAB)
 	await press(KEY_5)
@@ -451,6 +583,7 @@ func start() -> void:
 	await press(KEY_6)
 	check(state.current_level_index==5 and current_scene.name=="World","direct start chapter 6")
 	await delivery_choices()
+	await club_campaign()
 	audio.stop_music()
 	audio.scene_cue()
 	for s in audio.get_children():

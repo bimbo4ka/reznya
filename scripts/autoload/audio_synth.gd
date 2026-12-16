@@ -164,6 +164,25 @@ func _make_room_loop() -> AudioStreamWAV:
 		samples[i] = (sin(TAU*48.0*t)+0.34*sin(TAU*73.0*t)+0.12*sin(TAU*119.0*t))*0.025*swell
 	return _pack_wav(samples,true)
 
+func _make_closed_club() -> AudioStreamWAV:
+	# Ventilation, rain on glass and isolated drops. Keep the game RNG untouched.
+	var rain := RandomNumberGenerator.new()
+	rain.seed = 4197
+	var samples := PackedFloat32Array()
+	samples.resize(5*SAMPLE_RATE)
+	var air := 0.0
+	for i in samples.size():
+		var t := float(i)/SAMPLE_RATE
+		air = lerpf(air,rain.randf_range(-1,1),0.11)
+		var hum := 0.054*sin(TAU*52*t)+0.029*sin(TAU*78*t)
+		samples[i] = hum+air*(0.14+0.05*sin(TAU*t/5.0))*smoothstep(0,0.04,minf(t,5-t))
+	for at in [0.27,1.08,1.26,3.54,4.31]:
+		var pitch := rain.randf_range(510,870)
+		for i in int(SAMPLE_RATE*0.36):
+			var t := float(i)/SAMPLE_RATE
+			samples[int(at*SAMPLE_RATE)+i] += 0.05*sin(TAU*(pitch+140*t)*t)*exp(-21*t)
+	return _pack_wav(samples,true)
+
 func _make_withdrawal() -> AudioStreamWAV:
 	# Four subdued double beats in a seamless three-second loop. The high
 	# partials beat against each other, well below the volume of the pulse.
@@ -211,6 +230,8 @@ func play_music(track_id: String) -> void:
 		return
 	if _current_track == track_id and _music_player.playing:
 		return
+	if track_id=="closed_club" and track_id not in _music_streams:
+		_music_streams[track_id] = _make_closed_club()
 	if not _music_streams.has(track_id):
 		return
 	_current_track = track_id
@@ -231,6 +252,12 @@ func sync_beats(fallback: float,bpm: float) -> float:
 	return fallback+wrapf(measured-fallback,-64.0,64.0)
 
 var _room_fade: Tween
+
+func fade_music_out(duration: float) -> void:
+	if _room_fade and _room_fade.is_valid():
+		_room_fade.kill()
+	_room_fade = create_tween()
+	_room_fade.tween_property(_music_player,"volume_db",-80.0+_music_gain,duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 
 func set_muffled(active: bool) -> void:
 	_muted_room = active

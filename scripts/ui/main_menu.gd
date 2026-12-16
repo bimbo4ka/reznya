@@ -257,6 +257,11 @@ func _action(id: String) -> void:
 			diary = posmod(diary-1+(-1 if id=="prev_page" else 1),Campaign.COUNT)+1
 			changed()
 		"back_diary": _open("journal")
+		"replay_club":
+			if diary==3 and run.completed(3):
+				leaving = true
+				GameState.journal_page = diary
+				GameState.play_secret_club(true)
 		"replay_film":
 			leaving = true
 			GameState.journal_page = diary
@@ -593,12 +598,16 @@ func _journal() -> void:
 		var found: bool = run.has_page(number,i)
 		text(notes[i].title if found else "Запись закрыта",177,y+16,23,MINT if found else MUTED)
 		para(notes[i].body if found else Campaign.HIDING[number-1][i],177,y+57,916,18)
-	button("room","В КВАРТИРУ",175,574,233,49,true,MINT,16)
-	button("prev_page","<   НАЗАД",433,574,160,49,false,PINK,16)
-	button("next_page","ДАЛЬШЕ   >",613,574,161,49,false,PINK,16)
+	var club := number==3 and run.completed(3)
+	button("room","В КВАРТИРУ",175,574,177 if club else 233,49,true,MINT,16)
+	button("prev_page","<   НАЗАД",368 if club else 433,574,129 if club else 160,49,false,PINK,16)
+	button("next_page","ДАЛЬШЕ   >",513 if club else 613,574,137 if club else 161,49,false,PINK,16)
 	if run.full_archive():
 		button("bonus","ПОСЛЕДНИЙ ЛИСТ",793,80,290,31,false,GOLD,14)
-	if run.completed(number):
+	if club:
+		button("replay_film","СООБЩЕНИЕ",666,574,173,49,false,PINK,16)
+		button("replay_club","ВСТРЕЧА В КЛУБЕ",855,574,233,49,false,MINT,16)
+	elif run.completed(number):
 		button("replay_film","СМОТРЕТЬ СЦЕНУ",802,574,286,49,false,PINK,16)
 
 

@@ -74,6 +74,8 @@ func _finish(via_home:=false) -> void:
 	if GameState.replay:
 		GameState.replay = false
 		GameState.go_to_main_menu("journal")
+	elif story.next_action=="club":
+		GameState.play_secret_club()
 	elif via_home and _can_go_home():
 		GameState.visit_apartment(story.next_level)
 	elif story.next_action=="level":
@@ -90,6 +92,8 @@ func _draw() -> void:
 	if index==frames.size()-1:
 		if GameState.replay:
 			title = "К ТЕТРАДИ"
+		elif story.next_action=="club":
+			title = "ВСТРЕЧА В КЛУБЕ"
 		elif story.next_action=="level":
 			title = Campaign.title(story.next_level+1)
 		else:

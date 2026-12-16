@@ -6,6 +6,7 @@ const Campaign := preload("res://scripts/pink_step/campaign.gd")
 const SCENE_MAIN_MENU := "res://scenes/ui/main_menu.tscn"
 const SCENE_WORLD := "res://scenes/world/world.tscn"
 const SCENE_CUTSCENE := "res://scenes/ui/cutscene_screen.tscn"
+const SCENE_SECRET_CLUB := "res://scenes/ui/secret_club.tscn"
 
 var current_level_index := 0
 var current_cutscene_id := "CS_01"
@@ -133,6 +134,13 @@ func play_cutscene(cutscene_id: String,from_journal:=false) -> void:
 	current_cutscene_id = cutscene_id
 	AudioSynth.stop_music()
 	get_tree().change_scene_to_file(SCENE_CUTSCENE)
+
+func play_secret_club(from_journal:=false) -> void:
+	get_tree().paused = false
+	replay = from_journal
+	AudioSynth.scene_cue()
+	AudioSynth.stop_music()
+	get_tree().change_scene_to_file(SCENE_SECRET_CLUB)
 
 func go_to_main_menu(page: String="menu") -> void:
 	get_tree().paused = false
