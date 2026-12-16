@@ -489,6 +489,9 @@ func drive() -> void:
 			if score<armed:
 				gun_item = wp
 				armed = score
+	# Don't walk to a pickup when the bot would refuse to interact with it.
+	# Otherwise a nearby stationary guard can leave the bot waiting forever.
+	var pickup_safe: bool = game._exit_active or not visible or sight>125
 	if game._exit_active:
 		for obj in get_nodes_in_group("clues"):
 			if not obj.collected and here.distance_to(obj.position)<priority:
@@ -500,7 +503,7 @@ func drive() -> void:
 			level_goal = game._exit_rect.get_center()
 	elif goal_item and (not nearest or priority<closest*0.62) and not visible:
 		level_goal = goal_item.position
-	elif gun_item and (not gun or hero.ammo<=1) and (not visible or (armed<closest-56 and not gun)):
+	elif gun_item and pickup_safe and (not gun or hero.ammo<=1) and (not visible or (armed<closest-56 and not gun)):
 		level_goal = gun_item.position
 	elif nearest:
 		level_goal = nearest.position
@@ -544,7 +547,7 @@ func drive() -> void:
 		step = evade if direct(here,here+evade*51) else -evade
 	if level_goal!=INVALID and level_goal.distance_to(here)<49 and can_act and not hero._interacting:
 		if (goal_item and level_goal==goal_item.position) or (gun_item and level_goal==gun_item.position):
-			if game._exit_active or not visible or sight>125:
+			if pickup_safe:
 				# E picks the nearest item. If repeated swaps left the target
 				# on the floor, approach it before trying again.
 				if gun_item and level_goal == gun_item.position:
