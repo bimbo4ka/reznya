@@ -4,6 +4,9 @@ render_mode unshaded;
 uniform bool blackout = false;
 uniform vec2 origin;
 uniform float rush = 0.0;
+uniform float comedown : hint_range(0.0, 1.0) = 0.0;
+uniform vec2 tremor = vec2(0.0);
+uniform float relief : hint_range(0.0, 1.0) = 0.0;
 uniform float emergency = 0.0;
 uniform float impact = 0.0;
 uniform bool mono = false;
@@ -11,7 +14,7 @@ uniform float shock : hint_range(0.0, 1.0) = 0.0;
 
 void fragment() {
 	// Work on the 640 x 360 grid, leaving the reticle and HUD intact.
-	vec2 uv = (floor(UV / TEXTURE_PIXEL_SIZE) + 0.5) * TEXTURE_PIXEL_SIZE;
+	vec2 uv = (floor(UV / TEXTURE_PIXEL_SIZE + tremor) + 0.5) * TEXTURE_PIXEL_SIZE;
 	vec3 ink = texture(TEXTURE,uv).rgb;
 	vec2 q = uv * 2.0 - 1.0;
 	float edge = smoothstep(0.20,1.85,dot(q,q));
@@ -25,6 +28,10 @@ void fragment() {
 	vec3 color = mono ? mix(shades,ink*vec3(1.28,0.86,0.87),red) : mix(ink,vec3(luma),0.09*(1.0-red));
 	if (rush>0.0) {
 		color += (mono ? vec3(0.18) : vec3(0.024,0.29,0.22))*edge*edge*rush;
+	}
+	if (relief>0.0) {
+		vec3 tint = mix(vec3(0.94,0.20,0.46),vec3(0.18,0.94,0.85),smoothstep(-0.75,0.75,q.x));
+		color += (mono ? vec3(0.50) : tint)*(0.12+0.48*edge)*relief;
 	}
 	if (blackout) {
 		float dist = length((uv-origin)*vec2(1.77778,1.0));
@@ -46,5 +53,10 @@ void fragment() {
 		color += (mono ? vec3(0.25) : flash)*glow*emergency;
 	}
 	color += vec3(0.19,0.122,0.073) * impact * (1.0 - edge);
+	if (comedown>0.0) {
+		float tone = dot(color,vec3(0.285,0.565,0.15));
+		vec3 cold = mono ? vec3(tone*0.89) : vec3(0.72,0.91,1.08)*tone+vec3(0.006,0.013,0.035);
+		color = mix(color,cold,comedown*(1.0-0.50*red));
+	}
 	COLOR = vec4(color*exposure,1.0);
 }

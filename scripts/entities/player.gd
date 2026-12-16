@@ -110,6 +110,14 @@ func observe_input(event: InputEvent) -> void:
 func _aim() -> Vector2:
 	return _stick*530.0 if _pad_aim else get_canvas_transform().affine_inverse()*pointer-global_position
 
+func looking_at_memory(at: Vector2) -> bool:
+	var offset := at-global_position
+	var aim := _aim()
+	if not _pad_aim:
+		return aim.distance_squared_to(offset)<=28.0*28.0
+	var direction := aim.normalized()
+	return direction.dot(offset)>0 and absf(direction.cross(offset))<maxf(28.0,offset.length()*0.10)
+
 func _get_look_ahead_offset() -> Vector2:
 	if is_dead:
 		return Vector2.ZERO

@@ -156,6 +156,48 @@ static func fallen(c: Node2D,jacket: Color,severed: bool,hero:=false,down:=false
 		c.draw_circle(Vector2(7,-9),5,Color("D60F2B"))
 		c.draw_circle(Vector2(-10,-6),4,Color("A81424"))
 
+static func sister_memory(c: Node2D,at: Vector2,angle: float,fade: float,remaining: float) -> void:
+	# The peach bob, gold star and long ribbon echo the soundcheck portrait.
+	var wave := sin(remaining*4.2)
+	var glow := Color(MINT,fade*0.68)
+	var satin := Color("F9DCD7",fade*0.65)
+	var ribbon := Color("FF4688",fade*0.9)
+	c.draw_set_transform(at+Vector2.UP*wave*2.0,angle)
+	for i in 3:
+		c.draw_circle(Vector2.ZERO,24+i*7,Color(MINT,0.038*fade))
+	for side in [-1,1]:
+		var elbow := Vector2(8,side*19)
+		var wrist := Vector2(19+wave*2,side*13)
+		var arm := PackedVector2Array([Vector2(-1,side*13),elbow,wrist])
+		c.draw_polyline(arm,glow,10)
+		c.draw_polyline(arm,satin,5)
+		c.draw_circle(wrist,3.8,satin)
+		c.draw_line(Vector2(-9,side*6),Vector2(-18,side*9),glow,7)
+	c.draw_rect(Rect2(-13,-14,22,28),glow)
+	c.draw_rect(Rect2(-10,-12,16,24),Color("275666",fade*0.6))
+	c.draw_circle(Vector2(1,0),12,satin)
+	c.draw_circle(Vector2(-2,0),11,Color("E66C79",fade*0.72))
+	c.draw_arc(Vector2(-1,0),11.5,0.5,5.9,15,Color("FFB187",fade*0.88),3.0)
+	c.draw_line(Vector2(-8,-5),Vector2(-3,6),Color("FFC393",fade*0.59),2)
+	c.draw_polyline(PackedVector2Array([Vector2(-8,8),Vector2(-20,17),Vector2(-32,14+4*wave)]),ribbon,3)
+	c.draw_line(Vector2(-9,8),Vector2(-26,5+wave*4),ribbon,3)
+	var star := PackedVector2Array()
+	for i in 10:
+		star.append(Vector2(4,-10)+Vector2.UP.rotated(i*TAU/10)*(6.0 if i%2==0 else 2.8))
+	c.draw_colored_polygon(star,Color("FFE396",fade))
+	c.draw_set_transform(Vector2.ZERO)
+
+static func memory_ripple(c: Node2D,at: Vector2,progress: float) -> void:
+	var opacity := 1.0-progress
+	for i in 2:
+		var tint := Color(MINT if i==0 else BERRY,opacity*0.69)
+		c.draw_arc(at,11.0+progress*(46.0-i*14.0),0,TAU,32,tint,2.4)
+	for i in 14:
+		var axis := Vector2.from_angle(2.4*i)
+		var point := at+axis*(8.0+(37.0+i*2.5)*progress)
+		var width := Vector2(4.0+(i%3)*3,0)*opacity
+		c.draw_line(point-width,point+width,Color(WHITE if i%3==0 else BERRY if i%2 else MINT,opacity),2)
+
 static func badge(c: CanvasItem,s: String,angle: float) -> void:
 	c.draw_set_transform(Vector2(0,-33).rotated(-angle),-angle)
 	c.draw_rect(Rect2(-9,-11,18,21),OUT)

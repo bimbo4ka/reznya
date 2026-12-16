@@ -167,8 +167,8 @@ const Campaign := preload("res://scripts/pink_step/campaign.gd")
 const Night := preload("res://scripts/data/night.gd")
 const Story := preload("res://scripts/data/story.gd")
 
-static func get_cutscenes() -> Dictionary:
-	return Story.get_cutscenes()
+static func get_cutscenes(ending: String="") -> Dictionary:
+	return Story.get_cutscenes(ending)
 
 static func get_levels() -> Array:
 	var stages := [_build_level_01(),_build_level_02(),_build_level_03(),Night.aurelia(),Night.prism(),Night.crown()]
@@ -188,6 +188,13 @@ static func get_levels() -> Array:
 			s.clues[k].is_stash = i>0 and k==(1 if i==1 else 0)
 		s.erase("note_pos")
 		s.civilians = []
+		# Dim corners in the original floor plans, before the gallery is inserted.
+		s.memories = [
+			[],[],[Vector2(924,558),Vector2(410,364)],
+			[Vector2(1484,929),Vector2(1110,494)],
+			[Vector2(1324,1106),Vector2(570,465)],
+			[Vector2(498,1210),Vector2(1247,771)]
+		][i]
 		for pair in _crowd(i):
 			s.civilians.append({"pos":Vector2(pair[0],pair[1]),"refuge":Vector2(pair[2],pair[3])})
 		s.weapons.append({"id":"katana","pos":s.player_spawn+(Vector2(65,20) if i==0 else Vector2(88,40))})
@@ -572,6 +579,6 @@ static func _insert_gallery(s: Dictionary, seam: float, locks_right: bool) -> vo
 			guest.refuge += offset
 	for enemy in s.enemies:
 		_shift_points(enemy.patrol,seam)
-	for key in ["panels","tapes","goals","terminals"]:
+	for key in ["panels","tapes","goals","terminals","memories"]:
 		_shift_points(s.get(key,[]),seam)
 	_shift_points(s.get("reserve_posts",[]),seam)

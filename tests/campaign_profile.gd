@@ -22,6 +22,7 @@ func verify() -> void:
 	old.set_value("pink","next_perk","")
 	check(old.save(path)==OK,"create old format")
 	var r := Run.new(path)
+	check(not r.pills_taken and not r.pills_flushed and r.last_ending=="","legacy profile defaults to neutral")
 	check(r.fail_streak==0 and not r.lost_wager,"legacy failure defaults")
 	r.wager_live = true
 	r.record_failure()
@@ -100,13 +101,24 @@ func verify() -> void:
 	var cfg := ConfigFile.new()
 	check(cfg.load(path)==OK,"read new format")
 	cfg.set_value("campaign","chapter",800)
+	cfg.set_value("campaign","ending","unknown")
 	cfg.set_value("pink","wallet",-63)
 	cfg.set_value("pink","next_perk","unknown")
 	cfg.save(path)
 	r = Run.new(path)
 	check(r.chapter==6 and r.wallet==0 and r.next_perk.is_empty(),"invalid inputs")
+	check(r.last_ending=="","unrecognized ending falls back to the neutral scene")
+	for ending in ["flushed","taken",""]:
+		var finale := Run.new(path)
+		finale.choose(6)
+		if ending!="":
+			check(finale.choose_pills(ending=="flushed"),"choose "+ending)
+		finale.enter()
+		finale.finish()
+		var reloaded := Run.new(path)
+		check(not reloaded.pills_taken and not reloaded.pills_flushed and reloaded.last_ending==ending,"archive only the completed ending")
 	if failures==0:
-		print("PASS legacy migration, 6 independent records, 12 clues, shared rewards, one-shot bonuses and wagers")
+		print("PASS legacy migration, 6 independent records, 12 clues, shared rewards, one-shot bonuses, wagers and endings")
 	quit(int(failures>0))
 
 func _finalize() -> void:

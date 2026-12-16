@@ -8,7 +8,38 @@ func check(condition: bool, label: String) -> void:
 		push_error(label)
 		failures += 1
 
+func medicine() -> void:
+	var plain := Run.new("")
+	check(not plain.choose_pills(true),"sink is only available in the final chapter")
+	plain.enter()
+	check(plain.charge==0 and not plain.choose_pills(),"a dose is optional and cannot be taken in combat")
+	for perk in ["","velvet"]:
+		var dose := Run.new("")
+		dose.next_perk = perk
+		check(dose.choose_pills() and not dose.choose_pills(),"one choice per attempt")
+		dose.enter()
+		dose.enter()
+		check(dose.charge==(7 if perk else 3),"apply dose and any matching perk exactly once")
+		dose.rhythm(9)
+		check(dose.charge==8 and dose.activate(),"rush still works")
+	var last := Run.new("")
+	last.choose(6)
+	check(last.choose_pills() and not last.choose_pills(true),"taking and flushing are exclusive")
+	last.choose(4)
+	check(not last.pills_taken and not last.pills_flushed,"do not carry the choice to another chapter")
+	last.choose(6)
+	check(last.choose_pills(true) and not last.choose_pills(),"no dose after flushing")
+	last.choose(6)
+	last.next_perk = "velvet"
+	last.enter()
+	last.register_kill("finish",false)
+	last.rhythm(8)
+	check(last.pills_flushed and last.charge==0 and not last.activate(),"neither a perk nor a combo can restore the locked meter")
+	last.charge = 8
+	check(not last.activate() and last.rush==0,"even a full meter cannot activate on the clear path")
+
 func _initialize() -> void:
+	medicine()
 	var path := "user://run_test_%d_%d.cfg"%[OS.get_process_id(),Time.get_ticks_usec()]
 	var round_one := Run.new(path)
 	for i in 16:

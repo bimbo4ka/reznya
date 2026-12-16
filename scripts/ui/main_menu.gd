@@ -21,13 +21,20 @@ var _apartment_message := ""
 var _apartment_message_time := 0.0
 @onready var _layer: SubViewportContainer = $ApartmentLayer
 @onready var _room: ApartmentRoom = $ApartmentLayer/Pixels/Room
+@onready var _grade: ShaderMaterial = $ApartmentLayer.material
 var _mono := false
 var _blockers: Array[Rect2] = []
-const ZONES := {"closet":Vector2(402,414),"phone":Vector2(845,270),"journal":Vector2(570,229),"play":Vector2(644,518)}
+const ZONES := {
+	"closet":Vector2(402,414),"phone":Vector2(845,270),"journal":Vector2(570,229),
+	"play":Vector2(644,518),"pills":Vector2(750,246),"flush":Vector2(910,449)
+}
 var _in_sister_room := false
 var _apartment_facing := Vector2.DOWN
 var _apartment_motion := Vector2.ZERO
 var _phone_was_near := false
+var _withdrawal := false
+var _relief := 0.0
+var _personal := false
 
 func _ready() -> void:
 	super._ready()
@@ -35,11 +42,15 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	diary = GameState.journal_page
 	destination = run.chapter
-	if run.completed(destination) and run.next_stop():
+	var interlude := GameState.menu_page=="interlude"
+	if not interlude and run.completed(destination) and run.next_stop():
 		destination = run.next_stop()
-	_open(GameState.menu_page)
+	_open("home" if interlude else GameState.menu_page)
 	GameState.menu_page = "menu"
 	AudioSynth.shock(0)
+
+func _exit_tree() -> void:
+	AudioSynth.set_withdrawal(false)
 
 func _process(delta: float) -> void:
 	# Start once the title is on screen, after first-frame imports.
@@ -59,7 +70,7 @@ func _process(delta: float) -> void:
 			queue_redraw()
 	if _mono!=run.mono:
 		_mono = run.mono
-		(_layer.material as ShaderMaterial).set_shader_parameter("mono",_mono)
+		_grade.set_shader_parameter("mono",_mono)
 		queue_redraw()
 	if page!="home":
 		if page=="journal" and (_journal_finds!=run.finds or _journal_cleared!=run.cleared):
@@ -68,6 +79,12 @@ func _process(delta: float) -> void:
 			queue_redraw()
 		return
 	_move_apartment(delta)
+	if _withdrawal and GameState.prefs.shake>0:
+		var tremor := Vector2(sin(time*25.0),sin(time*19.0))*GameState.prefs.shake*0.009
+		_grade.set_shader_parameter("tremor",tremor)
+	if _relief>0:
+		_relief = maxf(0.0,_relief-delta)
+		_grade.set_shader_parameter("relief",smoothstep(0.0,0.42,_relief))
 	_room.advance(delta,_apartment_pos,_apartment_facing,_apartment_motion,_apartment_zone)
 
 func _open(id: String) -> void:
@@ -75,16 +92,19 @@ func _open(id: String) -> void:
 		chapter_from = page
 	if id=="journal" and page=="home":
 		diary = run.chapter
-	if id=="home" and page=="menu" and run.chapter!=destination:
+	if id=="home" and run.chapter!=destination:
 		run.choose(destination)
+	if id=="messages":
+		_personal = true
 	page = id
 	_sync_sister_room()
+	_sync_withdrawal()
 	_layer.visible = page=="home"
 	if page=="home":
 		if _blockers.is_empty():
 			for rect in ApartmentRoom.EXTERIOR_COLLISIONS + ApartmentRoom.PARTITION_COLLISIONS + ApartmentRoom.FURNITURE_COLLISIONS:
 				_blockers.append(rect.grow(13))
-		_room.enter(destination,run.look,run.fail_streak,run.lost_wager)
+		_sync_bedside()
 		AudioSynth.play_music("apartment")
 	else:
 		($ApartmentLayer/Pixels as SubViewport).render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -95,6 +115,38 @@ func _open(id: String) -> void:
 	grid = page=="chapters"
 	if page=="settings":
 		GameState.prefs.hint = ""
+
+func _sync_withdrawal() -> void:
+	_withdrawal = page=="home" and destination>=3 and not run.pills_taken and not run.pills_flushed
+	AudioSynth.set_withdrawal(_withdrawal)
+	_grade.set_shader_parameter("tremor",Vector2.ZERO)
+	_grade.set_shader_parameter("relief",0.0)
+	_relief = 0.0
+
+func _sync_bedside() -> void:
+	_room.enter(destination,run.look,run.fail_streak,run.lost_wager,run.pills_taken or run.pills_flushed)
+	_update_zone()
+
+func _available(id: String) -> bool:
+	if id in ["pills","flush"]:
+		return not run.pills_taken and not run.pills_flushed and (id=="pills" or destination==Campaign.COUNT)
+	return true
+
+func _decide(flush: bool) -> void:
+	if page!="home" or not run.choose_pills(flush):
+		return
+	_sync_withdrawal()
+	_sync_bedside()
+	if flush:
+		AudioSynth.play_sfx("splash",0.035,-5)
+		_apartment_message = "Вода унесла капсулы. Впервые за ночь тихо."
+	else:
+		AudioSynth.play_sfx("gasp",0.03,-7)
+		if GameState.prefs.lights:
+			_relief = 0.42
+		_apartment_message = "Звон стих. Я снова слышу дождь." if destination>=3 else "Я запила таблетку остывшим чаем."
+	_apartment_message_time = 3.2
+	changed()
 
 func _sync_sister_room() -> void:
 	var inside := page=="home" and _apartment_pos.x<488 and _apartment_pos.y<364
@@ -116,7 +168,7 @@ func _input(event: InputEvent) -> void:
 		return
 	var key := code(event)
 	var action := ""
-	if page=="home" and event is InputEventJoypadButton and event.button_index==JOY_BUTTON_A and event.pressed:
+	if page=="home" and (event.is_action_pressed("interact") or key in [KEY_SPACE,KEY_ENTER,KEY_KP_ENTER]):
 		action = _interact_apartment()
 	elif key==KEY_ESCAPE:
 		match page:
@@ -132,10 +184,13 @@ func _input(event: InputEvent) -> void:
 		action = "level_%d"%(key-KEY_1+1)
 	elif key>=KEY_1 and key<=KEY_4 and page=="home":
 		action = ["closet","phone","journal","play"][key-KEY_1]
-	elif page=="home" and key in [KEY_E,KEY_SPACE]:
-		action = _interact_apartment()
+	elif page=="home" and key in [KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT]:
+		# Walking must not move an invisible menu cursor onto a one-shot choice.
+		return
 	elif page=="journal" and key in [KEY_LEFT,KEY_RIGHT]:
 		action = "prev_page" if key==KEY_LEFT else "next_page"
+	elif page=="messages" and key in [KEY_LEFT,KEY_RIGHT,KEY_TAB]:
+		action = "curator" if _personal else "personal"
 	else:
 		var previous_hover := hover
 		var previous_cursor := cursor
@@ -146,12 +201,13 @@ func _input(event: InputEvent) -> void:
 	if not action:
 		return
 	get_viewport().set_input_as_handled()
-	AudioSynth.play_sfx("ui_blip",0.08,-4)
+	if action not in ["pills","flush"]:
+		AudioSynth.play_sfx("ui_blip",0.08,-4)
 	_action(action)
 
 func _start(number: int) -> void:
 	leaving = true
-	GameState.start_level(number-1)
+	GameState.start_level(number-1,true)
 
 func _action(id: String) -> void:
 	queue_redraw()
@@ -161,6 +217,8 @@ func _action(id: String) -> void:
 	if id.begins_with("level_"):
 		destination = int(id.trim_prefix("level_"))
 		if chapter_from=="home":
+			if destination!=run.chapter:
+				_apartment_message_time = 0
 			run.choose(destination)
 			_open("home")
 		else:
@@ -185,6 +243,10 @@ func _action(id: String) -> void:
 			leaving = true
 			GameState.start_new_campaign()
 		"play": _start(destination)
+		"pills","flush": _decide(id=="flush")
+		"personal","curator":
+			_personal = id=="personal"
+			changed(0 if _personal else 1)
 		"done": _open("menu")
 		"return_chapters": _open(chapter_from)
 		"room": _open("home")
@@ -268,7 +330,8 @@ func _flat() -> void:
 	if _apartment_message_time>0:
 		slab(320,16,600,38,Color("100D20E8")); text(_apartment_message,620,41,14,PINK,0,FACE,560)
 	for id in ZONES:
-		buttons[id] = _zone_rect(id)
+		if _available(id):
+			buttons[id] = _zone_rect(id)
 	# HUD stays outside the centered apartment viewport.
 	slab(1082,18,184,144,Color("100D20F2")); bar(1082,18,184,2,MINT)
 	text("$%d"%run.wallet,1098,46,18,GOLD)
@@ -285,12 +348,17 @@ func _home_prompt() -> String:
 	if _in_sister_room:
 		return "Комната сестры. Здесь всё как в тот день, когда она ушла на последнюю репетицию."
 	if _apartment_zone!="":
-		return "[E] "+_zone_label(_apartment_zone)+_zone_detail(_apartment_zone)
+		return "["+GameState.prefs.label("interact")+"] "+_zone_label(_apartment_zone)+_zone_detail(_apartment_zone)
 	if run.lost_wager:
 		return "Ставка сгорела. [04] не любит промахов. Придётся отыграться."
 	if run.fail_streak>=3:
 		return "Опять не выдержала. Руки дрожат, но отступать некуда."
-	return "WASD / СТИК — ХОДИТЬ     ·     1–4 — БЫСТРЫЙ ВЫБОР"
+	var basics := "WASD / СТИК — ХОДИТЬ     ·     1–4 — БЫСТРЫЙ ВЫБОР"
+	if run.pills_flushed:
+		return basics+"     ·     Ясная голова. Кураж недоступен."
+	if run.pills_taken:
+		return basics+"     ·     В начале боя +3 к куражу"
+	return basics+("     ·     Капсулы у кровати или раковина в ванной" if destination==6 else "     ·     Лекарство у кровати")
 
 func _move_apartment(delta: float) -> void:
 	var motion := Input.get_vector("move_left","move_right","move_up","move_down")
@@ -312,10 +380,14 @@ func _move_apartment(delta: float) -> void:
 		return
 	_apartment_motion = motion
 	_sync_sister_room()
+	_update_zone()
+
+func _update_zone() -> void:
 	var previous := _apartment_zone
 	_apartment_zone = ""
 	for id in ZONES:
-		if _apartment_pos.distance_squared_to(ZONES[id]) < 46.0*46.0:
+		var radius := 37.0 if id in ["pills","flush"] else 46.0
+		if _apartment_pos.distance_squared_to(ZONES[id]) < radius*radius and _available(id):
 			_apartment_zone = id
 			break
 	if previous!=_apartment_zone:
@@ -339,10 +411,16 @@ func _interact_apartment() -> String:
 	return _apartment_zone
 
 func _zone_label(id: String) -> String:
+	if id=="pills":
+		return "Выпить последнюю дозу" if destination==6 else "Принять лекарство"
+	if id=="flush":
+		return "Смыть таблетки в раковину"
 	return {"closet":"Гардероб — сменить образ","phone":"Телефон — контракты и пари","journal":"Тетрадь — изучить улики","play":"Выйти на дело"}.get(id,"")
 
 func _zone_detail(id: String) -> String:
 	if id=="journal": return "   (%d/12)"%run.pages()
+	if id=="flush": return "   ·   Без куража"
+	if id=="pills": return "   ·   +3 к куражу в начале боя"
 	return ""
 
 func _zone_rect(id: String) -> Rect2:
@@ -437,9 +515,17 @@ func _jobs() -> void:
 	button("awards","НАГРАДЫ",463,603,292,47,false,MINT,17)
 	button("room","В КВАРТИРУ",791,603,351,47,true,MINT,17)
 
-func _messages() -> void:
-	panel(158,45,964,623)
-	text("04    /    СООБЩЕНИЯ",213,119,36,MILK)
+func _personal_messages() -> Array:
+	var lines := []
+	if destination<=2:
+		lines.append(["ЛИЗА    /    16:42","Рин, тебя уже неделю нет на парах, декан спрашивал. Отпишись, пожалуйста."])
+	lines.append(["ПСИХИАТР    /    17:30","Выписал мягкое успокоительное, курьер привезёт вечером. Постарайся поспать."])
+	lines.append(["ДОСТАВКА    /    21:57","Пакет оставлен у двери. Отправитель: [СКРЫТО]."])
+	if destination>=3:
+		lines.append(["ПСИХИАТР    /    00:31","Рин, кто-то переоформил твой рецепт и отменил визит! Перезвони мне, эти капсулы нельзя пить!"])
+	return lines
+
+func _curator_messages() -> Array:
 	var lines := [
 		["04     22:04","Вход в Pink Step с торца. Забери бумаги у менеджера. Не задерживайся."],
 		["ВЫ    22:06","Зачем тебе её бумаги?"],
@@ -452,15 +538,32 @@ func _messages() -> void:
 		lines.append(["04    23:17","Удали копию. В Afterglow тебя уже ждут. У входа патруль." if run.recording else "В Afterglow тебя уже ждут. Охрана патрулирует зал."])
 	if run.saved_demo:
 		lines.append(["ЧЕРНОВИК СЕСТРЫ","Три дубля на разных кассетах. Спрятала их отдельно. Если пропаду, собери песню."])
+	return lines
+
+func _messages() -> void:
+	panel(125,40,1030,636)
+	text("СООБЩЕНИЯ",177,116,36,MILK)
+	button("personal","ЛИЧНЫЕ",524,78,180,48,_personal,MINT,17)
+	button("curator","КУРАТОР [04]",722,78,222,48,not _personal,PINK,17)
+	text("←   /   →",1097,109,18,MUTED,1)
+	var lines := _personal_messages() if _personal else _curator_messages()
 	for i in lines.size():
-		var y := 146+i*100
-		var x := 379 if i==1 else 214
-		slab(x,y,678,88,PANEL if i!=1 else Color("352644"),8)
-		text(lines[i][0],x+24,y+24,14,MINT if i==1 else PINK)
-		para(lines[i][1],x+24,y+49,628,17)
-	button("phone","К ТЕЛЕФОНУ",213,583,296,46,true,MINT,17)
+		var y := 155+i*(134 if _personal else 103)
+		var reply := not _personal and i==1
+		var warning := _personal and destination>=3 and i==2
+		var x := 310 if reply else 178
+		var w := 914 if _personal else 778
+		var h := 116 if _personal else 92
+		var tint := HOT if warning else MINT if reply or _personal else PINK
+		if _personal and "ДОСТАВКА" in lines[i][0]:
+			tint = GOLD
+		slab(x,y,w,h,Color("3B1A32") if warning else Color("352644") if reply else PANEL,8)
+		slab(x,y,4,h,tint,8)
+		text(lines[i][0],x+29,y+29,15,tint)
+		para(lines[i][1],x+29,y+(63 if _personal else 54),w-57,19 if _personal else 17)
+	button("phone","К ТЕЛЕФОНУ",177,589,296,46,true,MINT,17)
 	if run.recording or run.saved_demo:
-		button("listen","ПОСЛУШАТЬ МОТИВ",622,583,411,46,false,MINT,17)
+		button("listen","ПОСЛУШАТЬ МОТИВ",681,589,411,46,false,MINT,17)
 
 func _awards() -> void:
 	panel(132,60,1016,591)

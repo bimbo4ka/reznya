@@ -76,6 +76,7 @@ func begin() -> void:
 	await squad_behavior()
 	await hidden_passages()
 	await evidence_lock()
+	await delivery_effects()
 	await audio_drain()
 	print("PASS " if failures==0 else "FAIL ",checks," checks, P restart, shift, inertia, wound, doors, perception, ammo, props, glass, finishers, clue safety")
 	quit(int(failures!=0))
@@ -621,6 +622,107 @@ func evidence_lock() -> void:
 	hero._perform_interact()
 	check(paused and stash.collected and world.run.clues==1,"forced stash readable once safe")
 	world._hud.close_clue_modal()
+
+func memory_view(pos: Vector2) -> void:
+	hero.position = pos
+	hero._camera.offset = Vector2.ZERO
+	hero._camera.reset_smoothing()
+	hero._camera.force_update_scroll()
+	hero._pad_aim = false
+	hero.pointer = hero.get_global_transform_with_canvas().origin
+	world._memory_delay = 0.0
+
+func delivery_effects() -> void:
+	var lights: bool = state.prefs.lights
+	state.prefs.lights = true
+	await reset(2)
+	hero.set_physics_process(false)
+	memory_view(Vector2(722,525))
+	world.begin_combat()
+	await frame(35)
+	check(world._memory_left==0 and world._memory_ripple==0,"skipping the dose prevents apparitions")
+	await reset(2)
+	hero.set_physics_process(false)
+	world.run.choose_pills()
+	memory_view(Vector2(722,525))
+	var guards := get_nodes_in_group("enemies").size()
+	var guests := get_nodes_in_group("civilians").size()
+	var children: int = world._map.get_child_count()
+	world.begin_combat()
+	await frame(7)
+	var memory: Vector2 = world._memory_position
+	check(world._memory_left>0 and memory==world._level_data.memories[0],"apparition in the visible corner")
+	check(get_nodes_in_group("enemies").size()==guards and get_nodes_in_group("civilians").size()==guests and children==world._map.get_child_count() and world._fx_layer.get_child_count()==0,"no agent, collider or group for the memory")
+	point(hero.get_canvas_transform()*memory)
+	await frame(3)
+	check(world._memory_ripple>0 and world._memory_left==0,"mouse dissolves memory")
+	await frame(28)
+	check(world._memory_ripple==0,"ripple ends")
+	memory_view(Vector2(722,525))
+	await frame(4)
+	hero._pad_aim = true
+	hero._stick = hero.position.direction_to(world._memory_position)
+	await frame(2)
+	check(world._memory_ripple>0,"gamepad dissolves memory")
+	await frame(30)
+	memory_view(Vector2(722,525))
+	await frame(4)
+	hero.position = world._memory_position+Vector2.LEFT*156
+	await frame(2)
+	check(world._memory_ripple>0,"approach dissolves memory")
+	await frame(28)
+	memory_view(Vector2(722,525))
+	await frame(4)
+	var guard = world._enemies[0]
+	guard.position = world._memory_position
+	await frame(2)
+	check(world._memory_left==0 and world._memory_ripple==0,"a real character takes priority over an apparition")
+	await reset(3)
+	world.run.choose_pills()
+	world.begin_combat()
+	var guest = world._civilians[0]
+	guest.panic(hero.position)
+	guest.set_physics_process(false)
+	guest.phase = 0
+	world.run.rush = 0.12
+	check(guest._panic_echo(),"brief echo during rush in chapter 4")
+	state.prefs.lights = false
+	check(not guest._panic_echo(),"lights preference disables panic flash")
+	state.prefs.lights = true
+	Input.action_press("move_right")
+	await frame(13)
+	check(not guest._panic_echo() and world._comedown_left>0.45 and world._cold_grade()>0.6,"cold grade on rush expiry")
+	check(is_equal_approx(hero.velocity.x,hero.MOVE_SPEED) and Engine.time_scale==1.0,"no slowdown on comedown")
+	Input.action_release("move_right")
+	await frame(36)
+	check(world._comedown_left==0 and world._cold_grade()==0,"normal grade restored after 0.6s")
+	hero.set_physics_process(false)
+	memory_view(Vector2(1536,1072))
+	await frame(5)
+	check(world._memory_left>0,"memory before clear")
+	world.run.rush = 2.0
+	for enemy in world._enemies:
+		enemy._die(Vector2.RIGHT)
+	await frame(3)
+	check(world._comedown_left>0.45 and world.run.rush==0,"clearing the stage during rush also causes a comedown")
+	await frame(40)
+	check(world._exit_active and audio._current_track=="" and world._cold_grade()>0.4,"cold walk back to the exit")
+	check(world._memory_left==0 and world._memory_ripple==0 and world._grade.get_shader_parameter("comedown")>0.4,"clear removes all apparitions")
+	await reset(5)
+	hero.set_physics_process(false)
+	check(world.run.choose_pills(true),"finale choice available")
+	memory_view(Vector2(932,1140))
+	world.begin_combat()
+	world.run.rhythm(8)
+	Input.action_press("rush")
+	await frame(25)
+	Input.action_release("rush")
+	check(world.run.rush==0 and world._memory_left==0 and world._cold_grade()>0.4,"no rush or memory on clear path")
+	key(KEY_F2)
+	await frame(2)
+	check(world._grade.get_shader_parameter("mono") and world._grade.get_shader_parameter("comedown")>0.4,"F2 with clear path")
+	key(KEY_F2)
+	state.prefs.lights = lights
 
 func audio_drain() -> void:
 	audio.stop_music()

@@ -23,6 +23,8 @@ if ($Suite -eq 'Smoke') {
 }
 if ($Suite -in 'Campaign','All') {
     $checks.Add('route')
+    $checks.Add('route pills')
+    $checks.Add('route flush')
     foreach ($n in 1..6) {
         $checks.Add("route $n")
     }

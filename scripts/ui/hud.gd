@@ -352,7 +352,11 @@ func _draw_status() -> void:
 		var origin := Vector2(730,649) if _boss_panel_low else Vector2(476,136)
 		ui.slab(origin.x,origin.y,315,29,Ink)
 		ui.text(hint[r.chapter-1],origin.x+164,origin.y+20,14,Gold,0)
-	if r.entered and not _world._exit_active:
+	if r.entered and not _world._exit_active and r.pills_flushed:
+		ui.slab(20,560,248,60,Dark)
+		ui.text("ЯСНАЯ ГОЛОВА",41,585,16,mint)
+		ui.text("Кураж недоступен",41,606,14,Muted)
+	elif r.entered and not _world._exit_active:
 		ui.slab(20,560,248,60,Dark)
 		var title := "АДРЕНАЛИН" if not r.kills else "СМЕНЫ  %d   /   +$%d"%[r.moves,r.banked]
 		if r.rush>0:

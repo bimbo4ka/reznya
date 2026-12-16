@@ -5,6 +5,7 @@
 [ext_resource type="Shader" path="res://assets/pink_step/grade.gdshader" id="3_grade"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_grade"]
+resource_local_to_scene = true
 shader = ExtResource("3_grade")
 
 [node name="World" type="Node2D"]

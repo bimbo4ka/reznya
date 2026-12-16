@@ -51,6 +51,11 @@ func verify(s: Dictionary) -> void:
 		print("FAIL ",s.code," missing corridor entrances")
 		issues += 1
 	var points := [[s.player_spawn,14,"spawn"]]
+	if (s.index<2 and s.memories) or (s.index>=2 and s.memories.size() not in [1,2]):
+		print("FAIL ",s.code," unexpected memory count")
+		issues += 1
+	for memory in s.memories:
+		points.append([memory,30,"memory"])
 	for post in s.get("reserve_posts",[]):
 		points.append([post,16,"reserve post"])
 	for guest in s.civilians:

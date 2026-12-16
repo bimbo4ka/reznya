@@ -115,10 +115,17 @@ func prepare_run(index: int) -> void:
 	run.wager_armed = armed
 	run.mono = monochrome
 
-func start_level(index: int) -> void:
+func start_level(index: int,carry_choice:=false) -> void:
+	var previous := run
 	prepare_run(index)
+	if carry_choice and previous.chapter==run.chapter and not previous.entered and not previous.settled and (previous.pills_taken or previous.pills_flushed):
+		run.choose_pills(previous.pills_flushed)
 	get_tree().paused = false
 	get_tree().change_scene_to_file(SCENE_WORLD)
+
+func visit_apartment(index: int) -> void:
+	prepare_run(index)
+	go_to_main_menu("interlude")
 
 func play_cutscene(cutscene_id: String,from_journal:=false) -> void:
 	get_tree().paused = false

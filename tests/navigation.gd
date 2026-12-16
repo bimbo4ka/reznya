@@ -27,7 +27,7 @@ func test() -> void:
 		for l in [data.clues,data.weapons]:
 			for item in l:
 				points.append(item.pos)
-		for key in ["tapes","panels","terminals"]:
+		for key in ["tapes","panels","terminals","memories"]:
 			points.append_array(data.get(key,[]))
 		for target in points:
 			var path := NavigationServer2D.map_get_path(map,data.player_spawn,target,true)

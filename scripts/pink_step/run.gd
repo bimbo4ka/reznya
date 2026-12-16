@@ -52,6 +52,20 @@ var wager_return := 0
 var tier := 0
 var repeat_style := 0
 var entered := false
+# Only the completed ending belongs to the archive. A new attempt starts undecided.
+var pills_taken := false
+var pills_flushed := false
+var last_ending := ""
+
+func choose_pills(flush:=false) -> bool:
+	if entered or settled or pills_taken or pills_flushed or (flush and chapter!=Campaign.COUNT):
+		return false
+	pills_taken = not flush
+	pills_flushed = flush
+	return true
+
+func ending_choice() -> String:
+	return "flushed" if pills_flushed else "taken" if pills_taken else ""
 
 func selected_mix(index: int) -> void:
 	mix = posmod(index,MIXES.size())
@@ -135,7 +149,7 @@ func found(index: int) -> void:
 	_save()
 
 func activate() -> bool:
-	if charge<8 or rush>0 or settled:
+	if pills_flushed or charge<8 or rush>0 or settled:
 		return false
 	charge = 0
 	rush = 6.0 if "loop" in perks else 4.0
@@ -143,7 +157,7 @@ func activate() -> bool:
 	return true
 
 func rhythm(n:=1) -> void:
-	if rush<=0 and not settled:
+	if not pills_flushed and rush<=0 and not settled:
 		charge = mini(8,charge+n)
 
 var wallet := 0
@@ -166,6 +180,9 @@ var beat_kills := 0
 
 func choose(number: int) -> void:
 	if not entered and number>=1 and number<=Campaign.COUNT:
+		if number!=chapter:
+			pills_taken = false
+			pills_flushed = false
 		chapter = number
 		_save()
 
@@ -245,6 +262,9 @@ func _init(path: String = PROFILE) -> void:
 		records[n-1] = maxi(0,int(profile.get_value("campaign","score_%d"%n,0)))
 		ranks[n-1] = str(profile.get_value("campaign","rank_%d"%n,""))
 	chapter = clampi(int(profile.get_value("campaign","chapter",1)),1,Campaign.COUNT)
+	last_ending = str(profile.get_value("campaign","ending",""))
+	if last_ending not in ["taken","flushed"]:
+		last_ending = ""
 	mix = clampi(int(profile.get_value("pink","mix",0)),0,MIXES.size()-1)
 	trophies = int(profile.get_value("pink","trophies",0))
 	saved_demo = bool(profile.get_value("pink","demo",false))
@@ -285,6 +305,7 @@ func _save() -> void:
 	profile.set_value("pink", "rank", ranks[0])
 	profile.set_value("campaign","chapter",chapter)
 	profile.set_value("campaign","cleared",cleared)
+	profile.set_value("campaign","ending",last_ending)
 	for n in range(1,Campaign.COUNT+1):
 		profile.set_value("campaign","time_ms_%d"%n,best_times[n-1])
 		if n==1:
@@ -310,9 +331,11 @@ func enter() -> void:
 	wager_armed = false
 	if next_perk in PERKS and perks.is_empty():
 		if matched(next_perk):
-			charge = 4
+			rhythm(4)
 		perks.append(next_perk)
 		next_perk = ""
+	if pills_taken:
+		rhythm(3)
 	if wager_live or not perks.is_empty():
 		_save()
 
@@ -471,6 +494,8 @@ func finish() -> void:
 	lost_wager = false
 	tier = job_level(job)
 	settled = true
+	if chapter==Campaign.COUNT:
+		last_ending = ending_choice()
 	visits += 1
 	cleared |= 1 << (chapter-1)
 	if job>0 and job_complete():

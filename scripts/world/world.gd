@@ -13,6 +13,10 @@ const Decor := preload("res://scripts/world/venue_art.gd")
 const PaintCache := preload("res://scripts/world/paint_cache.gd")
 const Campaign := preload("res://scripts/pink_step/campaign.gd")
 const Run := preload("res://scripts/pink_step/run.gd")
+const Ink := preload("res://scripts/entities/character_ink.gd")
+const COMEDOWN_TIME := 0.60
+const MEMORY_TIME := 2.4
+const RIPPLE_TIME := 0.42
 
 @onready var _hud: CanvasLayer = $HUD
 @onready var _map: Node2D = $Field/Pixels/Map
@@ -74,14 +78,18 @@ var _hit_confirm := 0.0
 var _explosion := 0.0
 var _pending_rush := 0.0
 var _grade_active := true
+var _comedown_left := 0.0
+var _exit_cold := 0.0
+var _memory_position := Vector2.ZERO
+var _memory_delay := 0.35
+var _memory_left := 0.0
+var _memory_ripple := 0.0
+var _memory_index := 0
 
 func _ready() -> void:
 	Engine.time_scale = 1.0
 	get_tree().paused = false
 	AudioSynth.shock(0)
-	_grade_active = GameState.prefs.lights or GameState.prefs.shadows
-	if not _grade_active:
-		$Field.material = null
 	_rng.seed = 9307
 	if GameState.run.entered or GameState.run.settled or GameState.run.chapter!=GameState.current_level_index+1:
 		GameState.prepare_run(GameState.current_level_index)
@@ -315,27 +323,98 @@ func _physics_process(delta: float) -> void:
 				_shells.remove_at(i)
 		_fx_layer.queue_redraw()
 	if _transitioning or _player.is_dead:
+		_forget_memory()
 		return
 	if _last_victim:
 		register_combo_kill()
 	if not run.entered and not _level_data.safe.has_point(_player.global_position):
 		begin_combat()
+	_comedown_left = maxf(0.0,_comedown_left-delta)
 	if run.entered and not _exit_active:
+		var was_rushing := run.rush>0.0
 		run.tick(delta)
+		if was_rushing and run.rush<=0.0:
+			_comedown_left = COMEDOWN_TIME
+		if run.pills_taken and run.chapter>=3:
+			_update_memory(delta)
 		if run.combo!=_combo:
 			_combo = run.combo
 			_hud.set_combo(_combo)
-		if Input.is_action_just_pressed("rush"):
+		if not run.pills_flushed and Input.is_action_just_pressed("rush"):
 			_pending_rush = 0.20
 		if _pending_rush>0:
 			_pending_rush -= delta
 			if run.activate():
 				_pending_rush = 0
+				_comedown_left = 0.0
 				AudioSynth.play_sfx("clue")
 		_update_finale(delta)
 		AudioSynth.ambience(_in_hall(_player.global_position),run.rush>0,_player.hp==1,delta)
-	if _exit_active and _exit_rect.has_point(_player.global_position):
-		_show_results()
+	if _exit_active:
+		_exit_cold = minf(1.0,_exit_cold+delta*1.6)
+		_forget_memory()
+		if _exit_rect.has_point(_player.global_position):
+			_show_results()
+
+func _cold_grade() -> float:
+	var base := 0.48 if run.pills_flushed else 0.0
+	var after := smoothstep(0.0,1.0,_exit_cold)*(0.72 if run.pills_flushed else 0.46)
+	return maxf(maxf(base,after),0.94*smoothstep(0.0,COMEDOWN_TIME,_comedown_left))
+
+func _forget_memory() -> void:
+	if _memory_left>0 or _memory_ripple>0:
+		_memory_left = 0.0
+		_memory_ripple = 0.0
+		_fx_layer.queue_redraw()
+
+func _memory_obscures_actor(point: Vector2) -> bool:
+	# Don't cover a real person, even if they walk into the corner mid-effect.
+	for unit in _enemies:
+		if unit.visible and unit.collision_layer!=0 and unit.position.distance_squared_to(point)<42.0*42.0:
+			return true
+	for guest in _civilians:
+		if guest.collision_layer!=0 and guest.position.distance_squared_to(point)<42.0*42.0:
+			return true
+	return false
+
+func _update_memory(delta: float) -> void:
+	if _memory_ripple>0:
+		_memory_ripple = maxf(0.0,_memory_ripple-delta)
+		_fx_layer.queue_redraw()
+		return
+	if _memory_left>0:
+		if _memory_obscures_actor(_memory_position) or not Rect2(0,0,1280,720).has_point(_map.get_global_transform_with_canvas()*_memory_position):
+			_forget_memory()
+			return
+		_memory_left = maxf(0.0,_memory_left-delta)
+		if _player.position.distance_squared_to(_memory_position)<160.0*160.0 or _player.looking_at_memory(_memory_position):
+			_memory_left = 0.0
+			_memory_ripple = RIPPLE_TIME
+			AudioSynth.play_sfx("gasp",0.03,-12)
+		_fx_layer.queue_redraw()
+		return
+	_memory_delay -= delta
+	if _memory_delay>0:
+		return
+	# Only scan the two authored corners a few times per second. No spawn,
+	# physics body, navigation query, targeting or changes to the cast.
+	_memory_delay = 0.20
+	var points: Array = _level_data.memories
+	var screen := _map.get_global_transform_with_canvas()
+	for i in points.size():
+		var n := (_memory_index+i)%points.size()
+		var point: Vector2 = points[n]
+		if not Rect2(54,88,1172,542).has_point(screen*point):
+			continue
+		if _player.position.distance_squared_to(point)<176.0*176.0 or _player.looking_at_memory(point) or _memory_obscures_actor(point):
+			continue
+		_memory_index = (n+1)%points.size()
+		_memory_position = point
+		_memory_left = MEMORY_TIME
+		_memory_delay = 6.4-(run.chapter-3)*0.65
+		AudioSynth.play_sfx("memory",0.015,-16)
+		_fx_layer.queue_redraw()
+		break
 
 func begin_combat() -> void:
 	if run.entered or _transitioning:
@@ -354,6 +433,11 @@ func on_beat() -> bool:
 	return run.chapter==2 and absf(_beat-roundf(_beat))<0.20
 
 func _process(delta: float) -> void:
+	var cold := _cold_grade()
+	var needs_grade := GameState.prefs.lights or GameState.prefs.shadows or run.mono or run.mix==1 or cold>0
+	if needs_grade!=_grade_active:
+		_grade_active = needs_grade
+		$Field.material = _grade if _grade_active else null
 	if _hitstop>0.0:
 		_hitstop = maxf(0,_hitstop-delta/Engine.time_scale)
 		if _hitstop==0.0:
@@ -376,7 +460,8 @@ func _process(delta: float) -> void:
 		_grade.set_shader_parameter("mono",run.mono)
 		_grade.set_shader_parameter("blackout",run.mix==1 and not _exit_active)
 		_grade.set_shader_parameter("shock",_player.shock_amount())
-		_grade.set_shader_parameter("rush",smoothstep(0,0.4,run.rush))
+		_grade.set_shader_parameter("rush",smoothstep(0,0.4,run.rush) if not _exit_active and not run.pills_flushed else 0.0)
+		_grade.set_shader_parameter("comedown",cold)
 		_grade.set_shader_parameter("origin",_player.get_global_transform_with_canvas().origin/Vector2(1280,720))
 		_grade.set_shader_parameter("impact",_explosion if GameState.prefs.lights else 0)
 	_floor_layer.animate(_beat,_exit_active,GameState.prefs.lights,_player._camera.get_screen_center_position())
@@ -597,6 +682,11 @@ func _update_parts(delta: float) -> void:
 
 func _draw_fx() -> void:
 	var c := _fx_layer
+	if _memory_left>0:
+		var fade := minf(1.0,minf(MEMORY_TIME-_memory_left,_memory_left)*3.8)
+		Ink.sister_memory(c,_memory_position,_memory_position.angle_to_point(_player.position),fade,_memory_left)
+	elif _memory_ripple>0:
+		Ink.memory_ripple(c,_memory_position,1.0-_memory_ripple/RIPPLE_TIME)
 	for shell in _shells:
 		var u: float = shell.age/SHELL_TIME
 		var floor_pos: Vector2 = shell.start.lerp(shell.end_pos,u*(2.0-u))
@@ -812,6 +902,8 @@ func register_combo_kill(style: String="gun") -> void:
 	_hud.set_combo(_combo)
 	_hud.set_score(_score)
 	if _exit_active:
+		if run.rush>0:
+			_comedown_left = COMEDOWN_TIME
 		run.clear_stage()
 
 func on_wound() -> void:
@@ -847,6 +939,7 @@ func _on_enemy_died(enemy: Node2D) -> void:
 	_check_access()
 	if not _alive_enemies and not _exit_active:
 		_exit_active = true
+		_forget_memory()
 		_clear_time = run.elapsed
 		AudioSynth.stop_music()
 		if run.chapter==6:

@@ -6,6 +6,7 @@ const ACTIONS := ["move_left","move_right","move_up","move_down","attack","throw
 const STEP := 8
 const INVALID := Vector2(-1000,-1000)
 var args := OS.get_cmdline_user_args()
+var ending := "flushed" if "flush" in args else "taken" if "pills" in args else ""
 var profile := "user://vc_route_%s_%s.cfg"%[OS.get_process_id(),Time.get_ticks_usec()]
 var state
 var audio
@@ -116,12 +117,23 @@ func start() -> void:
 		age += 1
 		match current_scene.name:
 			"CutsceneScreen":
+				if won==6 and age==1:
+					var line: String = current_scene.frames[1][3]
+					if ("смыла" in line)!=(ending=="flushed") or ("последнюю капсулу" in line)!=(ending=="taken"):
+						failed = "wrong final line"
 				if current_scene.elapsed>(3.35 if film else 0.067):
-					tap(KEY_ENTER)
+					tap(KEY_TAB if ending and current_scene._can_go_home() else KEY_ENTER)
 			"MainMenu":
 				if current_scene.page=="home" and won==6 and state.run.full_archive():
 					if age>(86 if film else 5):
+						if state.run.last_ending!=ending:
+							failed = "wrong ending in archive"
 						ended = true
+				elif current_scene.page=="home" and ending and age<=12:
+					if age==5 and (ending=="taken" or chapter==6):
+						click_choice("pills" if ending=="taken" else "flush")
+					elif age==12:
+						tap(KEY_4)
 				elif age>150:
 					failed = "unexpected menu"
 			"World": update()
@@ -156,6 +168,19 @@ func tap(k: Key) -> void:
 		ev.pressed = down
 		root.push_input(ev,true)
 
+func click_choice(id: String) -> void:
+	if id not in current_scene.buttons:
+		failed = "missing apartment action "+id
+		return
+	var at: Vector2 = current_scene.buttons[id].get_center()
+	for down in [true,false]:
+		var ev := InputEventMouseButton.new()
+		ev.position = at
+		ev.global_position = at
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = down
+		root.push_input(ev,true)
+
 func stop_controls() -> void:
 	for id in ACTIONS:
 		if Input.is_action_pressed(id):
@@ -182,6 +207,9 @@ func born() -> void:
 		failed = "unexpected start %d, mode %d"%[state.run.chapter,game.run.mix]
 	if state.run.next_perk!=saved_perk:
 		failed = "missing reward before next run"
+	var expected := ending if not attempts and not single and (ending=="taken" or chapter==6) else ""
+	if state.run.ending_choice()!=expected:
+		failed = "wrong apartment choice on chapter %d"%chapter
 	if debug:
 		print("ENTRY ",chapter," attempt ",attempts+1," perk ",saved_perk)
 

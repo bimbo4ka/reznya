@@ -16,6 +16,7 @@ var _space: Array[AudioStreamPlayer2D] = []
 var _room := AudioEffectReverb.new()
 var _beat_player := AudioStreamPlayer.new()
 var _scene_player := AudioStreamPlayer.new()
+var _withdrawal := AudioStreamPlayer.new()
 var _output_latency := 0.0
 var _refresh_at := 0
 var _heartbeat := 0.0
@@ -27,7 +28,15 @@ func mix_levels(music: int, effects: int) -> void:
 	_music_gain = linear_to_db(maxf(0.00001,music/100.0))
 	_effect_gain = linear_to_db(maxf(0.00001,effects/100.0))
 	_beat_player.volume_db = -13.5+_music_gain
+	_withdrawal.volume_db = -14.0+_effect_gain
 	set_muffled(_muted_room)
+
+func set_withdrawal(active: bool) -> void:
+	if active and not _withdrawal.playing:
+		_withdrawal.volume_db = -14.0+_effect_gain
+		_withdrawal.play()
+	elif not active and _withdrawal.playing:
+		_withdrawal.stop()
 
 func ambience(large: bool,rush: bool,low: bool,delta: float) -> void:
 	_room.room_size = 0.65 if large else 0.31
@@ -84,6 +93,9 @@ func _ready() -> void:
 	add_child(_beat_player)
 	_scene_player.bus = STUDIO_BUS
 	add_child(_scene_player)
+	_withdrawal.bus = STUDIO_BUS
+	_withdrawal.stream = _make_withdrawal()
+	add_child(_withdrawal)
 	shock(0)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for i in range(10):
@@ -152,6 +164,21 @@ func _make_room_loop() -> AudioStreamWAV:
 		samples[i] = (sin(TAU*48.0*t)+0.34*sin(TAU*73.0*t)+0.12*sin(TAU*119.0*t))*0.025*swell
 	return _pack_wav(samples,true)
 
+func _make_withdrawal() -> AudioStreamWAV:
+	# Four subdued double beats in a seamless three-second loop. The high
+	# partials beat against each other, well below the volume of the pulse.
+	var samples := PackedFloat32Array()
+	samples.resize(3*SAMPLE_RATE)
+	for i in samples.size():
+		var t := float(i)/SAMPLE_RATE
+		var phase := fmod(t,0.75)
+		var echo := maxf(0.0,phase-0.16)
+		var thud := sin(TAU*68*phase)*exp(-phase*23.0)
+		thud += 0.55*sin(TAU*76*echo)*exp(-echo*27.0)
+		var ring := sin(TAU*1380*t)+0.62*sin(TAU*1382*t)
+		samples[i] = thud*0.47+ring*0.017*(0.6-0.4*cos(TAU*t/3.0))
+	return _pack_wav(samples,true)
+
 func play_sfx(sfx_name: String, pitch_jitter: float = 0.08, volume_offset_db: float = 0.0) -> void:
 	if not _sfx_streams.has(sfx_name):
 		return
@@ -177,6 +204,8 @@ func scene_cue(id: String="") -> void:
 		_scene_player.play()
 
 func play_music(track_id: String) -> void:
+	if track_id!="apartment":
+		set_withdrawal(false)
 	if track_id == "":
 		stop_music()
 		return
@@ -215,6 +244,7 @@ func set_muffled(active: bool) -> void:
 		_music_player.volume_db = target
 
 func stop_music() -> void:
+	set_withdrawal(false)
 	_beat_player.stop()
 	_room.wet = 0.0
 	_current_track = ""

@@ -10,7 +10,8 @@ var elapsed := 0.0
 func _ready() -> void:
 	super._ready()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	story = LevelData.get_cutscenes()[GameState.current_cutscene_id]
+	var ending := GameState.run.last_ending if GameState.replay else GameState.run.ending_choice()
+	story = LevelData.get_cutscenes(ending)[GameState.current_cutscene_id]
 	frames = story.frames
 	AudioSynth.shock(0)
 	_show_page()
@@ -36,13 +37,15 @@ func _input(event: InputEvent) -> void:
 		return
 	var screen := get_viewport()
 	var key := code(event)
-	if key==KEY_ESCAPE:
+	if key==KEY_TAB and _can_go_home():
+		_finish(true)
+	elif key==KEY_ESCAPE:
 		_finish()
 	elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
-		if _hit(event.position)=="skip":
-			_finish()
-		else:
-			_next()
+		match _hit(event.position):
+			"skip": _finish()
+			"apartment": _finish(true)
+			_: _next()
 	elif key in [KEY_ENTER,KEY_SPACE,KEY_KP_ENTER,KEY_RIGHT] or event.is_action_pressed("interact"):
 		_next()
 	elif key==KEY_LEFT and index>0:
@@ -61,13 +64,18 @@ func _next() -> void:
 	index += 1
 	_show_page()
 
-func _finish() -> void:
+func _can_go_home() -> bool:
+	return not GameState.replay and story.next_action=="level" and index==frames.size()-1
+
+func _finish(via_home:=false) -> void:
 	leaving = true
 	AudioSynth.scene_cue()
 	AudioSynth.stop_music()
 	if GameState.replay:
 		GameState.replay = false
 		GameState.go_to_main_menu("journal")
+	elif via_home and _can_go_home():
+		GameState.visit_apartment(story.next_level)
 	elif story.next_action=="level":
 		GameState.start_level(story.next_level)
 	else:
@@ -103,7 +111,11 @@ func _draw() -> void:
 	text(frame[2],771,277,43,MILK,-1,FACE,436)
 	para(frame[3],774,344,434,22,MILK,1.42)
 	draw_set_transform(Vector2.ZERO)
-	button("continue",title,768,542,437,55,true,accent,20)
+	if _can_go_home():
+		button("continue",title,768,542,231,55,true,accent,17)
+		button("apartment","В КВАРТИРУ  [TAB]",1011,542,194,55,false,MINT,15)
+	else:
+		button("continue",title,768,542,437,55,true,accent,20)
 	text("Enter    /    Дальше",774,654,15,MUTED)
 	var focus := zone("skip",Rect2(1001,618,211,54))
 	text("Esc    /    Пропустить",1204,654,15,accent if focus else MUTED,1)
