@@ -25,7 +25,7 @@ for /R "%USERPROFILE%\Downloads" %%G in (Godot_v4.*-stable_win64.exe) do if not 
 if not defined GAME goto missing
 
 :found
-echo Godot 4.7    "%GAME%"
+echo Godot    "%GAME%"
 echo [1/2] Импорт ресурсов...
 "%CLI%" --headless --path . --import --log-file "%LOG%" >nul
 if errorlevel 1 goto failed
@@ -84,7 +84,11 @@ exit /b 0
 :missing
 echo Не найден редактор Godot 4.7 или 4.8 для Windows.
 echo Поместите редактор рядом с этим файлом или укажите полный путь в GODOT_EXE.
-if exist "build\PinkStep.exe" echo Без редактора можно играть через build\PinkStep.exe.
+if exist "build\PinkStep-Noir.exe" (
+    echo Версию со встречей в клубе можно запустить через build\PinkStep-Noir.exe.
+) else if exist "build\PinkStep.exe" (
+    echo Без редактора можно играть через build\PinkStep.exe.
+)
 goto error
 
 :failed
