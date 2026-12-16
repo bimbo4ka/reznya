@@ -417,12 +417,9 @@ func _draw_rin() -> void:
 	draw_set_transform(hero_position,hero_facing.angle())
 	Ink.person(self,"hero",Color(palette[1]),Color(palette[2]),"fists",_step,hero_motion.length(),0,0,0,0)
 	if injured:
-		var elbow := Vector2(7-3*hero_motion.length()*sin(_step),16)
-		var wrist := Vector2(12,10).rotated(0.21)
-		draw_line(elbow-Vector2(2,0),wrist,Color("8D7175"),9)
-		draw_line(elbow-Vector2(2,1),wrist,CREAM,7)
-		draw_line(elbow+Vector2(-1,-3),elbow+Vector2(1,2),Color("C6AA9F"),1)
-		draw_circle(elbow+Vector2(1,-1),1.7,Color("942D44"))
+		# The base sprite already wears gauze. Only deepen the stain after a loss.
+		draw_line(Vector2(10,16),Vector2(14,13),Ink.RED,3)
+		draw_circle(Vector2(11,15),1.6,Color("801422"))
 	draw_set_transform(Vector2.ZERO)
 
 func _cassette_recorder(center: Vector2) -> void:

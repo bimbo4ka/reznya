@@ -143,6 +143,7 @@ func _build_sfx() -> void:
 	_sfx_streams["player_death"] = _make_gunshot(0.35, 240.0, 45.0, 0.95)
 	_sfx_streams["stage_clear"] = _make_tone(0.25, 320.0, 160.0, 0.3)
 	_sfx_streams["ui_blip"] = _make_tone(0.04, 680.0, 720.0, 0.22)
+	_sfx_streams["type"] = _make_tone(0.024, 660.0, 344.0, 0.16)
 	_sfx_streams["glass_break"] = _make_glass_shatter(0.28)
 
 func _build_music_loops() -> void:
@@ -204,10 +205,13 @@ func play_sfx(sfx_name: String, pitch_jitter: float = 0.08, volume_offset_db: fl
 	for p in _sfx_players:
 		if not p.playing:
 			p.stream = _sfx_streams[sfx_name]
-			p.pitch_scale = 1.0 if sfx_name=="empty" and pitch_jitter==0 else randf_range(1.0 - pitch_jitter, 1.0 + pitch_jitter)
+			p.pitch_scale = 1.0 if pitch_jitter==0 else randf_range(1.0 - pitch_jitter, 1.0 + pitch_jitter)
 			p.volume_db = -4.0 + volume_offset_db + _effect_gain
 			p.play()
 			return
+	# A typewriter tick must never cut off a longer sound.
+	if sfx_name=="type":
+		return
 	# Fallback if all busy
 	_sfx_players[0].stream = _sfx_streams[sfx_name]
 	_sfx_players[0].pitch_scale = randf_range(1.0 - pitch_jitter, 1.0 + pitch_jitter)

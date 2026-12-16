@@ -28,6 +28,12 @@ func wait_frames(n:=4) -> void:
 func shot(id: String) -> void:
 	if not graphics:
 		return
+	if current_scene.name in ["CutsceneScreen","SecretClub"] and current_scene.dialogue.text!="":
+		# Capture the full line without slowing down the rapid-input tests.
+		current_scene.dialogue._process(4.0)
+		await wait_frames(2)
+		var line: Label = current_scene.dialogue
+		check(line.get_visible_line_count()==line.get_line_count() and line.get_line_count()<=3,"dialogue fits "+id)
 	await RenderingServer.frame_post_draw
 	var path := ProjectSettings.globalize_path("res://.godot/ui-"+id+".png")
 	check(root.get_texture().get_image().save_png(path)==OK,"screenshot "+id)
@@ -396,6 +402,10 @@ func club_replay() -> void:
 	await wait_frames(30)
 	check(club.line==5 and club._flip==1 and "home" not in club.buttons,"photo clue, no campaign action in replay")
 	await shot("club-photo")
+	await press(KEY_LEFT)
+	check(club.line==4 and club._flip==0 and club.dialogue.visible_characters==club.dialogue.text.length(),"previous line restores photo and full text")
+	await pad(JOY_BUTTON_DPAD_RIGHT)
+	check(club.line==5,"directional pad can return to last line")
 	await click("next")
 	await wait_frames(24)
 	check(current_scene.get("page")=="journal" and current_scene.diary==3 and not state.replay,"conversation returns to page 03")
@@ -469,6 +479,9 @@ func start() -> void:
 	state.go_to_main_menu()
 	await wait_frames(8)
 	await is_page("menu")
+	check(current_scene.buttons.keys()==["story","chapters","home","help","settings","quit"],"new game menu order")
+	check(current_scene._backdrop.visible and current_scene._backdrop._portrait.visible,"Rin on the title screen")
+	check(state.Run.LOOKS.daily[1]=="1E1C24" and state.Run.LOOKS.daily[2]=="C81D25","Rin charcoal coat and red accent")
 	check(audio._current_track=="lobby" and audio._music_player.stream.loop,"looping theme")
 	await press(KEY_TAB)
 	await is_page("chapters")
@@ -496,17 +509,34 @@ func start() -> void:
 	await press(KEY_ENTER)
 	check(state.current_cutscene_id=="CS_01" and current_scene.name=="CutsceneScreen","story entry")
 	await wait_frames(16)
-	await shot("intro")
+	var words: Label = current_scene.dialogue
+	check(words.visible_characters>0 and words.visible_characters<words.text.length(),"typewriter reveals the prologue over time")
+	check(current_scene._actor=="sister","soundcheck silhouette")
 	await press(KEY_ENTER)
 	check(current_scene.index==1,"advance")
+	check(current_scene._actor=="rin" and words.visible_characters<words.text.length(),"Enter advances mid-line to Rin")
+	await click("previous")
+	check(current_scene.index==0,"mouse returns to previous line")
+	await pad(JOY_BUTTON_A)
+	check(current_scene.index==1 and current_scene._pad,"gamepad advances to Rin")
+	await click("continue")
+	check(current_scene.index==2,"mouse advances mid-line")
+	await press(KEY_SPACE)
+	check(current_scene.index==3 and current_scene._actor=="signal","space advances mid-line to 04")
+	await press(KEY_LEFT)
+	await press(KEY_LEFT)
 	await press(KEY_LEFT)
 	check(current_scene.index==0,"previous page")
+	check(words.visible_characters==words.text.length(),"back makes previous message immediately readable")
+	await shot("intro")
 	await press(KEY_ENTER)
 	await press(KEY_ENTER)
 	check(current_scene.frames[current_scene.index][0]=="room","Rin at home before the message")
+	await wait_frames(19)
 	await shot("intro-room")
 	await press(KEY_ENTER)
 	check(current_scene.frames[current_scene.index][0]=="phone","the curator's message follows the delivery")
+	await shot("intro-04")
 	await press(KEY_ESCAPE)
 	check(current_scene.name=="World" and state.current_level_index==0,"skip intro to game")
 	await pause_hearts()
@@ -559,8 +589,13 @@ func start() -> void:
 		check(state.replay and current_scene.name=="CutsceneScreen","replay chapter "+str(n))
 		var size: int = current_scene.frames.size()
 		for i in size:
+			check(current_scene.dialogue.text==current_scene.frames[i][3],"correct dialogue "+str(n)+"."+str(i))
+			if n==3 and i==1:
+				check(current_scene._actor=="unknown","invitation keeps the sender anonymous")
+			if n==6:
+				check(current_scene._actor==("police" if i==2 else "rin"),"finale speaker "+str(i))
 			if graphics:
-				await wait_frames(11)
+				await wait_frames(22)
 				await shot("scene-%d-%d"%[n,i])
 			if n==6 and i==2:
 				check(audio._current_track=="sirens","siren cue")

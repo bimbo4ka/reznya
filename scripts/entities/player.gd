@@ -573,8 +573,9 @@ func die(hit_dir: Vector2) -> void:
 	queue_redraw()
 
 func _draw() -> void:
+	var outfit: Array = GameState.Run.LOOKS[GameState.run.look]
 	if is_dead:
-		Ink.fallen(self,Color("FA477D"),false,true)
+		Ink.fallen(self,Color(outfit[1]),false,true)
 		return
 	if not _laser_end.is_zero_approx() and _laser_end.x>22:
 		draw_line(Vector2(22,0),_laser_end,Color(_laser_color,0.52),1.7)
@@ -592,5 +593,4 @@ func _draw() -> void:
 			draw_arc(Vector2.ZERO,_swing_range,-1.0+arc,0.08+arc,14,Color(AIM_FREE,1-arc),5.0)
 	if _invuln_timer>0.0:
 		draw_arc(Vector2.ZERO,23.5,0,TAU,24,Color("FDE047",0.7),2.0)
-	var outfit: Array = GameState.Run.LOOKS[GameState.run.look]
 	Ink.person(self,"hero",Color(outfit[1]),Color(outfit[2]),weapon_id,_step,velocity.length()/MOVE_SPEED,_recoil,_swing_visual,_hit_flash,_windup)

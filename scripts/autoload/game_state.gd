@@ -36,14 +36,15 @@ func _ready() -> void:
 	_fps.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fps.add_theme_font_override("font",preload("res://assets/pink_step/russoone.ttf"))
 	_fps.add_theme_font_size_override("font_size",15)
-	_fps.add_theme_color_override("font_color",Color("7CE8D5"))
-	_fps.add_theme_color_override("font_outline_color",Color("100D20"))
+	_fps.add_theme_color_override("font_color",Color("A8A4AA"))
+	_fps.add_theme_color_override("font_outline_color",Color("09080C"))
 	_fps.add_theme_constant_override("outline_size",5)
 	overlay.add_child(_fps)
 	_refresh_fps()
 
 func _refresh_fps() -> void:
-	_fps.text = "%d FPS" % Engine.get_frames_per_second()
+	# The engine reports 1 before the first full sampling interval.
+	_fps.text = "%d FPS" % Engine.get_frames_per_second() if Time.get_ticks_msec()>=1000 else ""
 
 func _process(delta: float) -> void:
 	if not _fps_enabled:

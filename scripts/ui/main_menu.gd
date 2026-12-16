@@ -3,6 +3,9 @@ extends "res://scripts/ui/neon_ui.gd"
 const Run := preload("res://scripts/pink_step/run.gd")
 const Campaign := preload("res://scripts/pink_step/campaign.gd")
 const ApartmentRoom := preload("res://scripts/ui/apartment_room.gd")
+const Backdrop := preload("res://scripts/ui/noir_backdrop.gd")
+const Ink := preload("res://scripts/entities/character_ink.gd")
+var _backdrop := Backdrop.new()
 
 var page := "menu"
 var chapter_from := "menu"
@@ -38,6 +41,7 @@ var _personal := false
 
 func _ready() -> void:
 	super._ready()
+	add_child(_backdrop)
 	run = GameState.run
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	diary = GameState.journal_page
@@ -75,7 +79,7 @@ func _process(delta: float) -> void:
 	if page!="home":
 		if page=="journal" and (_journal_finds!=run.finds or _journal_cleared!=run.cleared):
 			queue_redraw()
-		if page in ["menu","chapters"] and int(time*30)!=int((time-delta)*30):
+		if page=="chapters" and int(time*30)!=int((time-delta)*30):
 			queue_redraw()
 		return
 	_move_apartment(delta)
@@ -97,6 +101,13 @@ func _open(id: String) -> void:
 	if id=="messages":
 		_personal = true
 	page = id
+	noir = page!="home"
+	if page=="menu":
+		_backdrop.compose("menu","rin")
+	elif page=="bonus":
+		_backdrop.compose("singer","sister")
+	else:
+		_backdrop.hide()
 	_sync_sister_room()
 	_sync_withdrawal()
 	_layer.visible = page=="home"
@@ -274,7 +285,8 @@ func _action(id: String) -> void:
 
 func _draw() -> void:
 	buttons.clear()
-	if page!="home": bar(0,0,1280,720,INK)
+	if page!="home" and not _backdrop.visible:
+		bar(0,0,1280,720,NIGHT)
 	match page:
 		"chapters": _chapters()
 		"help": _help()
@@ -292,43 +304,43 @@ func _draw() -> void:
 		text("Ошибка сохранения. Запись прогресса недоступна.",651,704,17,MILK,0)
 
 func _menu() -> void:
-	illustration("cover",Rect2(560,0,720,720))
-	slab(-105,-6,620,734,INK,96)
-	slab(507,-6,5,734,HOT,96)
-	slab(516,-6,2,734,PINK,96)
-	# Small equalizer, transport and tape counter use the same accents as the stages.
-	for i in 14:
-		var height := 9+floorf((sin(i*0.83+time*4)+1)*8)
-		bar(73+i*6,55-height*0.5,3,height,MINT if i<10 else HOT)
-	text("NEON & BLOOD",174,63,22,MINT,-1,PIXEL)
-	draw_set_transform(Vector2(64,168),-0.045)
-	text("VELVET",-4,6,99,Color("823258"))
-	text("VELVET",0,0,99,MILK)
-	text("CROWN",-3,95,103,Color("681F48"))
-	text("CROWN",2,88,103,HOT)
-	star(436,12,17,GOLD)
-	draw_set_transform(Vector2.ZERO)
+	# The two lines of type share a fixed baseline grid.
+	const X := 82
+	const W := 402
+	bar(X,65,41,3,BLOOD)
+	text("NEON & BLOOD",X+54,74,20,PAPER)
+	text("//",X+237,74,20,BLOOD)
+	text("VELVET CROWN",X-2,134,54,BLOOD,-1,FACE,W+2)
 	var start := run.cleared==0 and destination==1
-	var subtitle := Campaign.title(destination)
+	var y := 185 if start else 164
+	var b := Rect2(X,y,W,48)
 	if start:
-		button("story","НАЧАТЬ ИСТОРИЮ",72,307,397,56,true,PINK,22)
+		ink_button("story","НАЧАТЬ ИСТОРИЮ",b,18)
 	else:
-		button("play",("ЕЩЁ РАЗ    " if run.completed(destination) else "ИГРАТЬ    ")+subtitle,72,307,397,56,true,PINK,19)
-	button("chapters","ГЛАВЫ      /      TAB",72,375,396,46,false,MINT,19)
-	button("home","КВАРТИРА",72,431,396,46,false,MINT,19)
+		var action := "ЕЩЁ РАЗ" if run.completed(destination) else "ИГРАТЬ"
+		ink_button("play",action+"   /   "+Campaign.title(destination),b,17)
+	b.position.y += 56
+	ink_button("chapters","ГЛАВЫ",b,17,"[TAB]")
+	b.position.y += 56
+	ink_button("home","КВАРТИРА",b,17)
 	if not start:
-		button("story","ИСТОРИЯ С НАЧАЛА",72,487,396,42,false,PINK,17)
-	var shift := 51 if not start else 0
-	button("help","КАК ИГРАТЬ",72,487+shift,187,42,false,PINK,16)
-	button("settings","НАСТРОЙКИ",272,487+shift,196,42,false,PINK,16)
-	button("quit","ВЫЙТИ",72,539+shift,396,42,false,PINK,16)
-	text("F2     "+("МОНО" if run.mono else "НЕОН")+"       /       F11     ВЕСЬ ЭКРАН",77,679,16,MUTED)
-	slab(875,623,419,63,Color("110D21EF"))
-	text("$%d"%run.wallet,909,662,24,GOLD)
-	text("АРХИВ     %02d / 12"%run.pages(),1232,662,19,MILK,1)
+		b.position.y += 56
+		ink_button("story","ИСТОРИЯ С НАЧАЛА",b,17)
+	b.position.y += 56
+	ink_button("help","КАК ИГРАТЬ",b,17)
+	b.position.y += 56
+	ink_button("settings","НАСТРОЙКИ",b,17)
+	b.position.y += 56
+	ink_button("quit","ВЫЙТИ",b,17)
+	var foot := b.end.y+38
+	text("$%d"%run.wallet,X+1,foot,17,PAPER)
+	text("АРХИВ    %02d / 12"%run.pages(),X+W,foot,15,ASH,1)
 	if run.next_perk:
-		slab(931,577,369,38,Color("110D21EF"))
-		text("НА СТАРТЕ     "+Run.PERKS[run.next_perk][0],1232,603,16,MINT,1)
+		text("НА СТАРТЕ    /    "+Run.PERKS[run.next_perk][0],X+1,foot+28,14,ASH)
+	bar(X,625,W,1,STROKE)
+	text("[F2]  "+("МОНО" if run.mono else "НЕОН"),X,655,14,ASH)
+	text("[F11]  ВЕСЬ ЭКРАН",X+W,655,14,ASH,1)
+
 
 func _flat() -> void:
 	text("КВАРТИРА РИН   //   ДО ГЛАВЫ %02d"%destination,22,42,16,MINT,-1,PIXEL)
@@ -461,13 +473,12 @@ func _help() -> void:
 	button("menu","НАЗАД",909,617,267,52,true)
 
 func _bonus() -> void:
-	illustration("singer",Rect2(0,0,720,720))
-	slab(648,-6,688,736,INK,65)
-	text("АРХИВ    /    12 ИЗ 12",759,126,20,MINT)
-	text("Поле на обороте",757,200,39,MILK)
-	para("Все листы на месте. На обороте последнего — слова, выведенные её почерком.",758,262,437,21,MUTED)
-	para("«Если однажды у нас появится своя студия, пусть у неё будут большие окна. И первый урок бесплатный. Совсем бесплатный, слышишь?»",758,405,437,22,PINK)
-	button("back_diary","К ТЕТРАДИ",755,616,434,48,true)
+	ink_box(Rect2(70,495,1140,190),"СЕСТРА   ·   ПОСЛЕДНИЙ ЛИСТ")
+	text("АРХИВ     /     12 ИЗ 12",70,60,17,PAPER)
+	text("Поле на обороте",97,540,24,PAPER)
+	text("Все листы на месте. На обороте последнего — слова, выведенные её почерком.",97,576,16,ASH)
+	para("«Если однажды у нас появится своя студия, пусть у неё будут большие окна. И первый урок бесплатный. Совсем бесплатный, слышишь?»",97,622,803,19,PAPER)
+	button("back_diary","К ТЕТРАДИ",940,611,239,45,true)
 
 func _closet() -> void:
 	panel(104,38,1072,646)
@@ -480,15 +491,16 @@ func _closet() -> void:
 		var pos := Vector2(150+(i%2)*501,180+(i/2)*132)
 		var active := (keyboard and cursor==i) or (not keyboard and hover=="wear_"+id)
 		buttons["wear_"+id] = Rect2(pos,Vector2(480,115))
-		bar(pos.x,pos.y,480,115,Color("392641") if active else PANEL)
-		bar(pos.x,pos.y,480,4,MINT if active else BORDER)
-		slab(pos.x+17,pos.y+18,26,77,Color(row[1]),8)
-		slab(pos.x+15,pos.y+55,30,12,Color(row[2]),4)
-		text(row[0],pos.x+70,pos.y+38,20,MILK)
+		bar(pos.x,pos.y,480,115,Color("28232B") if active else PANEL)
+		bar(pos.x,pos.y,480,3,BLOOD if active else BORDER)
+		draw_set_transform(pos+Vector2(45,57),1.24,Vector2(1.20,1.20))
+		Ink.person(self,"hero",Color(row[1]),Color(row[2]),"fists",0,0,0,0,0,0)
+		draw_set_transform(Vector2.ZERO)
+		text(row[0],pos.x+87,pos.y+35,19,MILK)
 		var status := "НАДЕТО" if run.look==id else "ВЫБРАТЬ" if id in run.owned else "КУПИТЬ   $%d"%row[3]
 		text(status,pos.x+459,pos.y+38,15,MINT if id in run.owned else GOLD,1)
-		para(row[4],pos.x+70,pos.y+59,390,15,MUTED)
-		text("%s   /   %s"%[Run.PERKS[Run.DUOS[id][0]][0],Run.PERKS[Run.DUOS[id][1]][0]],pos.x+70,pos.y+105,13,MINT)
+		para(row[4],pos.x+87,pos.y+58,377,15,MUTED)
+		text("%s   /   %s"%[Run.PERKS[Run.DUOS[id][0]][0],Run.PERKS[Run.DUOS[id][1]][0]],pos.x+87,pos.y+104,13,MINT)
 	button("room","В КВАРТИРУ",148,599,273,47,true)
 	if message_time>0:
 		text(message,1101,633,20,HOT,1)
@@ -562,7 +574,7 @@ func _messages() -> void:
 		var tint := HOT if warning else MINT if reply or _personal else PINK
 		if _personal and "ДОСТАВКА" in lines[i][0]:
 			tint = GOLD
-		slab(x,y,w,h,Color("3B1A32") if warning else Color("352644") if reply else PANEL,8)
+		slab(x,y,w,h,Color("331719") if warning else Color("26252C") if reply else PANEL,8)
 		slab(x,y,4,h,tint,8)
 		text(lines[i][0],x+29,y+29,15,tint)
 		para(lines[i][1],x+29,y+(63 if _personal else 54),w-57,19 if _personal else 17)
@@ -612,7 +624,6 @@ func _journal() -> void:
 
 
 func _chapters() -> void:
-	bar(0,0,1280,720,Color("100D20F8"))
 	text("ГЛАВЫ",79,92,50)
 	text("VELVET CROWN   /   SIDE A + B",1200,85,23,PINK,1,PIXEL)
 	var selected := 0
@@ -627,21 +638,21 @@ func _chapters() -> void:
 		if focus:
 			selected = i+1
 		draw_set_transform(pos)
-		var accent := Color(Campaign.ACCENTS[i])
+		var accent := PAPER if focus else ASH
 		if focus:
-			bar(-5,6,355,198,HOT)
-		bar(0,0,355,198,MILK if focus else Color("382940"))
-		bar(4,4,347,190,Color("261C33") if focus else Color("171327"))
+			bar(-3,4,355,198,BLOOD)
+		bar(0,0,355,198,BLOOD if focus else STEEL)
+		bar(2,2,351,194,Color("21191D") if focus else DARK)
 		bar(14,14,327,72,accent)
-		bar(14,82,327,4,MILK)
+		bar(14,82,327,4,BLOOD if focus else STEEL)
 		text("%02d"%(i+1),26,62,42,INK,-1,PIXEL)
 		bar(89,24,2,49,INK)
 		text(Campaign.NAMES[i].to_upper(),106,46,25,INK)
 		text(Campaign.PLACES[i],106,70,16,INK)
 		# Cassette reels spin only under the cursor. Evidence appears as two tabs.
-		bar(66,97,223,52,Color("100E1A"))
-		bar(124,108,106,30,Color("583954"))
-		bar(151,108,53,30,Color("C28877"))
+		bar(66,97,223,52,NIGHT)
+		bar(124,108,106,30,STEEL)
+		bar(151,108,53,30,BLOOD if focus else Color("6B6267"))
 		for j in 2:
 			var center := Vector2(95+j*165,123)
 			draw_circle(center,21,accent)
@@ -658,7 +669,7 @@ func _chapters() -> void:
 		text(("%s   %05d"%[run.ranks[i],run.records[i]]) if run.records[i] else "—",331,183,21,accent,1,PIXEL)
 		draw_set_transform(Vector2.ZERO)
 	var pick := selected if selected else run.chapter
-	para(Campaign.BRIEF[pick-1],81,594,748,19,Color(Campaign.ACCENTS[pick-1]))
+	para(Campaign.BRIEF[pick-1],81,594,748,19,PAPER)
 	var time_ms: int = run.best_times[pick-1]
 	var time_label := ("       /       Рекорд времени   "+clock(time_ms*0.001)+".%02d"%((time_ms%1000)/10)) if time_ms else ""
 	text(("1–6    Взять кассету" if chapter_from=="home" else "1–6    Начать главу")+"      /      Пройдено %d из 6"%num_done+time_label,81,672,17,MUTED)

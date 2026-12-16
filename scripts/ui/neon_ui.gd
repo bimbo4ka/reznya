@@ -3,9 +3,13 @@ extends Control
 # Shared drawing and input for the album, scorecards and pause screens.
 const FACE := preload("res://assets/pink_step/russoone.ttf")
 const PIXEL := preload("res://assets/pink_step/pixelifysans.ttf")
-const COVER := preload("res://assets/story/cover.png")
-const STORY := preload("res://assets/story/story.png")
-const DAWN := preload("res://assets/story/dawn.png")
+const NIGHT := Color("09080C")
+const PAPER := Color("EAE6DF")
+const BLOOD := Color("C81D25")
+const STROKE := Color("2A2632")
+const STEEL := Color("3B3545")
+const ASH := Color("ADA9AE")
+const DARK := Color("121116")
 const INK := Color("100D20")
 const PANEL := Color("21172F")
 const BORDER := Color("493553")
@@ -23,6 +27,7 @@ var cursor := 0
 var keyboard := true
 var time := 0.0
 var grid := false
+var noir := false
 
 func _ready() -> void:
 	if anchor_left==anchor_right and anchor_top==anchor_bottom:
@@ -81,6 +86,20 @@ func zone(id: String,r: Rect2) -> bool:
 	buttons[id] = r
 	return active
 
+# Only the main menu and its indexes use the ink palette. Game overlays
+# retain the original colour-coded cues and controller behaviour.
+static func _ink_color(col: Color) -> Color:
+	match col:
+		INK: return NIGHT
+		PANEL: return Color("19181E")
+		BORDER: return STEEL
+		MILK,MINT: return PAPER
+		MUTED: return ASH
+		HOT: return BLOOD
+		GOLD: return Color("CDC4B9")
+		PINK: return Color("D4C9CA")
+	return col
+
 func text(s: String,x: float,y: float,n: int,col:=MILK,align: int=-1,font: Font=FACE,max_w:=0.0) -> void:
 	if s.is_empty():
 		return
@@ -90,7 +109,7 @@ func text(s: String,x: float,y: float,n: int,col:=MILK,align: int=-1,font: Font=
 		w = font.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,n).x
 	if align!=-1:
 		x -= w*(0.5 if align==0 else 1.0)
-	draw_string(font,Vector2(roundf(x),roundf(y)),s,HORIZONTAL_ALIGNMENT_LEFT,-1,n,col)
+	draw_string(font,Vector2(roundf(x),roundf(y)),s,HORIZONTAL_ALIGNMENT_LEFT,-1,n,_ink_color(col) if noir else col)
 
 func para(s: String,x: float,y: float,w: float,n: int,col:=MILK,leading:=1.38) -> float:
 	for paragraph in s.split("\n"):
@@ -106,9 +125,12 @@ func para(s: String,x: float,y: float,w: float,n: int,col:=MILK,leading:=1.38) -
 	return y
 
 func bar(x: float,y: float,w: float,h: float,c: Color) -> void:
-	draw_rect(Rect2(x,y,w,h),c)
+	draw_rect(Rect2(x,y,w,h),_ink_color(c) if noir else c)
 
 func slab(x: float,y: float,w: float,h: float,c: Color,cut:=11.0) -> void:
+	if noir:
+		bar(x,y,w,h,c)
+		return
 	draw_colored_polygon(PackedVector2Array([Vector2(x+cut,y),Vector2(x+w+cut,y),Vector2(x+w,y+h),Vector2(x,y+h)]),c)
 
 func star(x: float,y: float,r: float,color: Color) -> void:
@@ -118,6 +140,9 @@ func star(x: float,y: float,r: float,color: Color) -> void:
 	draw_colored_polygon(pts,color)
 
 func button(id: String,caption: String,x: float,y: float,w: float,h: float,primary:=false,accent:=MINT,n:=18) -> void:
+	if noir:
+		ink_button(id,caption,Rect2(x,y,w,h),n,"",primary)
+		return
 	var on := zone(id,Rect2(x,y,w,h))
 	if on:
 		slab(x-4,y+5,w,h,HOT,8)
@@ -131,6 +156,11 @@ func button(id: String,caption: String,x: float,y: float,w: float,h: float,prima
 		draw_polyline(PackedVector2Array([Vector2(x+w-20,y+h*0.5-6),Vector2(x+w-14,y+h*0.5),Vector2(x+w-20,y+h*0.5+6)]),INK,3)
 
 func panel(x: float,y: float,w: float,h: float,tint:=PINK) -> void:
+	if noir:
+		bar(x,y,w,h,DARK)
+		draw_rect(Rect2(x,y,w,h),STROKE,false,1)
+		bar(x,y,62,3,BLOOD)
+		return
 	bar(0,0,1280,720,DIM)
 	bar(x-8,y+10,w,h,Color("1E0B25"))
 	bar(x,y,w,h,INK)
@@ -155,24 +185,33 @@ static func clock(seconds: float,exact:=false) -> String:
 		s += ".%02d"%(int(seconds*100)%100)
 	return s
 
-func illustration(tag: String,r: Rect2,tint:=Color.WHITE) -> void:
-	var album := ["singer","contract","guest","debts","mirror","tape"]
-	var finale := ["room","phone","police","dawn"]
-	if tag=="cover":
-		draw_texture_rect(COVER,r,false,tint)
-		return
-	if tag=="log":
-		tag = "tape"
-	if tag=="hands":
-		tag = "mirror"
-	if tag=="window":
-		tag = "police"
-	var texture := STORY if tag in album else DAWN
-	var cols := 3 if texture==STORY else 2
-	var i := album.find(tag) if cols==3 else finale.find(tag)
-	var dims := texture.get_size()/Vector2(cols,2)
-	var source := Rect2(Vector2(i%cols,i/cols)*dims,dims).grow(-3)
-	draw_texture_rect_region(texture,r,source,tint)
+func ink_button(id: String,caption: String,r: Rect2,n: int,hint:="",primary:=false) -> void:
+	var active := zone(id,r)
+	var x := r.position.x
+	var y := r.get_center().y
+	draw_rect(r,BLOOD if active else Color("22161B") if primary else Color("0F0E14E8"))
+	draw_rect(r,BLOOD if active else Color("753036") if primary else STROKE,false,1)
+	var left := 21 if active else 18
+	text(caption,x+left,y+n*0.36,n,Color.WHITE if active else PAPER,-1,FACE,r.size.x-left-(82 if hint else 42))
+	if hint:
+		text(hint,r.end.x-17,y+5,14,Color.WHITE if active else ASH,1)
+	elif active:
+		draw_polyline(PackedVector2Array([Vector2(r.end.x-24,y-5),Vector2(r.end.x-18,y),Vector2(r.end.x-24,y+5)]),PAPER,2)
+
+func ink_box(r: Rect2,speaker: String) -> void:
+	draw_rect(r,Color("0D0C11FC"))
+	draw_rect(r,STEEL,false,1)
+	bar(r.position.x,r.position.y,r.size.x,2,BLOOD)
+	var w := FACE.get_string_size(speaker,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+46
+	bar(r.position.x,r.position.y-37,w,37,Color("17151B"))
+	bar(r.position.x,r.position.y-37,4,37,BLOOD)
+	text(speaker,r.position.x+22,r.position.y-12,17,PAPER)
+
+func progress_line(x: float,y: float,w: float,number: int,count: int) -> void:
+	bar(x,y-7,w-90,2,STEEL)
+	bar(x,y-7,(w-90)*number/count,2,BLOOD)
+	text("%02d / %02d"%[number,count],x+w,y,16,PAPER,1,PIXEL)
+
 
 func options(resume_hp: int = -1) -> void:
 	var cfg := GameState.prefs
@@ -201,7 +240,7 @@ func options(resume_hp: int = -1) -> void:
 		slab(x,521,52,39,HOT if selected else BORDER if focus else INK,8)
 		if focus:
 			slab(x,557,52,3,MINT,1)
-		text(str(count),x+30,548,21,INK if selected else MILK,0)
+		text(str(count),x+30,548,21,INK if selected and not noir else MILK,0)
 	var j := 0
 	for id in cfg.KEYS:
 		var active: bool = cfg.capture==id

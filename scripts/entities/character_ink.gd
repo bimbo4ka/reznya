@@ -1,11 +1,85 @@
 extends RefCounted
-# Facing is local +X. Legs, shoulders, grip and ponytail animate separately.
+# Facing is local +X. The apartment and club also draw in this space.
 const OUT := Color("140F21")
 const WHITE := Color("FFF2E3")
 const BERRY := Color("F82F72")
 const SKIN := Color("FFAD89")
 const MINT := Color("76E9D7")
 const FONT := preload("res://assets/pink_step/russoone.ttf")
+const HAIR := Color("141218")
+const GAUZE := Color("ECE7E1")
+const RED := Color("C81D25")
+const SEAM := Color("08070C")
+const RIM := Color("9D999E")
+
+# Keep the parting, fringe and plaster readable at 640x360. Never reset
+# the caller's transform here (the apartment draws Rin on its own canvas).
+static func _bob(c: CanvasItem,p: Vector2) -> void:
+	c.draw_circle(p,12,SEAM)
+	c.draw_circle(p+Vector2(3,0),9,Color("BAA5A1"))
+	c.draw_line(p+Vector2(10,-6),p+Vector2(11,5),Color("DDCDC1"),2)
+	var locks := PackedVector2Array([
+		p+Vector2(-13,-5),p+Vector2(-8,-11),p+Vector2(0,-12),p+Vector2(12,-10),
+		p+Vector2(7,-8),p+Vector2(13,-6),p+Vector2(7,-5),p+Vector2(10,-2),
+		p+Vector2(6,-3),p+Vector2(11,1),p+Vector2(7,2),p+Vector2(9,6),
+		p+Vector2(13,9),p+Vector2(6,9),p+Vector2(11,12),p+Vector2(0,11),
+		p+Vector2(-6,13),p+Vector2(-5,10),p+Vector2(-12,8),p+Vector2(-10,6),
+		p+Vector2(-14,4),p+Vector2(-12,1),p+Vector2(-14,-3),p+Vector2(-10,-2)])
+	c.draw_polyline(locks,SEAM,2)
+	c.draw_colored_polygon(locks,HAIR)
+	c.draw_polyline(PackedVector2Array([p+Vector2(-11,-4),p+Vector2(-7,-9),p+Vector2(0,-10),p+Vector2(6,-9)]),Color("615D66"),2)
+	c.draw_line(p+Vector2(-8,-8),p+Vector2(-4,-10),RIM,2)
+	c.draw_line(p+Vector2(-4,-5),p+Vector2(2,-7),Color("433F4B"),2)
+	c.draw_line(p+Vector2(-8,6),p+Vector2(0,9),Color("56515B"),2)
+	c.draw_line(p+Vector2(-5,2),p+Vector2(4,1),Color("302E38"),2)
+	c.draw_line(p+Vector2(8,1),p+Vector2(5,8),SEAM,6)
+	c.draw_line(p+Vector2(8,1),p+Vector2(5,8),GAUZE,4)
+	c.draw_line(p+Vector2(7,2),p+Vector2(7,4),Color("C6BDB9"),1.2)
+
+static func _wrap(c: CanvasItem,a: Vector2,b: Vector2) -> void:
+	var along := a.direction_to(b)
+	var across := along.orthogonal()
+	c.draw_line(a,b,SEAM,10)
+	c.draw_circle(b,5,SEAM)
+	c.draw_line(a,b,Color("AAA2A1"),7)
+	c.draw_line(a+across,b+across,GAUZE,5)
+	c.draw_circle(b,3.9,GAUZE)
+	var mid := a.lerp(b,0.42)
+	c.draw_line(mid+across*3,mid-across*3+along*2,Color("6F676B"),1.4)
+	c.draw_line(mid+along*2+across*3,b-across,RED,2.4)
+	c.draw_circle(a+across,1.9,RED)
+
+static func _coat(c: CanvasItem,tint: Color,edge: Color,stride: float,sheathed: bool,drawn: bool) -> void:
+	var hem := Vector2(-19+absf(stride)*2,stride*3)
+	var coat := PackedVector2Array([hem+Vector2(-2,-12),Vector2(-10,-15),
+		Vector2(2,-17),Vector2(8,-11),Vector2(8,12),Vector2(3,17),Vector2(-11,15),
+		hem+Vector2(-2,12),hem+Vector2(0,2),hem+Vector2(4,0),hem+Vector2(0,-2)])
+	c.draw_polyline(coat,SEAM,3)
+	c.draw_colored_polygon(coat,tint)
+	var piping := tint.lightened(0.35)
+	for s in [-1,1]:
+		c.draw_line(hem+Vector2(0,11*s),Vector2(-10,14*s),piping,2.4)
+		c.draw_line(hem+Vector2(2,7*s),Vector2(-5,9*s),tint.darkened(0.55),3)
+		c.draw_line(Vector2(-11,14*s),Vector2(-3,16*s),edge,2.5)
+	c.draw_arc(Vector2(-2,0),13,1.96,4.35,9,RIM,2)
+	c.draw_line(hem+Vector2(-1,-10),hem+Vector2(1,-2),piping,2)
+	c.draw_line(hem+Vector2(1,2),hem+Vector2(-1,10),piping,2)
+	if sheathed:
+		var tip := Vector2(-24,22)
+		var guard := Vector2(-4,-18)
+		var end := guard+Vector2(6,-13)
+		c.draw_line(tip,guard,SEAM,7)
+		c.draw_line(tip,guard,Color("3E3944"),4)
+		c.draw_line(tip+Vector2(1,0),guard+Vector2(1,0),RIM,1.4)
+		c.draw_line(tip,tip+Vector2(1,-3),GAUZE,4)
+		if not drawn:
+			c.draw_line(guard,end,SEAM,7)
+			for j in 4:
+				var knot := guard.lerp(end,(j+0.65)/4.0)
+				c.draw_line(knot-Vector2(2,1),knot+Vector2(2,0),GAUZE,2)
+			c.draw_line(guard-Vector2(6,3),guard+Vector2(6,3),SEAM,6)
+			c.draw_line(guard-Vector2(6,3),guard+Vector2(6,3),RIM,3)
+			c.draw_line(guard-Vector2(4,2),guard+Vector2(1,0),GAUZE,2)
 
 static func segment(c: CanvasItem,a: Vector2,b: Vector2,col: Color,w: float) -> void:
 	c.draw_line(a,b,OUT,w+4)
@@ -22,16 +96,16 @@ static func katana(c: CanvasItem) -> void:
 		c.draw_line(Vector2(x,-2),Vector2(x+2,2),BERRY,2)
 	segment(c,Vector2(8,-6),Vector2(8,6),Color("FFC25E"),3)
 
-static func person(c: Node2D,kind: String,jacket: Color,edge: Color,gear: String,step: float,speed: float,recoil: float,swing: float,hit: float,wind: float) -> void:
+static func person(c: CanvasItem,kind: String,jacket: Color,edge: Color,gear: String,step: float,speed: float,recoil: float,swing: float,hit: float,wind: float) -> void:
 	var hero := kind=="hero"
 	var leader := kind=="boss"
 	var gun := gear in ["pistol","smg","shotgun"]
-	var angle := c.rotation
+	var angle := c.get_transform().get_rotation()
 	var stride := clampf(speed,0,1)*sin(step)
 	var shade := Color("110A1EAB")
 	var kick := recoil*5
 	var torso := WHITE if hit>0.046 else jacket
-	var hand := SKIN if hero or leader else Color("AA6C52")
+	var hand := SKIN if leader else Color("AA6C52")
 	if GameState.prefs.shadows:
 		var drop := Vector2(5,7).rotated(-angle)
 		c.draw_circle(drop,18,shade)
@@ -39,29 +113,44 @@ static func person(c: Node2D,kind: String,jacket: Color,edge: Color,gear: String
 		c.draw_line(drop,drop+Vector2(16,-7),shade,9)
 	for side in [-1,1]:
 		var leg := Vector2(12*stride*side-3,7*side)
-		segment(c,Vector2(-6,5*side),leg,Color("302642"),9)
+		segment(c,Vector2(-6,5*side),leg,HAIR if hero else Color("302642"),9)
 		c.draw_rect(Rect2(leg+Vector2(-4,-4),Vector2(12,8)),OUT)
-		c.draw_rect(Rect2(leg+Vector2(1,-3),Vector2(6,6)),WHITE if hero else Color("5E5367"))
+		c.draw_rect(Rect2(leg+Vector2(1,-3),Vector2(6,6)),Color("605B63") if hero else Color("5E5367"))
+		if hero:
+			c.draw_line(leg+Vector2(4,-3),leg+Vector2(5,3),GAUZE,1.8)
 	var lateral := 3*stride
 	var reach := 18.0-kick if gun else 12.0+5.0*float(swing>0)
 	var arc := clampf(swing*6.45,0.0,1.0)
 	var turn := 0.0 if gun else (0.85 if wind>0 else -1.03+1.96*arc if arc>0.0 else 0.21)
 	var grip := Vector2(reach,5 if gun else 10).rotated(turn)
 	var left := Vector2(reach+4,-2) if gun else Vector2(13-lateral,-11)
+	if hero:
+		_coat(c,torso,edge,stride,not gun,gear=="katana")
+		if not gun:
+			left += Vector2(3,-1)
+			grip += Vector2(4,1)
 	for side in [-1,1]:
 		var shoulder := Vector2(-1,lateral+13*side)
 		var elbow := Vector2(7-side*stride*3,side*(16 if not gun else 13))
 		var palm := left if side<0 else grip
+		if hero:
+			var cuff := elbow.lerp(shoulder,0.12)+Vector2(0,2*side)
+			segment(c,shoulder,cuff,torso,11)
+			c.draw_line(shoulder+Vector2(0,5*side),cuff+Vector2(2,5*side),RIM,2.4)
+			c.draw_line(cuff-Vector2(3,0),cuff+Vector2(1,3*side),torso.lightened(0.42),2)
+			_wrap(c,cuff+Vector2(2,0),palm)
+			continue
 		segment(c,elbow,palm,torso.darkened(0.16),7)
 		segment(c,shoulder,elbow,torso,10)
 		c.draw_circle(shoulder,6,torso)
 		c.draw_line(shoulder+Vector2(1,-4),shoulder+Vector2(1,4),edge,3.6)
 		c.draw_circle(palm,4.9,OUT)
 		c.draw_circle(palm,3.5,hand)
-	c.draw_rect(Rect2(-12,-14,23,28),OUT)
-	c.draw_rect(Rect2(-10,-12,18,24),torso)
-	c.draw_rect(Rect2(-10,-12,5,24),torso.darkened(0.32))
-	c.draw_rect(Rect2(-12,-9,3,17),edge)
+	if not hero:
+		c.draw_rect(Rect2(-12,-14,23,28),OUT)
+		c.draw_rect(Rect2(-10,-12,18,24),torso)
+		c.draw_rect(Rect2(-10,-12,5,24),torso.darkened(0.32))
+		c.draw_rect(Rect2(-12,-9,3,17),edge)
 	if leader:
 		c.draw_line(Vector2(-7,-16),Vector2(9,-16),Color("FFE58F"),4)
 		c.draw_line(Vector2(-7,16),Vector2(9,16),Color("FFE58F"),4)
@@ -91,21 +180,17 @@ static func person(c: Node2D,kind: String,jacket: Color,edge: Color,gear: String
 					c.draw_rect(Rect2(13,-9,3,8),edge)
 		c.draw_set_transform(Vector2.ZERO)
 	var head := Vector2(1-kick*0.53,0.5*stride)
-	var hair := Color("31122D") if hero else Color("E4BA81") if leader else Color("21172D")
+	if hero:
+		_bob(c,head)
+		if wind>0:
+			c.draw_arc(Vector2.ZERO,24,-0.8,0.8,11,Color("FFF2A2"),3.5)
+		return
+	var hair := Color("E4BA81") if leader else Color("21172D")
 	c.draw_circle(head,11.5,OUT)
 	c.draw_circle(head+Vector2(2,0),9,hand)
 	c.draw_circle(head+Vector2(-1,0),9.7,hair)
-	c.draw_line(head+Vector2(-6,-6),head+Vector2(4,-6),Color("682446") if hero else edge.darkened(0.31),3.2)
-	if hero:
-		var tail := Vector2(-27+absf(stride)*4,5+stride*4)
-		c.draw_line(Vector2(-6,0),tail,OUT,11)
-		c.draw_line(Vector2(-6,0),tail,hair,7)
-		c.draw_line(Vector2(-7,-1),tail-Vector2(0,3),Color("90204B"),2.4)
-		c.draw_line(Vector2(-14,-5),Vector2(-12,5),BERRY,5)
-		c.draw_line(Vector2(-12,3),Vector2(-24,13+stride*2),BERRY,3)
-		c.draw_rect(Rect2(-6,6,5,4),Color("FFDE74"))
-		c.draw_line(Vector2(9,-7),Vector2(10,4),MINT,2)
-	elif kind=="civilian":
+	c.draw_line(head+Vector2(-6,-6),head+Vector2(4,-6),edge.darkened(0.31),3.2)
+	if kind=="civilian":
 		c.draw_circle(head,9,Color("76455A"))
 		c.draw_line(Vector2(-4,-8),Vector2(-4,8),edge,3)
 	elif kind=="sponsor":
@@ -130,25 +215,33 @@ static func person(c: Node2D,kind: String,jacket: Color,edge: Color,gear: String
 			elif n==4:
 				c.draw_arc(head,11,1.2,5.1,19,WHITE,3.5)
 	if wind>0:
-		c.draw_arc(Vector2.ZERO,24,-0.8,0.8,11,Color("FFF2A2") if hero else Color("FF594B"),3.5)
+		c.draw_arc(Vector2.ZERO,24,-0.8,0.8,11,Color("FF594B"),3.5)
 
 static func fallen(c: Node2D,jacket: Color,severed: bool,hero:=false,down:=false) -> void:
 	var shade := jacket.darkened(0.18 if down else 0.35)
-	var leg := Color("352439")
+	var leg := HAIR if hero else Color("352439")
 	c.draw_line(Vector2(-24,3),Vector2(22,3),Color("140B20CC"),19)
 	segment(c,Vector2(-4,1),Vector2(-16,6),leg,9)
 	segment(c,Vector2(-16,6),Vector2(-28,2),leg,7)
 	if not severed:
 		segment(c,Vector2(-5,-2),Vector2(-23,-11),leg,8)
 		segment(c,Vector2(6,-6),Vector2(19,-16),shade,7)
-		c.draw_circle(Vector2(19,-16),3,SKIN)
+		if hero:
+			_wrap(c,Vector2(13,-11),Vector2(22,-17))
+		else:
+			c.draw_circle(Vector2(19,-16),3,SKIN)
 	segment(c,Vector2(6,5),Vector2(0,17),shade,8)
-	segment(c,Vector2(0,17),Vector2(13,19),shade,6)
-	c.draw_circle(Vector2(13,19),3,SKIN)
-	segment(c,Vector2(-7,0),Vector2(9,0),shade,16)
-	c.draw_circle(Vector2(17,0),10,OUT)
-	c.draw_circle(Vector2(17,2),7,SKIN.darkened(0.25))
-	c.draw_circle(Vector2(19,-1),7,Color("411831") if hero else Color("231628"))
+	if hero:
+		_coat(c,jacket,RED,0,false,false)
+		_wrap(c,Vector2(0,17),Vector2(13,19))
+		_bob(c,Vector2(15,1))
+	else:
+		segment(c,Vector2(0,17),Vector2(13,19),shade,6)
+		c.draw_circle(Vector2(13,19),3,SKIN)
+		segment(c,Vector2(-7,0),Vector2(9,0),shade,16)
+		c.draw_circle(Vector2(17,0),10,OUT)
+		c.draw_circle(Vector2(17,2),7,SKIN.darkened(0.25))
+		c.draw_circle(Vector2(19,-1),7,Color("231628"))
 	if not down:
 		c.draw_circle(Vector2(4,-3),6,Color("961126"))
 		c.draw_line(Vector2(4,4),Vector2(-8,3),Color("CF1527"),3)

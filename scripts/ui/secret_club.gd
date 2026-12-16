@@ -5,6 +5,11 @@ const Ink := preload("res://scripts/entities/character_ink.gd")
 const Story := preload("res://scripts/data/story.gd")
 const Run := preload("res://scripts/pink_step/run.gd")
 const MAYA_PORTRAIT := preload("res://assets/story/maya.png")
+const RIN_PORTRAIT := preload("res://assets/story/rin.png")
+const PORTRAIT_SHADER := preload("res://assets/story/ink_portrait.gdshader")
+const Dialogue := preload("res://scripts/ui/dialogue_text.gd")
+var dialogue := Dialogue.new()
+var _face := TextureRect.new()
 const LINES := Story.CLUB_DIALOGUE
 const WIDE := Vector2(500,282)
 const ZOOM := 1.28
@@ -36,6 +41,20 @@ var _pad := false
 
 func _ready() -> void:
 	super._ready()
+	_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_face.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_face.position = Vector2(93,497)
+	_face.size = Vector2(159,159)
+	var shade := ShaderMaterial.new()
+	shade.shader = PORTRAIT_SHADER
+	_face.material = shade
+	add_child(_face)
+	add_child(dialogue)
+	dialogue.position = Vector2(279,506)
+	dialogue.size = Vector2(903,113)
+	dialogue.add_theme_font_size_override("font_size",19)
+	dialogue.add_theme_constant_override("line_spacing",3)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	# Keep the cached scenery in its own canvas, independent of the moving camera.
 	var cache: SubViewport = $Field/Pixels/HallCache
@@ -64,6 +83,9 @@ func _process(delta: float) -> void:
 		_sync_palette()
 	if leaving:
 		_fade_out += delta
+		var alpha := 1.0-smoothstep(0.0,FADE,_fade_out)
+		dialogue.modulate.a = alpha
+		_face.modulate.a = alpha
 		queue_redraw()
 		if _fade_out>=FADE:
 			set_process(false)
@@ -143,7 +165,17 @@ func _advance() -> void:
 	if line==LINES.size()-1:
 		_finish()
 		return
-	line += 1
+	_show_line(line+1)
+
+func _show_line(number: int) -> void:
+	var previous := number<line
+	line = number
+	if previous:
+		_flip = 0.0
+	var maya: bool = LINES[line][0]=="МАЙЯ"
+	_face.texture = MAYA_PORTRAIT if maya else RIN_PORTRAIT
+	_face.material.set_shader_parameter("framing",3 if maya else 2)
+	dialogue.say(LINES[line][1],previous)
 	_stride = 0.0
 	_rin.rotation = _rin.position.angle_to_point(Hall.MAYA)
 	_rin.queue_redraw()
@@ -156,6 +188,7 @@ func _finish(home:=false) -> void:
 	if leaving:
 		return
 	leaving = true
+	dialogue.set_process(false)
 	_via_home = home
 	# Don't flash the hall at full brightness when Esc interrupts the fade in.
 	_fade_out = maxf(0,FADE-time)
@@ -191,7 +224,9 @@ func _input(event: InputEvent) -> void:
 		_finish()
 	elif not GameState.replay and line==LINES.size()-1 and (key==KEY_TAB or hit=="home"):
 		_finish(true)
-	elif (line>=0 or near_table) and (event.is_action_pressed("interact") or key in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE] or click):
+	elif line>0 and (key==KEY_LEFT or hit=="previous"):
+		_show_line(line-1)
+	elif (line>=0 and key==KEY_RIGHT) or ((line>=0 or near_table) and (event.is_action_pressed("interact") or key in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE] or click)):
 		_advance()
 	else:
 		return
@@ -229,9 +264,14 @@ func _photo() -> void:
 	_air.draw_rect(Rect2(-10,-11,24,28),Hall.SHADOW)
 	_air.draw_rect(Rect2(-12,-14,24,28),Color("F8DEB6"))
 	if turn<0.5:
-		var cell := STORY.get_size()/Vector2(3,2)
-		_air.draw_texture_rect_region(STORY,Rect2(-10,-12,20,20),Rect2(cell*Vector2(0.16,0.01),cell*0.68))
-		_air.draw_rect(Rect2(-9,10,7,2),HOT)
+		_air.draw_rect(Rect2(-10,-12,20,20),Color("928B8B"))
+		_air.draw_circle(Vector2(0,-5),6,NIGHT)
+		_air.draw_circle(Vector2(2,-4),4,PAPER)
+		_air.draw_rect(Rect2(-5,-9,9,4),NIGHT)
+		_air.draw_circle(Vector2(-6,0),3,NIGHT)
+		_air.draw_rect(Rect2(-5,0,10,8),NIGHT)
+		_air.draw_line(Vector2(-5,-3),Vector2(-7,1),BLOOD,2)
+		_air.draw_rect(Rect2(-9,10,7,2),BLOOD)
 	else:
 		# Handwritten 37. Thick stepped strokes survive the half-size viewport.
 		_air.draw_polyline(PackedVector2Array([Vector2(-9,-7),Vector2(-2,-7),Vector2(-2,-2),Vector2(-7,-2),Vector2(-2,-2),Vector2(-2,4),Vector2(-9,4)]),INK,2.4)
@@ -242,68 +282,52 @@ func _photo() -> void:
 
 func _draw() -> void:
 	buttons.clear()
-	slab(24,18,291,38,Color("100D20ED"),8)
-	slab(24,18,4,38,HOT,8)
-	text("ЛУНА",48,44,21,MILK)
-	text("ПОСЛЕ ЗАКРЫТИЯ",132,43,15,PINK)
-	slab(319,18,76,38,Color("261A32ED"),8)
-	text("01:21",361,44,20,MINT,0,PIXEL)
+	bar(24,18,372,38,Color("09080CEF"))
+	bar(24,18,3,38,BLOOD)
+	text("ЛУНА",44,44,21,PAPER)
+	text("ПОСЛЕ ЗАКРЫТИЯ",132,43,15,ASH)
+	text("01:21",378,44,20,PAPER,1,PIXEL)
 	zone("skip",Rect2(1058,12,198,48))
-	slab(1066,18,182,38,Color("100D20ED"),8)
-	text("[B]" if _pad else "[ESC]",1086,43,15,PINK)
-	text("ПРОПУСТИТЬ",1233,43,15,MILK,1)
+	bar(1066,18,182,38,Color("09080CEF"))
+	text("[B]" if _pad else "[ESC]",1086,43,15,ASH)
+	text("ПРОПУСТИТЬ",1233,43,15,PAPER,1)
 	if line>=0:
 		_dialogue()
 	else:
 		_prompt()
 	var opacity := smoothstep(0.0,FADE,_fade_out) if leaving else 1.0-smoothstep(0.0,FADE,time)
 	if opacity>0:
-		bar(0,0,1280,720,Color(INK,opacity))
+		bar(0,0,1280,720,Color(NIGHT,opacity))
 
 func _prompt() -> void:
 	if near_table:
 		var action := "A" if _pad else GameState.prefs.label("interact")
 		zone("talk",Rect2(466,649,348,57))
-		slab(476,658,324,44,HOT)
-		slab(480,654,324,44,MINT)
-		text("["+action+"]  Поговорить",646,684,23,INK,0,FACE,292)
+		bar(478,654,324,44,BLOOD)
+		text("["+action+"]  Поговорить",640,684,22,Color.WHITE,0,FACE,292)
 	else:
 		var prefs := GameState.prefs
 		var keys: String = prefs.label("move_up")+prefs.label("move_left")+prefs.label("move_down")+prefs.label("move_right")
-		slab(382,654,506,46,Color("100D20F0"))
-		text("СТИК" if _pad else keys+" / ←↑↓→",414,684,17,MINT,-1,FACE,142)
-		bar(564,666,2,22,BORDER)
-		text("Подойди к столику в дальней ложе",585,683,16,MILK,-1,FACE,265)
+		bar(382,654,516,46,Color("09080CF0"))
+		text("СТИК" if _pad else keys+" / ←↑↓→",414,684,17,ASH,-1,FACE,142)
+		bar(564,666,2,22,BLOOD)
+		text("Подойди к столику в дальней ложе",585,683,16,PAPER,-1,FACE,292)
 
 func _dialogue() -> void:
-	var speaker: String = LINES[line][0]
-	var maya := speaker=="МАЙЯ"
-	var accent := MINT if maya else PINK
 	var last := line==LINES.size()-1
-	slab(46,473,1160,210,Color("070418AF"),32)
-	slab(50,466,1160,210,Color("110E20FA"),32)
-	slab(51,466,5,210,accent,32)
-	var frame := Rect2(95,488,166,166)
-	draw_rect(frame.grow(3),BORDER)
-	if maya:
-		draw_texture_rect(MAYA_PORTRAIT,frame,false)
-	else:
-		draw_texture_rect_region(COVER,frame,Rect2(350,104,660,660))
-	bar(95,652,45,3,accent)
-	text(speaker,291,510,25,accent)
-	for i in LINES.size():
-		slab(968+i*22,498,17,5,accent if i<=line else BORDER,2)
-	text("%02d / %02d"%[line+1,LINES.size()],1178,508,17,MUTED,1,PIXEL)
-	para(LINES[line][1],291,548,880,21,MILK,1.31)
-	bar(291,621,887,1,BORDER)
+	ink_box(Rect2(70,477,1140,206),LINES[line][0])
+	progress_line(725,46,255,line+1,LINES.size())
+	draw_rect(Rect2(92,496,161,161),STEEL,false,1)
+	bar(279,625,903,1,STROKE)
 	if last and not GameState.replay:
-		zone("home",Rect2(285,625,275,45))
-		text(("[X]" if _pad else "[TAB]")+"   В КВАРТИРУ",291,653,16,PINK)
-	elif not _pad:
-		text("ПРОБЕЛ   /   ЛКМ",291,653,15,MUTED)
-	var next := "ДАЛЬШЕ"
+		zone("home",Rect2(269,630,278,45))
+		text(("[X]" if _pad else "[Tab]")+"   В квартиру",279,660,16,PAPER)
+	elif line>0:
+		zone("previous",Rect2(269,630,160,45))
+		text("[←]   Назад",279,660,15,ASH)
+	var next := "Далее"
 	if last:
-		next = "К ТЕТРАДИ" if GameState.replay else "04  /  AURELIA"
-	zone("next",Rect2(850,625,338,45))
-	text(("[A]  " if _pad else "[ENTER]  ")+next,1154,654,17,accent,1)
-	draw_polyline(PackedVector2Array([Vector2(1168,641),Vector2(1176,648),Vector2(1168,655)]),accent,3)
+		next = "К тетради" if GameState.replay else "04  /  AURELIA"
+	zone("next",Rect2(757,626,427,49))
+	text(("[A]" if _pad else "[Enter / Пробел]")+"   "+next,1154,660,16,PAPER,1)
+	draw_polyline(PackedVector2Array([Vector2(1168,648),Vector2(1176,655),Vector2(1168,662)]),BLOOD,3)
