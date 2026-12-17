@@ -108,9 +108,6 @@ func _initialize() -> void:
 	business.finish()
 	check(business.wallet==405 and business.s_goal()==7050 and business.paid_job==0,"Business suit and failed contract")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-	if not failures:
-		print("PASS post-win perk, palette, payouts, rerolls, failed and successful stake, combo, all rank boundaries, profile reload")
-	quit(int(failures!=0))
 	var timed := Run.new("")
 	timed.job = 1
 	for level in 3:
@@ -119,3 +116,6 @@ func _initialize() -> void:
 		check(timed.job_complete(),"time limit inclusive")
 		timed.elapsed += 0.1
 		check(not timed.job_complete(),"overtime")
+	if not failures:
+		print("PASS post-win perk, palette, payouts, rerolls, failed and successful stake, combo, all rank boundaries, profile reload")
+	quit(int(failures!=0))

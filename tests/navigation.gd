@@ -18,6 +18,16 @@ func test() -> void:
 		var w = current_scene
 		var data: Dictionary = w._level_data
 		var map: RID = w._nav_region.get_navigation_map()
+		# A new region may still be syncing after the scene has changed.
+		var ready := false
+		for tick in 120:
+			if NavigationServer2D.map_get_iteration_id(map)>0 and NavigationServer2D.map_get_closest_point_owner(map,data.player_spawn)==w._nav_region.get_rid():
+				ready = true
+				break
+			await physics_frame
+		if not ready:
+			failures += 1
+			print("FAIL ",i+1," navigation region did not synchronize")
 		var points: Array = [data.exit_rect.get_center()]
 		points.append_array(data.get("reserve_posts",[]))
 		for guest in data.civilians:
