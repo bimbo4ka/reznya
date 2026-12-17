@@ -27,7 +27,7 @@ func _init(w: int,h: int,hall: int,colors: Array) -> void:
 	horizontal(h+5,hall,hall+10,[])
 	prop(hall+2.9,h+0.84,4.12,0.70,"ШКАФЧИКИ")
 	prop(hall+8.91,h+3.83,1.03,0.97,"КОФР")
-	data.weapons.append({"id":"mic_stand","pos":p(hall+2.93,h+1.95)})
+	data.weapons.append({"id":"smg","pos":p(hall+2.93,h+1.95)})
 	data.weapons.append({"id":"pistol","pos":p(hall+4.8,h+2.55)})
 
 static func p(x: float,y: float) -> Vector2:

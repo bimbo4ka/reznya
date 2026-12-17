@@ -178,7 +178,7 @@ func _build_level() -> void:
 		_found_clues = run.clues
 	else:
 		for w in _level_data.weapons:
-			spawn_weapon_pickup(w.id,w.pos)
+			spawn_weapon_pickup(w.id,w.pos,{"pistol":4,"shotgun":2,"smg":8}.get(w.id,-99))
 		for p in _level_data.get("terminals",[]):
 			spawn_weapon_pickup("terminal",p)
 		if run.mix==2:

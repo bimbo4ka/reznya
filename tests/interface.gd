@@ -324,6 +324,11 @@ func delivery_choices() -> void:
 	await press(KEY_Z)
 	check(state.run.pills_taken,"rebound action key at the bedside")
 	state.prefs.restore_keys()
+	var space := InputEventKey.new()
+	space.physical_keycode = KEY_SPACE
+	check(space.is_action("dash") and not space.is_action("interact"),"Space only dashes in combat")
+	space.physical_keycode = KEY_E
+	check(space.is_action("interact") and not space.is_action("dash"),"E only interacts")
 	await press(KEY_ESCAPE)
 	await click("play")
 	check(current_scene.name=="World" and state.run.pills_taken,"menu preserves a pending choice for the same chapter")

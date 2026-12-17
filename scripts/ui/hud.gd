@@ -33,7 +33,7 @@ var _alive := 0
 var _total := 0
 var _found := 0
 var _pages := 0
-var _equipment := "fists"
+var _equipment := "katana"
 var _rounds := -1
 var _combo := 0
 var _prompt := ""
@@ -184,7 +184,7 @@ func set_clues_count(found: int,total: int) -> void:
 	_pages = total
 
 func set_weapon(weapon_id: String,ammo: int) -> void:
-	_equipment = weapon_id
+	_equipment = "katana" if weapon_id=="fists" and not GameState.run.settled else weapon_id
 	_rounds = ammo
 
 func set_combo(value: int) -> void:
@@ -287,6 +287,9 @@ func _draw_status() -> void:
 	if _toast_time>0 and _toast:
 		ui.slab(325,24,630,38,Dark)
 		ui.text(_toast,640,49,16,Milk,0,UI.FACE,600)
+	if not _prompt and _mode=="play" and not _world.surrender:
+		var keys := ["A","X","B"] if player._pad_aim else [GameState.prefs.label("interact"),GameState.prefs.label("throw_weapon"),GameState.prefs.label("dash")]
+		ui.text("%s  Подбор    %s  Катана    %s  Рывок"%keys,640,692,15,Milk,0)
 	if _prompt:
 		var w := clampf(UI.FACE.get_string_size(_prompt,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+60.0,182,740)
 		ui.slab(640-w/2,648,w,40,Dark)

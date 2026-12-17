@@ -5,9 +5,9 @@ const KEYS := {
 	"move_left":["Влево",KEY_A], "move_right":["Вправо",KEY_D],
 	"interact":["Действие",KEY_E], "restart":["Заново",KEY_R],
 	"look_ahead":["Обзор",KEY_SHIFT],
-	"attack":["Атака",0], "throw_weapon":["Оружие",0]
+	"attack":["Атака",0], "throw_weapon":["Катана",0], "dash":["Рывок",KEY_SPACE]
 }
-const PAD := {"interact":JOY_BUTTON_A,"throw_weapon":JOY_BUTTON_X,"look_ahead":JOY_BUTTON_RIGHT_SHOULDER,"restart":JOY_BUTTON_BACK}
+const PAD := {"dash":JOY_BUTTON_B,"interact":JOY_BUTTON_A,"throw_weapon":JOY_BUTTON_X,"look_ahead":JOY_BUTTON_RIGHT_SHOULDER,"restart":JOY_BUTTON_BACK}
 const BLOCKED := [KEY_ESCAPE,KEY_TAB,KEY_ENTER,KEY_KP_ENTER,KEY_SPACE,KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN,KEY_F2,KEY_F3,KEY_F11,KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6]
 var music := 100
 var effects := 100
@@ -115,6 +115,8 @@ func restore_keys() -> void:
 func label(id: String) -> String:
 	if not bound[id]:
 		return "ЛКМ" if id=="attack" else "ПКМ"
+	if bound[id]==KEY_SPACE:
+		return "Пробел"
 	return OS.get_keycode_string(bound[id]).to_upper()
 
 func change(id: String) -> void:

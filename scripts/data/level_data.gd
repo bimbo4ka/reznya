@@ -30,8 +30,8 @@ const WEAPONS := {
 	},
 	"katana": {
 		"id": "katana", "name": "Катана", "type": "melee",
-		"damage": 2, "knockdown": false, "range": 76.0,
-		"arc_deg": 128.0, "cooldown": 0.39, "noise": 155.0,
+		"damage": 2, "knockdown": false, "range": 58.0,
+		"arc_deg": 100.0, "cooldown": 0.26, "noise": 75.0,
 		"ammo": -1, "color": Color("FF5492")
 	},
 	"mirror_shard": {
@@ -201,7 +201,6 @@ static func get_levels() -> Array:
 		][i]
 		for pair in _crowd(i):
 			s.civilians.append({"pos":Vector2(pair[0],pair[1]),"refuge":Vector2(pair[2],pair[3])})
-		s.weapons.append({"id":"katana","pos":s.player_spawn+(Vector2(65,20) if i==0 else Vector2(88,40))})
 		_stage_life(s)
 		if i<3:
 			_partitions(s)
@@ -422,7 +421,7 @@ static func _build_level_01() -> Dictionary:
 			{"rect": Rect2(1032, 709, 116, 41), "label": "СТОЛ", "color": Color("8A5A70")}
 		],
 		"weapons": [
-			{"id": "mic_stand", "pos": Vector2(193, 836)},
+			{"id": "pistol", "pos": Vector2(193, 836)},
 			{"id":"pistol","pos":Vector2(248,128)},
 			{"id": "mirror_shard", "pos": Vector2(460, 110)},
 			{"id": "bottle", "pos": Vector2(930, 140)},
@@ -555,7 +554,7 @@ static func _build_level_03() -> Dictionary:
 			{"rect": Rect2(1140, 680, 180, 44), "label": "ПЕРЕГОВОРЫ", "color": Color("475569")}
 		],
 		"weapons": [
-			{"id": "mic_stand", "pos": Vector2(155, 447)},
+			{"id": "pistol", "pos": Vector2(155, 447)},
 			{"id": "pistol", "pos": Vector2(240, 660)},
 			{"id": "smg", "pos": Vector2(670, 520)},
 			{"id": "mirror_shard", "pos": Vector2(1085, 787)}

@@ -31,6 +31,16 @@ var _finish_time := 0.0
 var _strikes := 0
 var _guard_time := 0.0
 var _col: CollisionShape2D
+var _pending_clue: Node2D
+var _blade_cd := 0.0
+const DASH_SPEED := 760.0
+const DASH_EXTENSION := 0.32
+const BODY_MASK := 1|4|8|32|64
+var _dash_cd := 0.0
+var _dash_left := 0.0
+var _dash_dir := Vector2.ZERO
+var _last_clear := Vector2.ZERO
+var _dash_query := PhysicsShapeQueryParameters2D.new()
 var _attack_cooldown := 0.0
 var _empty_click_delay := 0.0
 var _swing_visual := 0.0
@@ -59,7 +69,7 @@ func setup(world_ref: Node) -> void:
 func _ready() -> void:
 	add_to_group("player")
 	collision_layer = 2
-	collision_mask = 1 | 4 | 8 | 32 | 64
+	collision_mask = BODY_MASK
 	motion_mode = MOTION_MODE_FLOATING
 	z_index = 5
 	_col = CollisionShape2D.new()
@@ -121,7 +131,52 @@ func kill_impact(axis: Vector2) -> void:
 	_kick = axis*10*gain
 	_zoom_pulse = 0.03*gain
 
+func _dash_step(delta: float) -> void:
+	var remaining := minf(delta,_dash_left+DASH_EXTENSION)*DASH_SPEED
+	var space := get_world_2d().direct_space_state
+	while remaining>0.001:
+		var step := minf(6,remaining)
+		remaining -= step
+		_dash_left -= step/DASH_SPEED
+		_dash_query.transform = Transform2D(0,global_position+_dash_dir*step)
+		var hits := space.intersect_shape(_dash_query)
+		var blocked := false
+		for hit in hits:
+			var body = hit.collider
+			if body.collision_layer&1 or (body.collision_layer&8 and (not body.has_meta("door_root") or body.get_meta("door_root").locked)):
+				blocked = true
+				break
+		if blocked:
+			_dash_left = -1
+			break
+		var clear := true
+		for hit in hits:
+			var body = hit.collider
+			if body.has_method("shatter"):
+				if not body.broken:
+					body.shatter(_dash_dir)
+			elif body.has_meta("door_root"):
+				var door = body.get_meta("door_root")
+				if not door._is_open:
+					door.kick_open(_dash_dir)
+				clear = false
+			else:
+				clear = false
+		global_position = _dash_query.transform.origin
+		if clear:
+			_last_clear = global_position
+			if _dash_left<=0:
+				break
+	if _dash_left<=-DASH_EXTENSION+0.00001 or (_dash_left<=0 and global_position==_last_clear):
+		global_position = _last_clear
+		_dash_left = 0
+		collision_mask = BODY_MASK
+		velocity = Vector2.ZERO
+	queue_redraw()
+
 func _physics_process(delta: float) -> void:
+	_blade_cd = maxf(0,_blade_cd-delta)
+	_dash_cd = maxf(0,_dash_cd-delta)
 	_guard_time = maxf(0,_guard_time-delta)
 	if _zoom_pulse>0:
 		_zoom_pulse = maxf(0,_zoom_pulse-delta*0.28)
@@ -155,6 +210,25 @@ func _physics_process(delta: float) -> void:
 		queue_redraw()
 		return
 	var input_vec := Input.get_vector("move_left","move_right","move_up","move_down")
+	if Input.is_action_just_pressed("dash") and _dash_cd<=0:
+		_dash_cd = 0.8
+		_dash_left = 0.16
+		_dash_dir = input_vec.normalized() if not input_vec.is_zero_approx() else _aim().normalized()
+		if _dash_dir.is_zero_approx():
+			_dash_dir = Vector2.from_angle(rotation)
+		_last_clear = global_position
+		_dash_query.shape = _col.shape
+		_dash_query.collision_mask = collision_mask
+		collision_mask = 1
+		velocity = _dash_dir*DASH_SPEED
+		AudioSynth.play_sfx("melee_swing")
+	if collision_mask==1:
+		_laser_end = Vector2.ZERO
+		if Input.is_action_just_pressed("throw_weapon") and not _world.surrender:
+			rotation = _aim().angle()
+			_slash()
+		_dash_step(delta)
+		return
 	var speed := MOVE_SPEED*(0.92 if run.look=="biker" else 1.0)
 	var accel := (5600.0 if input_vec.is_zero_approx() else 5200.0)*(1.35 if run.look=="sport" else 1.0)
 	velocity = velocity.move_toward(input_vec*speed,accel*delta)
@@ -179,16 +253,23 @@ func _physics_process(delta: float) -> void:
 		_pressed = false
 	if not Input.is_action_pressed("interact"):
 		_interacting = false
-	var data: Dictionary = LevelData.WEAPONS[weapon_id]
-	if Input.is_action_pressed("attack") and not _pressed and _attack_cooldown<=0.0:
-		_pressed = weapon_id!="smg"
-		_perform_attack(data)
-	elif Input.is_action_just_pressed("throw_weapon"):
-		if not _try_pickup_weapon() and weapon_id!="fists":
-			_throw_current_weapon()
-	elif Input.is_action_pressed("interact") and not _interacting:
+	if Input.is_action_pressed("interact") and not _interacting:
 		_interacting = true
 		_perform_interact()
+	if _finish_time<=0 and not _world.surrender and not get_tree().paused:
+		var data: Dictionary = LevelData.WEAPONS[weapon_id]
+		if Input.is_action_just_pressed("throw_weapon"):
+			_slash()
+		elif Input.is_action_pressed("attack") and not _pressed:
+			if data.type=="gun" and (ammo<=0 or _attack_cooldown<=0):
+				_perform_attack(data)
+				_pressed = weapon_id!="smg" or ammo<=0
+			elif weapon_id=="bottle":
+				_pressed = true
+				_throw_current_weapon()
+			elif data.type!="gun" and _blade_cd<=0:
+				_pressed = true
+				_slash()
 	_update_laser()
 	_update_highlights()
 	queue_redraw()
@@ -210,7 +291,7 @@ func aim_mask() -> int:
 func _update_laser() -> void:
 	_laser_end = Vector2.ZERO
 	var data: Dictionary = LevelData.WEAPONS[weapon_id]
-	if data.type!="gun":
+	if data.type!="gun" or _swing_visual>0:
 		return
 	var end := global_position+Vector2.from_angle(rotation)*float(data.range)
 	var hit := _ray(global_position,end,aim_mask())
@@ -226,6 +307,17 @@ func _update_laser() -> void:
 func add_shake(amount: float) -> void:
 	_shake_strength = maxf(_shake_strength,amount)
 
+func _slash() -> void:
+	if _blade_cd>0:
+		return
+	var blade: Dictionary = LevelData.WEAPONS.katana
+	_blade_cd = blade.cooldown
+	_swing_range = blade.range
+	_swing_visual = 0.155
+	AudioSynth.play_sfx("katana")
+	_perform_melee_hit(blade,Vector2.from_angle(rotation))
+	_world.emit_noise(global_position,blade.noise)
+
 func _perform_attack(data: Dictionary) -> void:
 	var dir := Vector2.from_angle(rotation)
 	var run := GameState.run
@@ -237,7 +329,7 @@ func _perform_attack(data: Dictionary) -> void:
 			_attack_cooldown = 0.21
 			_empty_click_delay = 0.0
 			AudioSynth.play_sfx("empty",0.04,3.0)
-			hint("Пусто   /   "+GameState.prefs.label("throw_weapon")+("   Сменить" if _find_nearest_pickup(54) else "   Бросить"))
+			_throw_current_weapon()
 			return
 		ammo -= 1
 		if weapon_id == "pistol" and ammo == 0:
@@ -280,20 +372,20 @@ func _perform_melee_hit(data: Dictionary,dir: Vector2) -> void:
 	var thrust := Vector2.ZERO
 	var nearest_dist := 85.01
 	for target in _world._enemies:
-		if target.sleeping or target.state==target.State.DEAD or (weapon_id=="fists" and target.enemy_type=="dog"):
+		if target.sleeping or target.state==target.State.DEAD or (data.id=="fists" and target.enemy_type=="dog"):
 			continue
 		var gap := global_position.distance_to(target.global_position)
 		if gap>=24 and gap<nearest_dist and _in_arc(target.global_position,dir,85,deg_to_rad(28)) and _ray(global_position,target.global_position,SOLID).is_empty():
 			thrust = global_position.direction_to(target.global_position)
 			nearest_dist = gap
-	if not thrust.is_zero_approx():
+	if not thrust.is_zero_approx() and collision_mask!=1:
 		velocity += thrust*200
 		move_and_collide(thrust*minf(6,nearest_dist-24))
 	var reach := float(data.range)
 	var half := deg_to_rad(float(data.arc_deg)*0.5)
 	var dmg := int(data.damage)
 	var contact := false
-	if weapon_id!="fists":
+	if data.id!="fists":
 		var panel := _near_panel(reach)
 		if panel and _in_arc(position.clamp(panel.bounds.position,panel.bounds.end),dir,reach,half):
 			panel.breach(dir)
@@ -322,11 +414,11 @@ func _perform_melee_hit(data: Dictionary,dir: Vector2) -> void:
 			door.kick_open(dir)
 			contact = true
 	for foe in get_tree().get_nodes_in_group("enemies"):
-		if foe.state==foe.State.DEAD or foe.sleeping or (weapon_id=="fists" and foe.enemy_type=="dog"):
+		if foe.state==foe.State.DEAD or foe.sleeping or (data.id=="fists" and foe.enemy_type=="dog"):
 			continue
 		if _in_arc(foe.global_position,dir,reach+15,half) and _ray(global_position,foe.global_position,SOLID).is_empty():
 			var impact := global_position.direction_to(foe.global_position)
-			var killed: bool = foe.take_hit(dmg,impact,weapon_id=="mirror_shard",weapon_id)
+			var killed: bool = foe.take_hit(dmg,impact,data.id=="mirror_shard",data.id)
 			contact = true
 			if killed:
 				_world.register_combo_kill("melee")
@@ -403,6 +495,10 @@ func _perform_interact() -> void:
 		_world.use_stairs()
 		return
 	var clue := _find_nearest_clue(58)
+	# A swap drops the old gun at the same spot. Let the next E inspect the clue.
+	if (not clue or not is_instance_valid(_pending_clue) or clue!=_pending_clue) and _try_pickup_weapon():
+		_pending_clue = clue
+		return
 	if clue:
 		if not clue.unlocked:
 			if not _world.has_stash_code:
@@ -414,7 +510,7 @@ func _perform_interact() -> void:
 		clue_inspected.emit(clue.collect())
 
 func _try_pickup_weapon() -> bool:
-	var wp := _find_nearest_pickup(54)
+	var wp := _find_nearest_pickup(78)
 	if not wp:
 		return false
 	if weapon_id!="fists":
@@ -424,7 +520,7 @@ func _try_pickup_weapon() -> bool:
 	wp.queue_free()
 	AudioSynth.play_sfx("pickup")
 	weapon_changed.emit(weapon_id,ammo)
-	_attack_cooldown = minf(_attack_cooldown,0.105)
+	_attack_cooldown = minf(_attack_cooldown,0.06)
 	_hint_time = 0
 	return true
 
@@ -462,11 +558,13 @@ func hint(text: String,duration:=0.82) -> void:
 func _update_highlights() -> void:
 	var downed := _find_nearest_downed(58)
 	var clue := _find_nearest_clue(58)
-	var pickup := _find_nearest_pickup(54)
+	if not is_instance_valid(_pending_clue) or clue!=_pending_clue:
+		_pending_clue = null
+	var pickup := _find_nearest_pickup(78) if not _pending_clue else null
 	for c in get_tree().get_nodes_in_group("clues"):
-		c.highlighted = c==clue and downed==null
+		c.highlighted = c==clue and downed==null and not pickup
 	for wp in get_tree().get_nodes_in_group("pickups"):
-		wp.highlighted = wp==pickup and downed==null and clue==null
+		wp.highlighted = wp==pickup and downed==null
 	var key := "[%s]  "%("A" if _pad_aim else GameState.prefs.label("interact"))
 	if _hint_time>0:
 		prompt_changed.emit(_hint)
@@ -477,6 +575,8 @@ func _update_highlights() -> void:
 			prompt_changed.emit("Лестница закрыта · Осталось на этаже %d"%_world.downstairs_left)
 		else:
 			prompt_changed.emit(key+("Подняться на второй этаж" if _world.floor_index==0 else "Спуститься на первый этаж"))
+	elif pickup:
+		prompt_changed.emit(key+pickup.get_display_label())
 	elif clue:
 		if not clue.unlocked:
 			if _world.has_stash_code:
@@ -485,9 +585,6 @@ func _update_highlights() -> void:
 				prompt_changed.emit("Тайник заперт · Код у цели или взлом оружием")
 		else:
 			prompt_changed.emit(key+"Осмотреть улику" if _can_read() else "Рядом противник. Здесь опасно читать.")
-	elif pickup:
-		var action: String = pickup.get_display_label()
-		prompt_changed.emit("[%s]  %s"%["X" if _pad_aim else GameState.prefs.label("throw_weapon"),action])
 	elif _near_panel():
 		prompt_changed.emit("Хрупкая стена · Удар оружием, бросок или дробовик")
 	else:
@@ -498,9 +595,12 @@ func _find_nearest_downed(max_dist: float) -> Node2D:
 func _find_nearest_clue(max_dist: float) -> Node2D:
 	return _nearest("clues",max_dist)
 func _find_nearest_pickup(max_dist: float) -> Node2D:
+	var loaded := _nearest("pickups",max_dist,true)
+	if loaded or LevelData.WEAPONS[weapon_id].type=="gun":
+		return loaded
 	return _nearest("pickups",max_dist)
 
-func _nearest(group: String,limit: float) -> Node2D:
+func _nearest(group: String,limit: float,loaded_only:=false) -> Node2D:
 	var best: Node2D
 	var max_dist := limit
 	for obj in get_tree().get_nodes_in_group(group):
@@ -511,10 +611,10 @@ func _nearest(group: String,limit: float) -> Node2D:
 		if group=="clues" and obj.collected:
 			continue
 		if group=="pickups":
-			if obj.is_thrown or _world.surrender or obj.weapon_id in ["tape","console","terminal"]:
+			if (loaded_only and obj.ammo<=0) or obj.is_thrown or _world.surrender or obj.weapon_id in ["tape","console","terminal"]:
 				continue
 		var dist := global_position.distance_to(obj.global_position)
-		if dist<max_dist and _ray(global_position,obj.global_position,SOLID).is_empty():
+		if dist<=max_dist and _ray(global_position,obj.global_position,SOLID).is_empty():
 			best = obj
 			max_dist = dist
 	return best
@@ -541,6 +641,10 @@ func die(hit_dir: Vector2) -> void:
 	queue_redraw()
 
 func _draw() -> void:
+	if collision_mask==1:
+		for i in range(-1,2):
+			var start := Vector2(0,i*8)
+			draw_line(start,start-_dash_dir.rotated(-rotation)*(58-abs(i)*17),Color("7CE8D580"),3)
 	var outfit: Array = GameState.Run.LOOKS[GameState.run.look]
 	if is_dead:
 		Ink.fallen(self,Color(outfit[1]),false,true)
@@ -551,7 +655,7 @@ func _draw() -> void:
 		draw_circle(_laser_end,2.7,_laser_color)
 	if _swing_visual>0.0:
 		var arc := 1.0-_swing_visual/0.155
-		if weapon_id=="katana" and _swing_range>42:
+		if _swing_range==LevelData.WEAPONS.katana.range:
 			var tip := 0.95-1.96*arc
 			var tail := minf(1.13,tip+1.25)
 			draw_arc(Vector2.ZERO,_swing_range-4,tip,tail,24,Color("FF2D884D"),12)
@@ -559,4 +663,4 @@ func _draw() -> void:
 			draw_arc(Vector2.ZERO,_swing_range+1,tip,minf(tail,tip+0.65),16,Color.WHITE,2)
 		else:
 			draw_arc(Vector2.ZERO,_swing_range,-1.0+arc,0.08+arc,14,Color(AIM_FREE,1-arc),5.0)
-	Ink.person(self,"hero",Color(outfit[1]),Color(outfit[2]),"fists" if _finish_time>0 else weapon_id,_step,velocity.length()/MOVE_SPEED,_recoil,_swing_visual,_hit_flash,0)
+	Ink.person(self,"hero",Color(outfit[1]),Color(outfit[2]),"fists" if _finish_time>0 else ("katana" if _swing_visual>0 else weapon_id),_step,velocity.length()/MOVE_SPEED,_recoil,_swing_visual,_hit_flash,0)

@@ -153,7 +153,7 @@ func _draw() -> void:
 	var glow_alpha := 0.28 + 0.16 * sin(_pulse)
 	if highlighted:
 		draw_circle(Vector2.ZERO, 20.0, Color(1.0, 1.0, 1.0, 0.25))
-		draw_arc(Vector2.ZERO, 20.0, 0.0, TAU, 24, Color("7CE8D5"), 2.0)
+		draw_arc(Vector2.ZERO, 22.0+sin(_pulse), 0.0, TAU, 32, Color("7CFFE5"), 3.0)
 	else:
 		draw_circle(Vector2.ZERO, 14.0, Color(col.r, col.g, col.b, glow_alpha * 0.6))
 

@@ -72,7 +72,7 @@ func begin() -> void:
 	await panes_and_props()
 	await interactions()
 	await last_round()
-	await katana_pickup()
+	await blade_and_dash()
 	await crowd_and_posts()
 	await squad_behavior()
 	await tactical_roles()
@@ -489,37 +489,31 @@ func interactions() -> void:
 	hero._perform_interact()
 	check(not paused and not note.collected and not hero._hint.is_empty(),"no reading during nearby attack")
 	foe.position = hero.position+Vector2.LEFT*390
+	hero.weapon_id = "pistol"
+	hero.ammo = 2
+	world.spawn_weapon_pickup("shotgun",hero.position,2)
+	hero._perform_interact()
+	check(hero.weapon_id=="shotgun" and not note.collected,"gun before clue")
 	hero._perform_interact()
 	check(paused and note.collected and world._hud._mode=="clue" and world.run.clues==1,"read at safe distance")
 	key(KEY_E)
 	await frame(4)
 	check(not paused and not hero._find_nearest_clue(58),"close note")
-	var item = world.spawn_weapon_pickup("pistol",hero.position,3)
-	hero._perform_interact()
-	check(not item.is_queued_for_deletion() and hero.weapon_id=="fists","E ignores pickups")
-	hero.set_physics_process(true)
-	await right_click()
-	check(hero.weapon_id=="pistol" and hero.ammo==3,"right click picks up")
 	hero.position = Lane
-	hero._camera.reset_smoothing()
-	hero._camera.force_update_scroll()
-	point(Vector2(640,100))
-	world.spawn_weapon_pickup("mic_stand",Lane)
-	await right_click()
-	check(hero.weapon_id=="mic_stand" and hero._find_nearest_pickup(54).ammo==3,"swap preserves remaining ammo")
-	foe.position = Lane+Vector2.RIGHT*110
-	await frame(4)
-	point(hero.get_global_transform_with_canvas().origin+Vector2.RIGHT*140)
-	await right_click()
-	check(hero.weapon_id=="pistol","pickup wins even when aiming")
-	hero._find_nearest_pickup(54).queue_free()
-	await frame(2)
-	await right_click()
-	check(hero.weapon_id=="fists","throw with no pickup")
-	hero.set_physics_process(false)
-	for wp in get_nodes_in_group("pickups"):
-		if wp.is_thrown:
-			wp.queue_free()
+	hero.weapon_id = "fists"
+	hero.ammo = -1
+	var item = world.spawn_weapon_pickup("pistol",Lane+Vector2.RIGHT*77,3)
+	world.spawn_weapon_pickup("smg",Lane,0)
+	hero._update_highlights()
+	check(item.highlighted and hero.weapon_id=="fists","loaded gun highlighted without automatic pickup")
+	hero.velocity = Vector2.RIGHT*300
+	hero._attack_cooldown = 0.4
+	hero._perform_interact()
+	check(hero.weapon_id=="pistol" and hero.ammo==3 and hero.velocity.x==300 and hero._attack_cooldown<=0.06,"running E pickup")
+	world.spawn_weapon_pickup("shotgun",Lane,2)
+	hero._perform_interact()
+	check(hero.weapon_id=="shotgun" and hero._find_nearest_pickup(78).ammo==3,"swap preserves ammunition")
+	hero.velocity = Vector2.ZERO
 	foe.position = Lane+Vector2.RIGHT*51
 	foe.apply_knockdown(Vector2.RIGHT)
 	# The finish line is clear, but the destination overlaps the corner.
@@ -556,25 +550,42 @@ func last_round() -> void:
 	await frame(21)
 	check(hero._empty_click_delay<=0,"empty cue consumed")
 	hero._perform_attack(DATA.WEAPONS.pistol)
-	check(hero.ammo==0 and world._shells.size()==1,"empty press emits no casing")
+	check(hero.weapon_id=="fists" and world._shells.size()==1 and get_nodes_in_group("pickups").any(func(w): return w.is_thrown and w.ammo==0),"empty press throws gun")
 	await frame(20)
 	check(world._shells.is_empty(),"casing settled")
 
-func katana_pickup() -> void:
+func blade_and_dash() -> void:
 	await reset()
-	var blade = get_nodes_in_group("pickups").filter(func(item): return item.weapon_id=="katana")
-	check(blade.size()==1,"katana in starting room")
-	if blade.is_empty():
-		return
-	hero.position = blade[0].position
+	hero.weapon_id = "pistol"
+	hero.ammo = 3
+	hero._attack_cooldown = 0.4
 	await right_click()
-	check(hero.weapon_id=="katana" and world._hud._equipment=="katana" and hero.ammo==-1,"katana equipped")
-	world.begin_combat()
-	hero._perform_attack(DATA.WEAPONS.katana)
-	check(hero._swing_visual>0 and hero._swing_range==DATA.WEAPONS.katana.range,"katana swing")
+	check(hero.weapon_id=="pistol" and hero.ammo==3 and hero._blade_cd>0 and hero._swing_range==58,"RMB swings while gun recovers")
+	hero.position = Lane
+	world._obstacle(Rect2(Lane+Vector2(45,-25),Vector2(95,50)),64)
+	var pane = add_glass(Lane+Vector2(32,0))
 	await frame(2)
-	hero._throw_current_weapon()
-	check(hero.weapon_id=="fists" and world._hud._equipment=="fists","katana throw")
+	Input.action_press("move_right")
+	Input.action_press("dash")
+	await frame(2)
+	Input.action_release("dash")
+	Input.action_release("move_right")
+	await frame(17)
+	check(not is_instance_valid(pane) and hero.position.x>=Lane.x+154 and hero.collision_mask==109 and hero._dash_cd>0,"dash breaks glass and clears table")
+
+	await frame(40)
+	hero.position = Lane+Vector2.DOWN*150
+	var start: Vector2 = hero.position
+	world._obstacle(Rect2(start+Vector2(45,-25),Vector2(95,50)),64)
+	world._obstacle(Rect2(start+Vector2(145,-25),Vector2(15,50)),1)
+	await frame(2)
+	Input.action_press("move_right")
+	Input.action_press("dash")
+	await frame(2)
+	Input.action_release("dash")
+	Input.action_release("move_right")
+	await frame(18)
+	check(hero.position.x<start.x+32 and hero.collision_mask==109,"wall behind table returns to safe edge")
 
 func crowd_and_posts() -> void:
 	await reset()

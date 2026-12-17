@@ -2,7 +2,7 @@ extends SceneTree
 # End-to-end run. Only the input map, cursor and UI events drive the character.
 # No writes to the world, actors, scores, progression or physics parameters.
 const DATA := preload("res://scripts/data/level_data.gd")
-const ACTIONS := ["move_left","move_right","move_up","move_down","attack","throw_weapon","interact","look_ahead"]
+const ACTIONS := ["move_left","move_right","move_up","move_down","attack","throw_weapon","dash","interact","look_ahead"]
 const STEP := 8
 const INVALID := Vector2(-1000,-1000)
 var args := OS.get_cmdline_user_args()
@@ -496,8 +496,6 @@ func drive() -> void:
 		if sight>cost:
 			visible = e
 			sight = cost
-	var threat = visible if visible else nearest
-	var need_weapon: bool = hero.weapon_id=="fists" and threat!=null and threat.enemy_type in ["dog","heavy"]
 	for wp in get_nodes_in_group("pickups"):
 		if wp.is_queued_for_deletion() or wp.is_thrown or wp.position in blocked or not game.same_floor(wp.position):
 			continue
@@ -508,9 +506,6 @@ func drive() -> void:
 			if dist<priority:
 				goal_item = wp
 				priority = dist
-		elif need_weapon and wp.weapon_id in ["katana","mic_stand","mirror_shard","bottle"] and dist<armed:
-			gun_item = wp
-			armed = dist
 		elif wp.ammo>0 and wp.weapon_id in ["pistol","shotgun","smg"]:
 			var score: float = dist-float(mini(wp.ammo,15))*6.0
 			if score<armed:
@@ -518,7 +513,7 @@ func drive() -> void:
 				armed = score
 	# Don't walk to a pickup when the bot would refuse to interact with it.
 	# Otherwise a nearby stationary guard can leave the bot waiting forever.
-	var pickup_safe: bool = need_weapon or game._exit_active or not visible or sight>125
+	var pickup_safe: bool = game._exit_active or not visible or sight>125
 	if game._exit_active:
 		for obj in get_nodes_in_group("clues"):
 			if game.same_floor(obj.position) and not obj.collected and here.distance_to(obj.position)<priority:
@@ -530,7 +525,7 @@ func drive() -> void:
 			level_goal = game._exit_rect.get_center()
 	elif goal_item and (not nearest or priority<closest*0.62) and not visible:
 		level_goal = goal_item.position
-	elif gun_item and pickup_safe and (not gun or hero.ammo<=1) and (need_weapon or not visible or (armed<closest-56 and not gun)):
+	elif gun_item and pickup_safe and (not gun or hero.ammo<=1) and (not visible or (armed<closest-56 and not gun)):
 		level_goal = gun_item.position
 	elif nearest:
 		level_goal = nearest.position
@@ -568,21 +563,18 @@ func drive() -> void:
 				step = -facing
 			elif dist<300:
 				step = Vector2.ZERO
-		elif gear.type=="gun":
-			action = "throw_weapon"
-		elif need_weapon:
-			if not gun_item:
-				step = -facing
-		elif ready and dist<gear.range+12:
+		elif gear.type=="gun" and dist>70:
 			action = "attack"
-		if not need_weapon and not gun and dist>40 and direct(here,pos) and level_goal!=gun_item_position(gun_item):
+		elif hero._blade_cd<=0 and dist<70:
+			action = "throw_weapon"
+		if not gun and dist>40 and direct(here,pos) and level_goal!=gun_item_position(gun_item):
 			step = facing
 		if dist>435 and gun:
 			Input.action_press("look_ahead")
 	if danger and danger.weapon_id in ["pistol","smg","shotgun"]:
 		var evade := here.direction_to(danger.position).orthogonal()*deviation
 		step = evade if direct(here,here+evade*51) else -evade
-	if level_goal!=INVALID and level_goal.distance_to(here)<49 and not hero._interacting:
+	if level_goal!=INVALID and level_goal.distance_to(here)<(78 if level_goal==gun_item_position(gun_item) else 49) and not hero._interacting:
 		if (goal_item and level_goal==goal_item.position) or (gun_item and level_goal==gun_item.position):
 			if pickup_safe:
 				# A nearby clue can be around a corner. Keep following the
@@ -604,20 +596,16 @@ func drive() -> void:
 					if pickup_tries > 5 and here.distance_to(level_goal) > 4:
 						move(here.direction_to(level_goal))
 						return
-				step = Vector2.ZERO
-				if gun_item and level_goal==gun_item.position:
-					action = "throw_weapon"
-					if visible:
-						facing = -here.direction_to(visible.position)
-				else:
-					action = "interact"
+				if not gun_item or level_goal!=gun_item.position:
+					step = Vector2.ZERO
+				action = "interact"
 				next_path = 0
 				last_proof = age
 	if intended!=Vector2.ZERO and not visible:
 		var hit: Dictionary = game._ray(here,here+intended*68,1|32|64|8)
 		if hit and hit.collider.has_method("shatter") and ready:
 			facing = intended
-			action = "attack" if gear.type!="gun" or gun else "throw_weapon"
+			action = "attack" if gun else "throw_weapon"
 	if age-last_proof>200 and age%93<20:
 		step = intended.rotated(1.4*deviation)
 		if age%93==0:

@@ -149,7 +149,7 @@ static func person(c: CanvasItem,kind: String,jacket: Color,edge: Color,gear: St
 	var grip := Vector2(reach,5 if gun else 10).rotated(turn)
 	var left := Vector2(reach+4,-2) if gun else Vector2(13-lateral,-11)
 	if hero:
-		_coat(c,torso,edge,stride,not gun,gear=="katana")
+		_coat(c,torso,edge,stride,true,gear=="katana")
 		if not gun:
 			left += Vector2(3,-1)
 			grip += Vector2(4,1)
