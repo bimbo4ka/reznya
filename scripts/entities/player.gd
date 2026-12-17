@@ -280,7 +280,7 @@ func _perform_melee_hit(data: Dictionary,dir: Vector2) -> void:
 	var thrust := Vector2.ZERO
 	var nearest_dist := 85.01
 	for target in _world._enemies:
-		if target.sleeping or target.state==target.State.DEAD:
+		if target.sleeping or target.state==target.State.DEAD or (weapon_id=="fists" and target.enemy_type=="dog"):
 			continue
 		var gap := global_position.distance_to(target.global_position)
 		if gap>=24 and gap<nearest_dist and _in_arc(target.global_position,dir,85,deg_to_rad(28)) and _ray(global_position,target.global_position,SOLID).is_empty():
@@ -322,7 +322,7 @@ func _perform_melee_hit(data: Dictionary,dir: Vector2) -> void:
 			door.kick_open(dir)
 			contact = true
 	for foe in get_tree().get_nodes_in_group("enemies"):
-		if foe.state==foe.State.DEAD or foe.sleeping:
+		if foe.state==foe.State.DEAD or foe.sleeping or (weapon_id=="fists" and foe.enemy_type=="dog"):
 			continue
 		if _in_arc(foe.global_position,dir,reach+15,half) and _ray(global_position,foe.global_position,SOLID).is_empty():
 			var impact := global_position.direction_to(foe.global_position)

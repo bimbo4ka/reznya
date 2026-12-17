@@ -108,6 +108,11 @@ const WEAPONS := {
 }
 
 const ENEMY_TYPES := {
+	"dog": {
+		"label":"Доберман","hp":1,"speed":315.0,"patrol_speed":110.0,
+		"sight_range":360.0,"sight_fov":130.0,"reaction_time":0.14,
+		"weapon":"fists","body_color":Color("241C26"),"accent_color":Color("FF1837")
+	},
 	"bouncer": {
 		"label": "Вышибала",
 		"hp": 1,
@@ -115,7 +120,7 @@ const ENEMY_TYPES := {
 		"patrol_speed": 85.0,
 		"sight_range": 360.0,
 		"sight_fov": 115.0,
-		"reaction_time": 0.38,
+		"reaction_time": 0.22,
 		"weapon": "mic_stand",
 		"body_color": Color("334155"),
 		"accent_color": Color("F4A6C1")
@@ -125,9 +130,9 @@ const ENEMY_TYPES := {
 		"hp": 1,
 		"speed": 165.0,
 		"patrol_speed": 80.0,
-		"sight_range": 385.0,
+		"sight_range": 380.0,
 		"sight_fov": 125.0,
-		"reaction_time": 0.36,
+		"reaction_time": 0.20,
 		"weapon": "pistol",
 		"body_color": Color("1E293B"),
 		"accent_color": Color("E0218A")
@@ -139,7 +144,7 @@ const ENEMY_TYPES := {
 		"patrol_speed": 105.0,
 		"sight_range": 370.0,
 		"sight_fov": 135.0,
-		"reaction_time": 0.30,
+		"reaction_time": 0.18,
 		"weapon": "mirror_shard",
 		"body_color": Color("4C1D95"),
 		"accent_color": Color("C81D25")
@@ -151,14 +156,14 @@ const ENEMY_TYPES := {
 		"patrol_speed": 70.0,
 		"sight_range": 380.0,
 		"sight_fov": 110.0,
-		"reaction_time": 0.44,
+		"reaction_time": 0.26,
 		"weapon": "shotgun",
 		"body_color": Color("0F172A"),
 		"accent_color": Color("F59E0B")
 	},
 	"sponsor": {
 		"label": "Спонсор", "hp": 1, "speed": 148.0, "patrol_speed": 62.0,
-		"sight_range": 360.0, "sight_fov": 100.0, "reaction_time": 0.51,
+		"sight_range": 360.0, "sight_fov": 100.0, "reaction_time": 0.24,
 		"weapon": "pistol", "body_color": Color("9A5750"), "accent_color": Color("FFCF78")
 	}
 }
@@ -203,7 +208,55 @@ static func get_levels() -> Array:
 		_light_wells(s)
 		if i>=2:
 			preload("res://scripts/data/upper_floors.gd").build(s)
+		_defenses(s)
 	return stages
+
+# Post coordinates are in world pixels. Upstairs uses the local landing plan.
+static func _defenses(s: Dictionary) -> void:
+	var posts: Array
+	var cover: Array
+	match s.index:
+		0:
+			cover = [Rect2(474,163,42,45),Rect2(538,336,44,44)]
+			posts = [[1,"manager","pistol",628,119,352,240],[2,"bouncer","mic_stand",572,205,352,390],
+				[7,"manager","pistol",701,289,352,240],[11,"hunter","mic_stand",918,198,852,268]]
+		1:
+			cover = [Rect2(462,322,40,44)]
+			posts = [[3,"hunter","mirror_shard",432,290,438,222],[8,"manager","pistol",605,527,470,602],
+				[10,"dog","fists",407,666,332,674],[13,"dog","fists",1060,639,952,677],
+				[15,"manager","pistol",1248,221,952,150]]
+		2:
+			cover = [Rect2(720,350,38,44),Rect2(605,549,42,40)]
+			posts = [[6,"hunter","mirror_shard",465,384,462,312],[4,"heavy","shotgun",792,515,532,532],
+				[7,"manager","pistol",565,226,352,204]]
+		3:
+			cover = [Rect2(677,598,50,54),Rect2(868,762,50,54)]
+			posts = [[1,"dog","fists",574,239,444,228],[5,"dog","fists",218,1089,444,1144],
+				[11,"heavy","shotgun",633,922,1011,1042],[4,"manager","pistol",948,1150,1164,1144],
+				[8,"hunter","bottle",733,768,1011,1042]]
+		4:
+			cover = [Rect2(701,548,46,46)]
+			posts = [[4,"hunter","mirror_shard",1400,609,1272,586],[5,"manager","pistol",1546,501,1272,586],
+				[9,"heavy","shotgun",1153,498,1272,586],[8,"bouncer","mic_stand",773,698,836,768]]
+		_:
+			cover = [Rect2(724,473,52,54),Rect2(973,671,52,54)]
+			posts = [[1,"dog","fists",632,600,710,840],[2,"heavy","shotgun",1110,494,1308,602],
+				[12,"manager","pistol",588,214,444,194],[5,"hunter","bottle",538,1049,444,1045]]
+	if s.has("upstairs"):
+		var base: Vector2 = s.upstairs.position
+		var n: int = s.enemies.size()-[9,9,11,10][s.index-2]
+		var entry: Vector2 = s.stairs[1]
+		var flank: Vector2 = s.enemies[n+3].pos
+		var side: Vector2 = s.enemies[n+1].pos
+		posts.append([n,"hunter","mirror_shard",s.enemies[n].pos.x,s.enemies[n].pos.y,entry.x,entry.y])
+		posts.append([n+3,"manager","pistol",flank.x,flank.y,entry.x,entry.y])
+		posts.append([n+1,"dog" if s.index==5 else "manager","fists" if s.index==5 else "pistol",side.x,side.y,entry.x,entry.y])
+		var partition := Rect2(base+Vector2([568,632,430,557][s.index-2],[465,374,207,168][s.index-2]),Vector2(38,42))
+		cover.append(partition)
+	for block in cover:
+		s.walls.append(block)
+	for p in posts:
+		s.enemies[p[0]] = _post(p[1],p[2],p[3],p[4],p[5],p[6])
 
 # Non-walkable light wells cut sightlines. Use one solid footprint so
 # pathfinding and projectiles never treat the roof as a room.

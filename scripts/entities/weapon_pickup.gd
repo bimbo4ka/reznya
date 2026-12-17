@@ -100,11 +100,11 @@ func _physics_process(delta: float) -> void:
 		elif collider.has_meta("door_root"):
 			collider.get_meta("door_root").kick_open(dir,thrown_by_player)
 		elif collider.has_method("apply_knockdown") and thrown_by_player:
-			if weapon_id=="mirror_shard" or ("vinyl" in GameState.run.perks and collider.enemy_type=="bouncer" and not collider.boss):
+			if collider.enemy_type=="dog" or weapon_id=="mirror_shard" or ("vinyl" in GameState.run.perks and collider.enemy_type=="bouncer" and not collider.boss):
 				if collider.take_hit(2,dir,true,"thrown"):
 					_world.register_combo_kill("throw")
 			else:
-				collider.apply_knockdown(dir,3.2)
+				collider.apply_knockdown(dir,3.2,weapon_id)
 			AudioSynth.play_sfx("melee_hit")
 			_world.trigger_hitstop(0.036,3.2)
 		elif collider.has_method("take_damage") and not thrown_by_player:

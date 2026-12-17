@@ -96,6 +96,30 @@ static func katana(c: CanvasItem) -> void:
 		c.draw_line(Vector2(x,-2),Vector2(x+2,2),BERRY,2)
 	segment(c,Vector2(8,-6),Vector2(8,6),Color("FFC25E"),3)
 
+static func dog(c: CanvasItem,step: float,speed: float,fallen: bool) -> void:
+	var coat := Color("231925")
+	var tan := Color("D1874F")
+	var stride := sin(step*1.35)*minf(speed,1.0)*9
+	if GameState.prefs.shadows:
+		c.draw_line(Vector2(-15,4),Vector2(22,4),Color("0A06168A"),19)
+	for side in [-1,1]:
+		for pair in [-1,1]:
+			var hip := Vector2(pair*9,side*5)
+			var paw := hip+Vector2(pair*(5+side*stride),side*(10 if fallen else 6))
+			segment(c,hip,paw,coat,5)
+			c.draw_circle(paw,3,tan)
+	segment(c,Vector2(-19,0),Vector2(9,0),coat,13)
+	c.draw_circle(Vector2(5,0),10,OUT)
+	c.draw_circle(Vector2(5,0),8,Color("483343"))
+	c.draw_line(Vector2(-19,0),Vector2(-26,2),OUT,4)
+	c.draw_line(Vector2(11,-8),Vector2(11,8),Color("FF1336"),5)
+	c.draw_circle(Vector2(18,0),8,OUT)
+	for side in [-1,1]:
+		c.draw_colored_polygon(PackedVector2Array([Vector2(14,3*side),Vector2(12,13*side),Vector2(21,5*side)]),coat)
+		c.draw_rect(Rect2(19,side*4-1,4,2),tan)
+	c.draw_rect(Rect2(23,-4,8,8),OUT)
+	c.draw_rect(Rect2(23,-3,5,6),tan)
+
 static func person(c: CanvasItem,kind: String,jacket: Color,edge: Color,gear: String,step: float,speed: float,recoil: float,swing: float,hit: float,wind: float) -> void:
 	var hero := kind=="hero"
 	var leader := kind=="boss"
@@ -130,7 +154,7 @@ static func person(c: CanvasItem,kind: String,jacket: Color,edge: Color,gear: St
 			left += Vector2(3,-1)
 			grip += Vector2(4,1)
 	for side in [-1,1]:
-		var shoulder := Vector2(-1,lateral+13*side)
+		var shoulder := Vector2(-1,lateral+(18 if kind=="heavy" else 13)*side)
 		var elbow := Vector2(7-side*stride*3,side*(16 if not gun else 13))
 		var palm := left if side<0 else grip
 		if hero:
@@ -141,12 +165,15 @@ static func person(c: CanvasItem,kind: String,jacket: Color,edge: Color,gear: St
 			_wrap(c,cuff+Vector2(2,0),palm)
 			continue
 		segment(c,elbow,palm,torso.darkened(0.16),7)
-		segment(c,shoulder,elbow,torso,10)
+		segment(c,shoulder,elbow,torso,15 if kind=="heavy" else 10)
 		c.draw_circle(shoulder,6,torso)
 		c.draw_line(shoulder+Vector2(1,-4),shoulder+Vector2(1,4),edge,3.6)
 		c.draw_circle(palm,4.9,OUT)
 		c.draw_circle(palm,3.5,hand)
 	if not hero:
+		if kind=="heavy":
+			c.draw_rect(Rect2(-16,-20,29,40),OUT)
+			c.draw_rect(Rect2(-14,-18,25,36),Color("414059"))
 		c.draw_rect(Rect2(-12,-14,23,28),OUT)
 		c.draw_rect(Rect2(-10,-12,18,24),torso)
 		c.draw_rect(Rect2(-10,-12,5,24),torso.darkened(0.32))

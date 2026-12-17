@@ -68,6 +68,8 @@ func setup(p_type: String,p_weapon: String,p_patrol: Array,world_ref: Node,playe
 	_world = world_ref
 	_player = player_ref
 	_stats = LevelData.ENEMY_TYPES.get(enemy_type,LevelData.ENEMY_TYPES.bouncer)
+	if _nav_agent:
+		_nav_agent.max_speed = maxf(295.0,_stats.speed)
 	_hp = _stats.hp
 	max_health = _hp
 	if patrol_points.is_empty():
@@ -154,7 +156,6 @@ func _physics_process(delta: float) -> void:
 		if enemy_type=="sponsor" and not panicked and _isolated():
 			panic()
 		if state!=State.ATTACK:
-			var investigating := state==State.INVESTIGATE
 			state = State.ATTACK
 			_watch_time = 0
 			_sidestep = 0
@@ -162,10 +163,8 @@ func _physics_process(delta: float) -> void:
 				_called = true
 				_alert_allies()
 			_reaction_timer = float(_stats.reaction_time)
-			if investigating:
-				_reaction_timer += 0.15+0.017*((get_index()*7)%11)
 			_alert("!",0.71)
-			AudioSynth.play_sfx("alert",0.06,-8.0)
+			AudioSynth.play_sfx("bark" if enemy_type=="dog" else "alert",0.06,-8.0)
 		_target_pos = _player.global_position
 	elif state==State.ATTACK:
 		state = State.SEARCH
@@ -174,6 +173,7 @@ func _physics_process(delta: float) -> void:
 		_warn = 0.0
 		_alert("?",0.78)
 		_nav_agent.target_position = _target_pos
+		_plan_entry()
 	if state==State.PATROL and _watch_time<=0:
 		_check_for_bodies()
 	match state:
@@ -237,8 +237,95 @@ func _process_patrol(delta: float) -> void:
 	_target(wp)
 	_move_along_nav(_stats.patrol_speed,delta)
 
+var _fell_at := -10000
+var _via := Vector2.INF
+var _guard := Vector2.INF
+var _planned := Vector2.INF
+
+func _fresh_body() -> bool:
+	return state==State.DEAD and Time.get_ticks_msec()-_fell_at<6000
+
+func _avoids(path: PackedVector2Array,door: Vector2) -> bool:
+	for i in range(1,path.size()):
+		if Geometry2D.get_closest_point_to_segment(door,path[i-1],path[i]).distance_to(door)<56:
+			return false
+	return path.size()>1
+
+func _plan_entry() -> void:
+	var door = _world.alert_door(_target_pos)
+	if door and _planned==door.get_frame_center() and _via.is_finite():
+		return
+	_guard = Vector2.INF
+	_via = Vector2.INF
+	_planned = Vector2.INF
+	if not door:
+		return
+	_planned = door.get_frame_center()
+	var map := _nav_agent.get_navigation_map()
+	if NavigationServer2D.map_get_iteration_id(map)==0:
+		return
+	if weapon_id in ["pistol","smg","shotgun"]:
+		_guard = global_position
+		var axis := _planned.direction_to(global_position)
+		if axis==Vector2.ZERO:
+			axis = Vector2.RIGHT
+		for angle in [0.0,0.32,-0.32,0.64,-0.64,1.0,-1.0]:
+			var ray := axis.rotated(angle)
+			for distance in [232,205,265]:
+				var p := _planned+ray*float(distance)
+				if NavigationServer2D.map_get_closest_point(map,p).distance_to(p)>5:
+					continue
+				if _clear_contact(p) and _world._ray(p,_planned+ray*24,1|8|64).is_empty():
+					_guard = p
+					return
+		return
+	if enemy_type!="hunter":
+		return
+	for ally in _world._enemies:
+		if ally==self or ally.sleeping or ally.position.distance_to(_planned)>98:
+			continue
+		if ally.state==State.DEAD and not ally._fresh_body():
+			continue
+		var best := 1250.0
+		for other in _world._doors:
+			var p: Vector2 = other.get_frame_center()
+			if other.locked or other==door or p.distance_to(_planned)>620:
+				continue
+			var first := NavigationServer2D.map_get_path(map,position,p,true)
+			if not _avoids(first,_planned):
+				continue
+			var destination := _target_pos
+			if destination.distance_to(_planned)<60:
+				var normal := Vector2.RIGHT if door.vertical else Vector2.DOWN
+				destination = _planned+normal*(72 if (position-_planned).dot(normal)<0 else -72)
+			var last := NavigationServer2D.map_get_path(map,p,destination,true)
+			if not _avoids(last,_planned):
+				continue
+			var length := 0.0
+			for path in [first,last]:
+				for i in range(1,path.size()):
+					length += path[i].distance_to(path[i-1])
+			if length<best:
+				best = length
+				_via = p
+		break
+
 func _process_search(delta: float) -> void:
 	_state_timer -= delta
+	if _state_timer>0 and _guard.is_finite():
+		rotation = lerp_angle(rotation,position.angle_to_point(_planned),1-exp(-delta*10))
+		velocity = Vector2.ZERO
+		if position.distance_to(_guard)>16:
+			_target(_guard)
+			_move_along_nav(_stats.speed,delta,false)
+		return
+	if _via.is_finite():
+		if position.distance_to(_via)>22 and _state_timer>0:
+			_target(_via)
+			_move_along_nav(_stats.speed,delta)
+			return
+		_via = Vector2.INF
+		_target(_target_pos)
 	if _scan_time==0 and _state_timer>0 and global_position.distance_to(_target_pos)>24.0 and not _nav_agent.is_navigation_finished():
 		_move_along_nav(_stats.speed*(0.94 if state==State.SEARCH else 0.74),delta)
 		return
@@ -248,6 +335,7 @@ func _process_search(delta: float) -> void:
 	_scan_time += delta
 	rotation = _scan_angle+sin(_scan_time*TAU/3.0)*0.95
 	if _scan_time>=3.0:
+		_guard = Vector2.INF
 		state = State.PATROL
 
 func _target(p: Vector2) -> void:
@@ -309,6 +397,14 @@ func _process_attack(delta: float) -> void:
 		velocity = velocity.move_toward(Vector2.ZERO,950.0*delta)
 		return
 	var axis := diff.normalized()
+	if enemy_type=="dog":
+		if dist<=35 and _clear_contact(_player.global_position):
+			velocity = Vector2.ZERO
+			_player.take_damage(1,axis)
+		else:
+			_target(_player.global_position)
+			_move_along_nav(_stats.speed,delta,false)
+		return
 	var retreat := gun and dist<115 and _retreat_cooldown<=0
 	if retreat:
 		_retreat_cooldown = 0.95
@@ -317,6 +413,8 @@ func _process_attack(delta: float) -> void:
 		return
 	var blocked := not gun and not _clear_contact(_player.global_position)
 	var preferred := 210.0+get_index()%4*20 if gun else float(data.range)*0.85
+	if gun and _guard.is_finite() and _planned.distance_to(_player.position)<118:
+		preferred = 380
 	if (dist>preferred or blocked) and not (panicked and _state_timer>0):
 		var goal := _player.global_position
 		if not gun and dist>90 and dist<320:
@@ -388,7 +486,7 @@ func _on_safe_velocity(safe: Vector2) -> void:
 				col.shatter(safe.normalized())
 			elif state==State.PATROL:
 				_patrol_idx = (_patrol_idx+1)%patrol_points.size()
-		elif col.has_meta("door_root"):
+		elif enemy_type!="dog" and col.has_meta("door_root"):
 			var door = col.get_meta("door_root")
 			if not door._is_open:
 				door.kick_open(safe.normalized(),false)
@@ -453,7 +551,10 @@ func _check_for_bodies() -> void:
 			continue
 		if global_position.distance_squared_to(other.global_position)<240*240 and _has_line_of_sight_to(other.global_position):
 			_memory[other.get_instance_id()] = true
-			watch(other.global_position,2.5)
+			if other._fresh_body() and _world.alert_door(other.global_position):
+				investigate(other.global_position)
+			else:
+				watch(other.global_position,2.5)
 			return
 
 func hear_noise(noise_pos: Vector2,radius: float) -> void:
@@ -477,6 +578,7 @@ func investigate(noise_pos: Vector2) -> void:
 	_state_timer = 4.0
 	_alert("?",0.8)
 	_nav_agent.target_position = noise_pos
+	_plan_entry()
 
 func _isolated() -> bool:
 	for guard in get_tree().get_nodes_in_group("enemies"):
@@ -520,8 +622,16 @@ func _recover_gun(delta: float) -> bool:
 	_attack_cooldown = 0.28
 	return true
 
-func apply_knockdown(dir: Vector2,duration: float=3.2) -> void:
+func apply_knockdown(dir: Vector2,duration: float=3.2,source: String="door") -> void:
 	if sleeping or state==State.DEAD:
+		return
+	if enemy_type=="dog":
+		return
+	if enemy_type=="heavy" and source not in ["shotgun","mic_stand","bottle"]:
+		_warn = 0
+		_move_pending = false
+		_stagger = 0.35
+		velocity = Vector2.ZERO
 		return
 	armor = false
 	_move_pending = false
@@ -554,6 +664,11 @@ func take_hit(damage: int,dir: Vector2,lethal_melee: bool=false,source: String="
 		return false
 	_move_pending = false
 	_warn = 0
+	if enemy_type in ["heavy","dog"] and (damage<=0 or source=="fists"):
+		apply_knockdown(dir,0.35,"fists")
+		return false
+	if enemy_type=="heavy" and source!="shotgun":
+		damage = mini(1,damage)
 	if armor and state!=State.DOWNED:
 		armor = false
 		_world.spark(global_position,-dir,11)
@@ -583,7 +698,7 @@ func take_hit(damage: int,dir: Vector2,lethal_melee: bool=false,source: String="
 		_side = -1 if _side>0 else 1
 		_sidestep = 0.32
 		_target(_player.global_position+dir.orthogonal()*_side*72)
-	elif lethal_melee:
+	elif lethal_melee and enemy_type!="heavy":
 		apply_knockdown(dir,2.2)
 	else:
 		hear_noise(global_position-dir.normalized()*112,340)
@@ -620,6 +735,7 @@ func _die(dir: Vector2,sever:=false,impulse:=225.0) -> void:
 	if state==State.DEAD:
 		return
 	state = State.DEAD
+	_fell_at = Time.get_ticks_msec()
 	if not is_in_group("fallen_guards"):
 		add_to_group("fallen_guards")
 	_hp = 0
@@ -644,6 +760,9 @@ func _die(dir: Vector2,sever:=false,impulse:=225.0) -> void:
 
 func _draw() -> void:
 	if _stats.is_empty():
+		return
+	if enemy_type=="dog":
+		Ink.dog(self,_step,velocity.length()/315.0,state==State.DEAD)
 		return
 	var body: Color = _stats.body_color
 	var accent: Color = _stats.accent_color

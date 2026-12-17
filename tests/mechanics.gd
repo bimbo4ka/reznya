@@ -75,6 +75,7 @@ func begin() -> void:
 	await katana_pickup()
 	await crowd_and_posts()
 	await squad_behavior()
+	await tactical_roles()
 	await hidden_passages()
 	await stair_access()
 	await evidence_lock()
@@ -82,6 +83,46 @@ func begin() -> void:
 	await audio_drain()
 	print("PASS " if failures==0 else "FAIL ",checks," checks, R restart, shift, acceleration, projectiles, wound, doors, perception, ammo, props, glass, finishers, clue safety")
 	quit(int(failures!=0))
+
+func tactical_roles() -> void:
+	await reset()
+	var shooter = world._enemies[1]
+	var hunter = world._enemies[4]
+	var guard = world._enemies[2]
+	for unit in [shooter,hunter,guard]:
+		world._reserve(unit)
+	var entrance := Vector2(352,240)
+	guard.position = entrance+Vector2(40,0)
+	shooter.position = entrance+Vector2(262,0)
+	shooter.investigate(entrance)
+	check(shooter._guard.distance_to(entrance)>=200 and shooter._guard.distance_to(entrance)<=270,"gunner covers entrance")
+	hunter.position = Vector2(547,240)
+	hunter.investigate(entrance)
+	check(hunter._via.is_finite() and hunter._via!=entrance,"hunter bypasses occupied entrance")
+	await reset(1)
+	var dog = world._enemies[10]
+	var heavy = world._enemies[14]
+	world._reserve(dog)
+	world._reserve(heavy)
+	var dir := Vector2.RIGHT
+	check(dog.enemy_type=="dog" and dog._nav_agent.max_speed>=315,"dog sprint")
+	check(not dog.take_hit(0,dir,false,"fists") and dog._hp==1 and dog.state!=dog.State.DOWNED,"dog resists fists")
+	var door = world._doors[0]
+	var before: float = door._target_angle
+	door._on_body_entered(dog)
+	check(door._target_angle==before,"dog cannot trigger door")
+	check(dog.take_hit(1,dir,false,"pistol"),"dog falls to one bullet")
+	for source in ["door","pistol","fists"]:
+		heavy._warn = 0.3
+		heavy.apply_knockdown(dir,3.2,source)
+		check(heavy._warn==0 and heavy._stagger==0.35 and heavy.state!=heavy.State.DOWNED,"heavy resists "+source)
+	check(not heavy.take_hit(2,dir,false,"katana") and heavy._hp==1,"heavy resists first blade hit")
+	check(heavy.take_hit(1,dir,false,"pistol"),"heavy dies to second hit")
+	await reset(1)
+	heavy = world._enemies[14]
+	world._reserve(heavy)
+	heavy.apply_knockdown(dir,3.2,"bottle")
+	check(heavy.state==heavy.State.DOWNED,"heavy falls to thrown bottle")
 
 func camera_and_restart() -> void:
 	check(world.get_node("Field/Pixels").disable_3d and hero.get_world_2d()==world._nav_region.get_world_2d(),"same physics in pixels")

@@ -148,6 +148,7 @@ func _build_sfx() -> void:
 	_sfx_streams["throw"] = _make_whoosh(0.09, 600.0, 240.0)
 	if not _sfx_streams.has("empty"):
 		_sfx_streams["empty"] = _make_click()
+	_sfx_streams["bark"] = _bark()
 	_sfx_streams["alert"] = _make_tone(0.12, 740.0, 920.0, 0.35)
 	_sfx_streams["clue"] = _make_chime(0.32, [440.0, 554.37, 659.25])
 	if not _sfx_streams.has("player_death"):
@@ -289,6 +290,18 @@ func stop_music() -> void:
 	_room.wet = 0.0
 	_current_track = ""
 	_music_player.stop()
+
+func _bark() -> AudioStreamWAV:
+	var samples := PackedFloat32Array()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 315
+	var phase := 0.0
+	for i in range(int(SAMPLE_RATE*0.32)):
+		var t := float(i)/SAMPLE_RATE
+		phase += TAU*(94+170*exp(-16*t))/SAMPLE_RATE
+		var growl := sin(phase)+0.6*sin(phase*3)+0.34*sin(phase*5)+rng.randf_range(-0.4,0.4)
+		samples.append(clampf(growl,-1,1)*minf(1,t*150)*exp(-10*t)*0.85)
+	return _pack_wav(samples)
 
 func _pack_wav(samples: PackedFloat32Array, loop: bool = false) -> AudioStreamWAV:
 	var wav := AudioStreamWAV.new()

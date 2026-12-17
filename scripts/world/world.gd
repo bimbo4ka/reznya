@@ -251,11 +251,13 @@ func _spawn_cast() -> void:
 	if run.mix==3:
 		for offset in [1,2,0]:
 			for i in range(offset,outer,3):
-				if extra.size()<4 and not cast[i].get("armor",false):
+				if extra.size()<4 and cast[i].type not in ["dog","heavy"] and not cast[i].get("armor",false):
 					extra.append(i)
 	if run.mix!=0:
 		# Swap only outside the final group, keeping all positions in free space.
 		for i in range(2,outer-1,2):
+			if cast[i].type in ["dog","heavy"] or cast[i+1].type in ["dog","heavy"]:
+				continue
 			if randi()%2:
 				for key in ["type","weapon"]:
 					var tmp = cast[i][key]
@@ -281,7 +283,7 @@ func _spawn_cast() -> void:
 			e.sleeping = true
 			e.hide()
 			e.collision_layer = 0
-		e.armor = d.get("armor",false) or i in extra
+		e.armor = d.type not in ["dog","heavy"] and (d.get("armor",false) or i in extra)
 		if i==cast.size()-1:
 			e.promote(_level_data.boss_hp)
 			_boss = e
@@ -582,6 +584,18 @@ func dispatch_noise(pos: Vector2,radius: float) -> void:
 			watching += 1
 			if watching==3:
 				break
+
+# Pick the noisy threshold, not a random door in an adjacent room.
+func alert_door(at: Vector2):
+	var best := 118.0
+	var result
+	for door in _doors:
+		var center: Vector2 = door.get_frame_center()
+		var d := at.distance_to(center)
+		if d<best and not door.locked and _ray(at,center,1).is_empty():
+			result = door
+			best = d
+	return result
 
 func _studio_response(source: Vector2) -> void:
 	var wave := _enemies.slice(1,_total_enemies-int(_level_data.last_group))

@@ -77,7 +77,7 @@ func _on_body_entered(body: Node2D) -> void:
 	var dir := body.global_position.direction_to(get_center_global())
 	if body.is_in_group("player"):
 		kick_open(dir,true)
-	elif body.is_in_group("enemies") and not body.sleeping and body.state not in [body.State.DEAD,body.State.DOWNED]:
+	elif body.is_in_group("enemies") and body.enemy_type!="dog" and not body.sleeping and body.state not in [body.State.DEAD,body.State.DOWNED]:
 		kick_open(dir,false)
 
 func unlock() -> void:

@@ -491,9 +491,13 @@ func drive() -> void:
 		var cost: float = dist-(60 if e._warn>0 else 0)
 		if e._warn>0 and e.state==e.State.ATTACK and e._warn<0.19:
 			danger = e
+		if e.enemy_type=="dog" and dist<235:
+			cost -= 110
 		if sight>cost:
 			visible = e
 			sight = cost
+	var threat = visible if visible else nearest
+	var need_weapon: bool = hero.weapon_id=="fists" and threat!=null and threat.enemy_type in ["dog","heavy"]
 	for wp in get_nodes_in_group("pickups"):
 		if wp.is_queued_for_deletion() or wp.is_thrown or wp.position in blocked or not game.same_floor(wp.position):
 			continue
@@ -504,6 +508,9 @@ func drive() -> void:
 			if dist<priority:
 				goal_item = wp
 				priority = dist
+		elif need_weapon and wp.weapon_id in ["katana","mic_stand","mirror_shard","bottle"] and dist<armed:
+			gun_item = wp
+			armed = dist
 		elif wp.ammo>0 and wp.weapon_id in ["pistol","shotgun","smg"]:
 			var score: float = dist-float(mini(wp.ammo,15))*6.0
 			if score<armed:
@@ -511,7 +518,7 @@ func drive() -> void:
 				armed = score
 	# Don't walk to a pickup when the bot would refuse to interact with it.
 	# Otherwise a nearby stationary guard can leave the bot waiting forever.
-	var pickup_safe: bool = game._exit_active or not visible or sight>125
+	var pickup_safe: bool = need_weapon or game._exit_active or not visible or sight>125
 	if game._exit_active:
 		for obj in get_nodes_in_group("clues"):
 			if game.same_floor(obj.position) and not obj.collected and here.distance_to(obj.position)<priority:
@@ -523,7 +530,7 @@ func drive() -> void:
 			level_goal = game._exit_rect.get_center()
 	elif goal_item and (not nearest or priority<closest*0.62) and not visible:
 		level_goal = goal_item.position
-	elif gun_item and pickup_safe and (not gun or hero.ammo<=1) and (not visible or (armed<closest-56 and not gun)):
+	elif gun_item and pickup_safe and (not gun or hero.ammo<=1) and (need_weapon or not visible or (armed<closest-56 and not gun)):
 		level_goal = gun_item.position
 	elif nearest:
 		level_goal = nearest.position
@@ -536,6 +543,9 @@ func drive() -> void:
 			if not hero._interacting:
 				Input.action_press("interact")
 			return
+	# After a failed rush, try the lower entrance to the studio.
+	if state.run.chapter==1 and attempts%4>=2 and here.x<350 and level_goal.x>355 and here.y>365 and not visible:
+		level_goal = Vector2(410,560)
 	var intended := walk_to(level_goal)
 	var step := intended
 	var facing := intended
@@ -554,15 +564,18 @@ func drive() -> void:
 				facing = here.direction_to(future)
 			if ready and dist<gear.range:
 				action = "attack"
-			if dist<134 and visible.state!=visible.State.DOWNED:
+			if dist<(205 if visible.enemy_type=="dog" else 134) and visible.state!=visible.State.DOWNED:
 				step = -facing
 			elif dist<300:
 				step = Vector2.ZERO
 		elif gear.type=="gun":
 			action = "throw_weapon"
+		elif need_weapon:
+			if not gun_item:
+				step = -facing
 		elif ready and dist<gear.range+12:
 			action = "attack"
-		if not gun and dist>40 and direct(here,pos) and level_goal!=gun_item_position(gun_item):
+		if not need_weapon and not gun and dist>40 and direct(here,pos) and level_goal!=gun_item_position(gun_item):
 			step = facing
 		if dist>435 and gun:
 			Input.action_press("look_ahead")
@@ -609,6 +622,19 @@ func drive() -> void:
 		step = intended.rotated(1.4*deviation)
 		if age%93==0:
 			deviation *= -1.0
+	if attempts>=2:
+		var soonest := 0.24
+		for shot in game._bullets:
+			if shot.hero:
+				continue
+			var offset: Vector2 = here-shot.pos
+			var ahead: float = offset.dot(shot.dir)
+			var side: Vector2 = shot.dir.orthogonal()
+			if ahead>0 and ahead<minf(shot.remaining,shot.speed*soonest) and absf(offset.dot(side))<20:
+				soonest = ahead/shot.speed
+				if offset.dot(side)<0:
+					side = -side
+				step = side if direct(here,here+side*35) else -side
 	move(step)
 	aim(facing,aim_distance)
 	if action:
