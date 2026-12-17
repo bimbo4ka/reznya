@@ -732,10 +732,12 @@ func _sister_room() -> void:
 		_ellipse(Rect2(-3,-8,6,12),Color("AB7F88"))
 		draw_line(Vector2(-4,-6),Vector2(4,2),CREAM,2)
 		draw_line(Vector2(4,-6),Vector2(-4,2),CREAM,2)
-	draw_set_transform(Vector2(226,-166))
-	for side in [-1,1]:
-		_draw_poly([Vector2(184,482),Vector2(184+side*10,477),Vector2(184+side*9,486)],Color("FA85AC"))
-	draw_polyline(PackedVector2Array([Vector2(184,482),Vector2(180,490),Vector2(171,492)]),Color("F58DB6"),2)
+	draw_set_transform(Vector2(410,316),-0.18)
+	draw_rect(Rect2(-8,-6,16,12),Color("282131"))
+	draw_rect(Rect2(-7,-5,14,10),CREAM)
+	draw_rect(Rect2(-6,-4,5,7),Color("90617C"))
+	for row in [-3,0,3]:
+		draw_line(Vector2(0,row),Vector2(5,row),Color("534153"))
 	draw_set_transform(Vector2.ZERO)
 	_furniture(MEMORIAL,Color("625260"),Color("BE9991"))
 	draw_set_transform(Vector2(224,-164))

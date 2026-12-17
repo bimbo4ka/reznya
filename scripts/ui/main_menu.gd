@@ -363,7 +363,7 @@ func _flat() -> void:
 
 func _home_prompt() -> String:
 	if _in_sister_room:
-		return "Комната сестры. Здесь всё как в тот день, когда она ушла на последнюю репетицию."
+		return "Комната Юны. Она так и не забрала со стола кассету с репетицией дуэта."
 	if _apartment_zone!="":
 		return "["+GameState.prefs.label("interact")+"] "+_zone_label(_apartment_zone)+_zone_detail(_apartment_zone)
 	if run.lost_wager:
@@ -474,7 +474,7 @@ func _bonus() -> void:
 	text("АРХИВ     /     12 ИЗ 12",70,60,17,PAPER)
 	text("Поле на обороте",97,540,24,PAPER)
 	text("Все листы на месте. На обороте последнего — слова, выведенные её почерком.",97,576,16,ASH)
-	para("«Если однажды у нас появится своя студия, пусть у неё будут большие окна. И первый урок бесплатный. Совсем бесплатный, слышишь?»",97,622,803,19,PAPER)
+	para("«Рин, я слышала, как ты подпевала из зала. В воскресенье студия наша. Майя уже согласилась. На этот раз запишемся втроём».",97,622,803,19,PAPER)
 	button("back_diary","К ТЕТРАДИ",940,611,239,45,true)
 
 func _closet() -> void:
@@ -533,24 +533,25 @@ func _personal_messages() -> Array:
 	if destination<=2:
 		lines.append(["ЛИЗА    /    16:42","Рин, тебя уже неделю нет на парах, декан спрашивал. Отпишись, пожалуйста."])
 	lines.append(["ПСИХИАТР    /    17:30","Выписал мягкое успокоительное, курьер привезёт вечером. Постарайся поспать."])
-	lines.append(["ДОСТАВКА    /    21:57","Пакет оставлен у двери. Отправитель: [СКРЫТО]."])
+	lines.append(["ДОСТАВКА    /    21:57","Пакет оставлен у двери. Получатель — Рин. Аптечный заказ."])
 	if destination>=3:
 		lines.append(["ПСИХИАТР    /    00:31","Рин, кто-то переоформил твой рецепт и отменил визит! Перезвони мне, эти капсулы нельзя пить!"])
 	return lines
 
 func _curator_messages() -> Array:
 	var lines := [
-		["04     22:04","Вход в Pink Step с торца. Забери бумаги у менеджера. Не задерживайся."],
-		["ВЫ    22:06","Зачем тебе её бумаги?"],
+		["04     22:04","Зайди в Pink Step со двора. У менеджера лист выездов. Найди имя Юны."],
+		["ВЫ    22:06","Она должна была заехать ко мне. Куда её отправили?"],
 	]
 	if run.chapter>1:
-		lines = [["04   /   "+Campaign.title(run.chapter),Campaign.BRIEF[run.chapter-1]],["ВЫ","Откуда ты всё это знаешь?" if run.chapter<=3 else "Покажи мне, что ещё ты скрываешь."]]
+		var replies := ["", "Кто заказал дуэт?", "Ты видел эти контракты?", "Ты знал, что он с ними сделал?", "Откуда ты знаешь про запись?", "Кто ты?"]
+		lines = [["04   /   "+Campaign.title(run.chapter),Campaign.BRIEF[run.chapter-1]],["ВЫ",replies[run.chapter-1]]]
 		if run.completed(run.chapter):
 			lines.append(["04    /    ПОСЛЕ ВЫЛАЗКИ",Campaign.BRIEF[run.chapter] if run.chapter<Campaign.COUNT else "Сообщение не доставлено. Абонент недоступен."])
 	elif run.completed(1):
 		lines.append(["04    23:17","Удали копию. В Afterglow тебя уже ждут. У входа патруль." if run.recording else "В Afterglow тебя уже ждут. Охрана патрулирует зал."])
 	if run.saved_demo:
-		lines.append(["ЧЕРНОВИК СЕСТРЫ","Три дубля на разных кассетах. Спрятала их отдельно. Если пропаду, собери песню."])
+		lines.append(["ЧЕРНОВИК СЕСТРЫ","Майя, я собрала три дубля. Послушай в наушниках. В конце слышно, как Рин подпевает."])
 	return lines
 
 func _messages() -> void:
@@ -665,7 +666,7 @@ func _chapters() -> void:
 		text(("%s   %05d"%[run.ranks[i],run.records[i]]) if run.records[i] else "—",331,183,21,accent,1,PIXEL)
 		draw_set_transform(Vector2.ZERO)
 	var pick := selected if selected else run.chapter
-	para(Campaign.BRIEF[pick-1],81,594,748,19,PAPER)
+	para(Campaign.TARGETS[pick-1]+"   /   "+Campaign.BRIEF[pick-1],81,594,748,19,PAPER)
 	var time_ms: int = run.best_times[pick-1]
 	var time_label := ("       /       Рекорд времени   "+clock(time_ms*0.001)+".%02d"%((time_ms%1000)/10)) if time_ms else ""
 	text(("1–6    Взять кассету" if chapter_from=="home" else "1–6    Начать главу")+"      /      Пройдено %d из 6"%num_done+time_label,81,672,17,MUTED)

@@ -157,7 +157,7 @@ const ENEMY_TYPES := {
 		"accent_color": Color("F59E0B")
 	},
 	"sponsor": {
-		"label": "Патрон", "hp": 1, "speed": 148.0, "patrol_speed": 62.0,
+		"label": "Спонсор", "hp": 1, "speed": 148.0, "patrol_speed": 62.0,
 		"sight_range": 360.0, "sight_fov": 100.0, "reaction_time": 0.51,
 		"weapon": "pistol", "body_color": Color("9A5750"), "accent_color": Color("FFCF78")
 	}

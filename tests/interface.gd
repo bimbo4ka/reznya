@@ -401,6 +401,7 @@ func club_replay() -> void:
 	await press(KEY_F2)
 	await press(KEY_SPACE)
 	check(club.line==1 and club._ember>0.6,"cigarette reacts to next line")
+	await shot("club-kitchen")
 	await click("next")
 	check(club.line==2,"mouse next line")
 	await shot("club-velvet")
@@ -602,6 +603,7 @@ func start() -> void:
 	await press(KEY_ESCAPE)
 	for n in range(1,7):
 		await press(KEY_RIGHT)
+		await shot("journal-%d"%n)
 		await click("replay_film")
 		check(state.replay and current_scene.name=="CutsceneScreen","replay chapter "+str(n))
 		var size: int = current_scene.frames.size()

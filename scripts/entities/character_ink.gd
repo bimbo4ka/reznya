@@ -250,11 +250,10 @@ static func fallen(c: Node2D,jacket: Color,severed: bool,hero:=false,down:=false
 		c.draw_circle(Vector2(-10,-6),4,Color("A81424"))
 
 static func sister_memory(c: Node2D,at: Vector2,angle: float,fade: float,remaining: float) -> void:
-	# The peach bob, gold star and long ribbon echo the soundcheck portrait.
+	# The peach bob and gold star echo the soundcheck portrait.
 	var wave := sin(remaining*4.2)
 	var glow := Color(MINT,fade*0.68)
 	var satin := Color("F9DCD7",fade*0.65)
-	var ribbon := Color("FF4688",fade*0.9)
 	c.draw_set_transform(at+Vector2.UP*wave*2.0,angle)
 	for i in 3:
 		c.draw_circle(Vector2.ZERO,24+i*7,Color(MINT,0.038*fade))
@@ -272,8 +271,6 @@ static func sister_memory(c: Node2D,at: Vector2,angle: float,fade: float,remaini
 	c.draw_circle(Vector2(-2,0),11,Color("E66C79",fade*0.72))
 	c.draw_arc(Vector2(-1,0),11.5,0.5,5.9,15,Color("FFB187",fade*0.88),3.0)
 	c.draw_line(Vector2(-8,-5),Vector2(-3,6),Color("FFC393",fade*0.59),2)
-	c.draw_polyline(PackedVector2Array([Vector2(-8,8),Vector2(-20,17),Vector2(-32,14+4*wave)]),ribbon,3)
-	c.draw_line(Vector2(-9,8),Vector2(-26,5+wave*4),ribbon,3)
 	var star := PackedVector2Array()
 	for i in 10:
 		star.append(Vector2(4,-10)+Vector2.UP.rotated(i*TAU/10)*(6.0 if i%2==0 else 2.8))

@@ -257,7 +257,7 @@ func _rehearsal() -> void:
 			_box(352+i*10,193,3,2,RED if i%5==1 else GREY)
 
 func _singer() -> void:
-	# A backlit profile, one hand on the mic. The ribbon survives in colour.
+	# A backlit profile, one hand on the mic.
 	var shade := Color("17161C")
 	var rim := Color("D3CAC3")
 	# Low ponytail and the knot behind her neck.
@@ -311,7 +311,7 @@ func _singer() -> void:
 		_edge(246+i*3,107-i,250+i*3,115-i,CUT)
 	_edge(243,118,262,105,CUT,4)
 	_edge(244,118,261,106,STEEL)
-	# Forearm, palm, bent finger joints and red satin around the wrist.
+	# Forearm, palm and bent finger joints.
 	_path([158,166,180,169,192,202,210,188,239,153,249,139,252,131,
 		258,124,265,121,272,124,278,132,278,137,275,141,270,142,265,147,
 		253,153,236,187,223,211,201,234,184,237,164,221,147,180],NIGHT)
@@ -320,12 +320,6 @@ func _singer() -> void:
 	_path([197,225,225,199,247,161,239,180,227,207,206,229],GREY)
 	for i in 3:
 		_edge(264+i*3,127+i*4,273+i*2,126+i*4,GREY,1.4)
-	_path([234,153,240,144,255,155,251,164],RED)
-	_path([247,158,268,168,300,163,324,169,301,167,273,175,259,171],Color("AA1823"))
-	_path([250,155,268,156,284,168,303,185,323,183,309,191,299,188,273,166,255,163],RED)
-	_edge(240,146,252,154,Color("F67C76"),2)
-	_path([140,90,119,78,116,95,135,100,124,115,141,112,146,95],Color("92212B"))
-	_edge(142,93,135,109,RED,4)
 
 func _room() -> void:
 	var dawn := place=="dawn"

@@ -13,6 +13,14 @@ func check(ok: bool,what: String) -> void:
 		print("FAIL ",what)
 
 func verify() -> void:
+	var expected_ids := [
+		["pink_contract","pink_notebook"], ["afterglow_log","afterglow_warning"],
+		["starlight_writeoff","starlight_sheet"], ["aurelia_coat","aurelia_bid"],
+		["prism_take","prism_log"], ["crown_packet","crown_order"]
+	]
+	for i in expected_ids.size():
+		var clues := Campaign.notes(i+1)
+		check(clues.map(func(page): return page.id)==expected_ids[i],"saved clue order for chapter %d"%(i+1))
 	path = "user://migration_%d_%d.cfg"%[OS.get_process_id(),Time.get_ticks_usec()]
 	var old := ConfigFile.new()
 	old.set_value("pink","wallet",11030)

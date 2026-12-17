@@ -1,5 +1,6 @@
 extends Node2D
 
+const Campaign := preload("res://scripts/pink_step/campaign.gd")
 const PLAYER_SCENE := preload("res://scenes/entities/player.tscn")
 const ENEMY_SCENE := preload("res://scenes/entities/enemy.tscn")
 const WEAPON_SCENE := preload("res://scenes/entities/weapon_pickup.tscn")
@@ -736,7 +737,7 @@ func _check_access() -> void:
 	for e in _enemies:
 		if e.sleeping:
 			_reserve(e)
-	_hud.show_curator_toast(["Кабинет менеджера открыт","VIP-зал открыт","Кабинет директора открыт","Патрон ждёт в приёмной","Мастеринг открыт","Кабинет владельца открыт"][run.chapter-1],2.4)
+	_hud.show_curator_toast(Campaign.OPENING[run.chapter-1],2.4)
 
 func use_objective(item: Node2D) -> void:
 	if item.is_queued_for_deletion():
