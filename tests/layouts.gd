@@ -19,6 +19,13 @@ func verify(s: Dictionary) -> void:
 	if stashes!=int(s.index>0) or (s.index>0 and shortcuts.size() not in [1,2]) or (s.index==0 and shortcuts):
 		print("FAIL ",s.code," unexpected stash or shortcut count")
 		issues += 1
+	if s.index==0:
+		var areas := {}
+		for room in s.rooms:
+			areas[room[1]] = room[0].get_area()
+		if areas["ПАРКЕТ"] < 2*areas["РЕСЕПШН"] or areas["ПАРКЕТ"] != areas.values().max():
+			print("FAIL Pink Step studio must dominate the floor plan")
+			issues += 1
 	verify_gates(s)
 	var blocks: Array = s.walls.duplicate()
 	for prop in s.props:

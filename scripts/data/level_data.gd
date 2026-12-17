@@ -229,7 +229,7 @@ static func _partitions(s: Dictionary) -> void:
 	match s.index:
 		0:
 			# The desk sees the entrance. Cut through the lockers or the small studio.
-			_v(s,352,24,764,[[200,280,"door"],[520,600,"door"]])
+			_v(s,352,24,764,[[200,280,"door"],[346,434,""],[520,600,"door"]])
 			_h(s,776,0,1200,[[120,200,"door"]])
 			_v(s,852,24,400,[[226,310,"door"],[323,387,""]])
 			_v(s,852,400,764,[[544,624,"gate"]])
@@ -237,7 +237,7 @@ static func _partitions(s: Dictionary) -> void:
 			_h(s,292,24,340,[[102,202,""],[242,324,"door"]])
 			_h(s,492,364,840,[[409,499,"door"],[584,684,""],[723,820,"glass"]])
 			_v(s,576,504,764,[[623,715,"door"]])
-			_h(s,204,364,840,[[420,521,""],[575,696,"glass"],[724,814,"door"]])
+			_h(s,492,24,340,[[61,192,"glass"],[232,322,""]])
 			_h(s,272,864,1176,[[864,970,""],[1020,1110,"door"]])
 		1:
 			# Split-level club. The bar feeds the north suite, the green room the south.
@@ -272,8 +272,8 @@ static func _stage_life(s: Dictionary) -> void:
 	var duties: Array
 	match s.index:
 		0: # Backstage passage behind the dressing mirrors.
-			fittings = [["КОФЕ",1120,336,38,52],["КАШПО",281,464,42,45]]
-			duties = [[0,"papers",194,430,-90],[14,"papers",1022,648,90]]
+			fittings = [["КОФЕ",1120,336,38,52],["КАШПО",51,312,40,39],["VIP-ДИВАН",36,364,42,104]]
+			duties = [[0,"papers",175,539,90],[14,"papers",1022,648,90]]
 		1: # Coat check queue and staff lane.
 			fittings = [["КАШПО",40,433,46,46],["КАШПО",1260,125,52,65],["VIP-ДИВАН",1290,489,34,152],["КОФЕ",147,221,38,56]]
 			duties = [[0,"drink",194,312,-129],[2,"phone",242,167,0],[4,"phone",836,380,55],[6,"drink",596,124,90],[8,"drink",551,460,-72],[9,"mix",615,744,-90],[12,"drink",1227,308,90],[14,"phone",1204,686,90]]
@@ -337,12 +337,12 @@ static func _build_level_01() -> Dictionary:
 		"safe": Rect2(64,788,192,128), "last_group": 3, "boss_hp": 2,
 		"reserve_posts": [Vector2(636,170),Vector2(800,157),Vector2(667,615),Vector2(792,635),Vector2(1140,300),Vector2(890,150),Vector2(1050,345)],
 		"rooms": [[Rect2(64,788,192,128),"ТАМБУР",0],
-			[Rect2(24,304,316,460),"РЕСЕПШН",1],[Rect2(364,216,476,264),"ПАРКЕТ",2],
+			[Rect2(24,504,316,260),"РЕСЕПШН",1],[Rect2(364,24,476,456),"ПАРКЕТ",2],
 			[Rect2(864,24,312,236),"ГРИМЁРКА",3],[Rect2(864,424,312,340),"КАБИНЕТ",1],
-			[Rect2(24,24,316,256),"РАЗДЕВАЛКА",5],[Rect2(364,24,476,168),"ЗЕРКАЛА",2],
+			[Rect2(24,24,316,256),"РАЗДЕВАЛКА",5],[Rect2(24,304,316,176),"ОЖИДАНИЕ",3],
 			[Rect2(364,504,200,260),"ЗВУК",1],[Rect2(588,504,252,260),"МАЛЫЙ ЗАЛ",2],
 			[Rect2(864,284,312,116),"",0]],
-		"panels": [Vector2(85,327),Vector2(775,137)],
+		"panels": [Vector2(154,388),Vector2(775,137)],
 		"tapes": [Vector2(67,164),Vector2(682,563),Vector2(1100,478)],
 		"walls": [Rect2(0,0,1200,24),Rect2(0,24,24,740),Rect2(1176,24,24,740),
 			Rect2(40,788,24,128),Rect2(256,788,24,128),Rect2(40,916,240,24)],
@@ -350,13 +350,13 @@ static func _build_level_01() -> Dictionary:
 		"props": [
 			{"rect":Rect2(42,64,134,40),"label":"ШКАФЧИКИ"},
 			{"rect":Rect2(51,533,40,60),"label":"КОФЕ"},
-			{"rect":Rect2(38,350,40,137),"label":"ЛАВКА"},
+			{"rect":Rect2(43,212,105,35),"label":"ЛАВКА"},
 			{"rect":Rect2(282,40,35,108),"label":"ШКАФЧИКИ"},
 			{"rect":Rect2(409,597,43,103),"label":"КОЛОНКИ"},
-			{"rect":Rect2(720,300,66,53),"label":"ПУЛЬТ"},
+			{"rect":Rect2(477,709,72,40),"label":"ПУЛЬТ"},
 			{"rect":Rect2(895,335,96,40),"label":"ЛАВКА"},
 			{"rect":Rect2(1112,476,38,86),"label":"СЕЙФ"},
-			{"rect": Rect2(102, 361, 160, 36), "label": "РЕСЕПШН", "color": Color("F4A6C1")},
+			{"rect": Rect2(108, 575, 129, 36), "label": "РЕСЕПШН", "color": Color("F4A6C1")},
 			{"rect": Rect2(400, 40, 380, 16), "label": "ЗЕРКАЛО", "color": Color("7CE8D5")},
 			{"rect": Rect2(960, 60, 170, 36), "label": "ГРИМЁРКА", "color": Color("F4A6C1")},
 			{"rect": Rect2(990, 680, 140, 48), "label": "СТОЛ", "color": Color("8A5A70")}
@@ -370,7 +370,7 @@ static func _build_level_01() -> Dictionary:
 		],
 		"note_pos": [Vector2(1060, 640),Vector2(1050, 130)],
 		"enemies": [
-			_post("bouncer","mic_stand",194,434,160,745),
+			_post("bouncer","mic_stand",175,539,160,745),
 			_post("bouncer","bottle",667,92,452,310),
 			_post("bouncer","mic_stand",805,133,501,380),
 			_post("bouncer","mic_stand",618,351,413,360),

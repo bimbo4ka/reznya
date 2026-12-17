@@ -263,7 +263,7 @@ func _name(s: String,p: Vector2,n: int,col: Color,font:=FONT) -> void:
 func _brand() -> void:
 	match chapter:
 		1:
-			var center := Vector2(600,350)
+			var center := Vector2(602,264)
 			draw_set_transform(center,-0.102)
 			for d in [98,104]:
 				draw_arc(Vector2.ZERO,d,0.32,PI-0.32,48,Color(ROSE,0.39),2.4)
@@ -272,9 +272,9 @@ func _brand() -> void:
 			_name("STEP",Vector2(24,24),55,Color("8FFAE57E"))
 			_star(Vector2(68,-32),13,Color("FFD0D79E"))
 			draw_set_transform(Vector2.ZERO)
-			for y in [268,428]:
+			for y in [132,226,320,414]:
 				for x in [416,532,650,763]:
-					if x==416 and y==643:
+					if x in [532,650] and y in [226,320]:
 						continue
 					draw_line(Vector2(x-8,y),Vector2(x+8,y),Color(MINT,0.41),2.1)
 					draw_line(Vector2(x,y-8),Vector2(x,y+8),Color(MINT,0.41),2.1)
@@ -351,7 +351,7 @@ func _scatter() -> void:
 	for room in data.rooms:
 		if room[1] in ["","ЗИМНИЙ САД"]:
 			continue
-		if chapter==1 and room[1] in ["ТАМБУР","РЕСЕПШН"]:
+		if chapter==1 and room[1] in ["ТАМБУР","РЕСЕПШН","ПАРКЕТ","ОЖИДАНИЕ"]:
 			continue
 		var r: Rect2 = room[0]
 		for n in 3:
