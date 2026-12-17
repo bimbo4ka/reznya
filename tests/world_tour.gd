@@ -56,10 +56,27 @@ func start() -> void:
 		for e in game._enemies:
 			e.set_physics_process(false)
 		player.set_physics_process(false)
+		# Capture the complete layout without changing the gameplay camera.
+		var camera: Camera2D = player._camera
+		var zoom := camera.zoom
+		var origin := player.position
+		var bounds: Vector2 = game._level_data.bounds
+		camera.zoom = Vector2.ONE*minf(1200/bounds.x,660/bounds.y)
+		player.position = bounds/2
+		camera.offset = Vector2.ZERO
+		camera.reset_smoothing()
+		camera.force_update_scroll()
+		game._hud.hide()
+		player.hide()
+		await shot(str(n)+"plan")
+		game._hud.show()
+		player.show()
+		player.position = origin
+		camera.zoom = zoom
 		game.begin_combat()
-		var places := [[Vector2(574,346),Vector2(1022,517)],[Vector2(540,425),Vector2(1100,360)],[Vector2(741,472),Vector2(1100,295)],[Vector2(812,699),Vector2(238,706)],[Vector2(760,591),Vector2(420,582)],[Vector2(848,552),Vector2(909,1024)]]
+		var places := [[Vector2(534,353),Vector2(1022,517)],[Vector2(524,404),Vector2(1100,360)],[Vector2(741,505),Vector2(1100,295)],[Vector2(790,712),Vector2(238,706)],[Vector2(760,591),Vector2(420,582)],[Vector2(810,575),Vector2(909,1024)]]
 		if n==4:
-			places[3].append(Vector2(1480,735))
+			places[3].append(Vector2(1312,735))
 		for j in places[n-1].size():
 			player.global_position = places[n-1][j]
 			player._camera.offset = Vector2.ZERO

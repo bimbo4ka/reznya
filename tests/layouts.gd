@@ -19,37 +19,29 @@ func verify(s: Dictionary) -> void:
 	if stashes!=int(s.index>0) or (s.index>0 and shortcuts.size() not in [1,2]) or (s.index==0 and shortcuts):
 		print("FAIL ",s.code," unexpected stash or shortcut count")
 		issues += 1
-	if s.index>0:
-		verify_gates(s)
+	verify_gates(s)
 	var blocks: Array = s.walls.duplicate()
 	for prop in s.props:
+		for solid in blocks:
+			if prop.rect.intersects(solid):
+				print("FAIL ",s.code," overlapping ",prop.label," ",prop.rect," and ",solid)
+				issues += 1
 		blocks.append(prop.rect)
 	blocks.append_array(s.glass_walls)
 	blocks.append_array(shortcuts)
 	for door in s.doors:
 		var dim := Vector2(12,door.length) if door.vertical else Vector2(door.length,12)
 		blocks.append(Rect2(door.pos-Vector2(6,0) if door.vertical else door.pos-Vector2(0,6),dim))
-	# Check the entire corridor and the aligned approaches, even on routes
-	# that only use one of the doors.
-	var hall: Rect2 = s.gallery
-	for block in blocks:
-		if hall.intersects(block):
-			print("FAIL ",s.code," blocked corridor ",block)
-			issues += 1
-	var portals := 0
+	# Any door can now be an approach. Check both landings on either axis.
 	for door in s.doors:
-		if not door.vertical or absf(door.pos.x-hall.get_center().x) != hall.size.x/2+12:
-			continue
-		portals += 1
-		var x := hall.end.x if door.pos.x < hall.position.x else hall.position.x-24
-		var passage := Rect2(x,door.pos.y,24,door.length)
-		for block in blocks:
-			if passage.intersects(block):
-				print("FAIL ",s.code," obstructed threshold ",passage)
-				issues += 1
-	if portals < 2:
-		print("FAIL ",s.code," missing corridor entrances")
-		issues += 1
+		var axis := Vector2.DOWN if door.vertical else Vector2.RIGHT
+		var center: Vector2 = door.pos+axis*door.length*0.5
+		for side in [-1,1]:
+			var landing := center+axis.orthogonal()*float(side)*55
+			for block: Rect2 in blocks:
+				if block.grow(16).has_point(landing):
+					print("FAIL ",s.code," blocked door approach ",landing," by ",block)
+					issues += 1
 	var points := [[s.player_spawn,14,"spawn"]]
 	if (s.index<2 and s.memories) or (s.index>=2 and s.memories.size() not in [1,2]):
 		print("FAIL ",s.code," unexpected memory count")
@@ -106,6 +98,12 @@ func verify_gates(s: Dictionary) -> void:
 	if grid.is_point_solid(start) or grid.is_point_solid(boss) or not grid.get_id_path(start,boss).is_empty():
 		print("FAIL ",s.code," boss reachable before unlock or invalid start/goal")
 		issues += 1
+	# All guards outside the final group must be reachable before the gates open.
+	for unit in s.enemies.slice(0,s.enemies.size()-s.last_group):
+		var post := Vector2i((unit.pos/STEP).round())
+		if grid.get_id_path(start,post).is_empty():
+			print("FAIL ",s.code," guard behind gate ",unit.pos)
+			issues += 1
 	for panel in s.shortcuts:
 		var cell := Vector2i((panel.get_center()/STEP).round())
 		if grid.get_id_path(start,cell).is_empty():

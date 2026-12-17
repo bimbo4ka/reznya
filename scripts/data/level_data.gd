@@ -186,10 +186,11 @@ static func get_levels() -> Array:
 			s.clues[k].is_stash = i>0 and k==(1 if i==1 else 0)
 		s.erase("note_pos")
 		s.civilians = []
-		# Dim corners in the original floor plans, before the gallery is inserted.
+		s.courts = []
+		# Dim corners in the original floor plans, away from permanent posts.
 		s.memories = [
 			[],[],[Vector2(924,558),Vector2(410,364)],
-			[Vector2(1484,929),Vector2(1110,494)],
+			[Vector2(1310,937),Vector2(1110,494)],
 			[Vector2(1324,1106),Vector2(570,465)],
 			[Vector2(498,1210),Vector2(1247,771)]
 		][i]
@@ -197,33 +198,89 @@ static func get_levels() -> Array:
 			s.civilians.append({"pos":Vector2(pair[0],pair[1]),"refuge":Vector2(pair[2],pair[3])})
 		s.weapons.append({"id":"katana","pos":s.player_spawn+(Vector2(65,20) if i==0 else Vector2(88,40))})
 		_stage_life(s)
-		_insert_gallery(s, [852,952,1032,444,948,444][i], i != 4)
+		if i<3:
+			_partitions(s)
+		_light_wells(s)
 	return stages
 
-# Local coordinates before gallery expansion. Each lane is open at both ends.
+# Non-walkable light wells cut sightlines. Use one solid footprint so
+# pathfinding and projectiles never treat the roof as a room.
+static func _light_wells(s: Dictionary) -> void:
+	var footprints := [
+		[Rect2(24,606,82,158)],
+		[Rect2(964,271,135,118)],
+		[Rect2(24,580,164,188)],
+		[Rect2(1164,932,102,125)],
+		[Rect2(24,369,68,140),Rect2(989,24,144,99)],
+		[Rect2(1320,24,116,124),Rect2(146,516,110,94)]
+	]
+	for footprint: Rect2 in footprints[s.index]:
+		s.courts.append(footprint)
+		s.walls.append(footprint)
+
+# Wall centre lines, in pixels. Gaps without a door are open arches.
+static func _v(s: Dictionary,x: int,top: int,bottom: int,gaps: Array) -> void:
+	Night.cut(s,true,Vector2(x,0),top,bottom,gaps)
+
+static func _h(s: Dictionary,y: int,left: int,right: int,gaps: Array) -> void:
+	Night.cut(s,false,Vector2(0,y),left,right,gaps)
+
+static func _partitions(s: Dictionary) -> void:
+	match s.index:
+		0:
+			# The desk sees the entrance. Cut through the lockers or the small studio.
+			_v(s,352,24,764,[[200,280,"door"],[520,600,"door"]])
+			_h(s,776,0,1200,[[120,200,"door"]])
+			_v(s,852,24,400,[[226,310,"door"],[323,387,""]])
+			_v(s,852,400,764,[[544,624,"gate"]])
+			_h(s,412,864,1176,[[1004,1084,"gate"]])
+			_h(s,292,24,340,[[102,202,""],[242,324,"door"]])
+			_h(s,492,364,840,[[409,499,"door"],[584,684,""],[723,820,"glass"]])
+			_v(s,576,504,764,[[623,715,"door"]])
+			_h(s,204,364,840,[[420,521,""],[575,696,"glass"],[724,814,"door"]])
+			_h(s,272,864,1176,[[864,970,""],[1020,1110,"door"]])
+		1:
+			# Split-level club. The bar feeds the north suite, the green room the south.
+			_h(s,512,24,320,[[144,224,"door"]])
+			_v(s,332,24,836,[[94,184,"door"],[324,388,"shortcut"],[634,714,"door"]])
+			_v(s,952,24,836,[[105,195,"gate"],[632,722,"gate"]])
+			_h(s,442,964,1336,[[1096,1186,"door"],[1210,1302,""]])
+			_h(s,222,344,940,[[393,483,""],[545,689,"glass"],[770,858,"door"]])
+			_h(s,602,344,940,[[423,518,"door"],[732,826,""]])
+			_v(s,696,234,590,[[253,343,"door"],[412,508,"glass"]])
+			_v(s,507,614,836,[[680,770,""]])
+			_h(s,344,708,940,[[777,880,""]])
+			_v(s,1161,24,133,[])
+			_h(s,203,24,320,[[60,145,""],[184,272,"door"]])
+		2:
+			# Three entrances around a central records core with offset cross passages.
+			_v(s,352,24,876,[[164,244,"door"],[420,500,""],[660,740,"door"]])
+			_h(s,312,364,1020,[[419,505,"door"],[704,784,"shortcut"],[855,948,""]])
+			_h(s,612,364,1020,[[524,604,""],[755,839,"door"]])
+			_v(s,1032,24,876,[[194,274,"gate"],[614,694,"gate"]])
+			_h(s,462,1044,1416,[[1194,1274,"door"],[1305,1392,""]])
+			_h(s,321,24,340,[[75,174,""]])
+			_h(s,568,24,340,[[194,286,""]])
+			_v(s,634,24,300,[[57,156,"glass"],[175,267,""]])
+			_v(s,682,624,876,[[656,729,"glass"],[765,853,"door"]])
+			_v(s,532,324,600,[[363,452,""],[490,574,"door"]])
+			_v(s,861,324,600,[[373,461,"door"],[490,575,""]])
+			_h(s,326,1044,1416,[[1080,1170,""],[1260,1360,"glass"]])
+
 static func _stage_life(s: Dictionary) -> void:
-	var lane: Rect2
 	var fittings: Array
 	var duties: Array
 	match s.index:
 		0: # Backstage passage behind the dressing mirrors.
-			lane = Rect2(864,214,312,110)
-			s.walls.append(Rect2(957,190,126,24))
-			fittings = [["КОФЕ",1120,336,38,52],["КАШПО",40,696,50,48],["КАШПО",281,464,42,45]]
+			fittings = [["КОФЕ",1120,336,38,52],["КАШПО",281,464,42,45]]
 			duties = [[0,"papers",194,430,-90],[14,"papers",1022,648,90]]
 		1: # Coat check queue and staff lane.
-			lane = Rect2(24,166,90,246)
-			s.walls.append(Rect2(114,214,24,164))
 			fittings = [["КАШПО",40,433,46,46],["КАШПО",1260,125,52,65],["VIP-ДИВАН",1290,489,34,152],["КОФЕ",147,221,38,56]]
-			duties = [[0,"drink",194,312,-129],[2,"phone",242,187,0],[4,"phone",836,380,55],[6,"drink",596,124,90],[8,"drink",551,460,-72],[9,"mix",615,744,-90],[12,"drink",1227,308,90],[14,"phone",1204,686,90]]
+			duties = [[0,"drink",194,312,-129],[2,"phone",242,167,0],[4,"phone",836,380,55],[6,"drink",596,124,90],[8,"drink",551,460,-72],[9,"mix",615,744,-90],[12,"drink",1227,308,90],[14,"phone",1204,686,90]]
 		2: # Service aisle behind the security station.
-			lane = Rect2(24,163,105,587)
-			s.walls.append_array([Rect2(129,201,24,124),Rect2(129,531,24,184)])
-			fittings = [["КАШПО",256,52,56,95],["КАШПО",1056,361,65,57],["СЕРВЕР",155,210,42,104],["КОФЕ",1351,500,40,49]]
+			fittings = [["КАШПО",256,52,56,95],["КАШПО",1056,361,65,57],["СЕРВЕР",155,193,42,104],["КОФЕ",1351,500,40,49]]
 			duties = [[0,"papers",443,133,-90],[1,"papers",790,183,-90],[3,"papers",517,704,90],[5,"phone",554,236,163],[6,"drink",956,448,-90],[9,"papers",905,766,90],[11,"phone",610,835,-95],[13,"papers",1224,645,90],[14,"phone",1140,177,-90]]
 		3: # A cloister along the west side of the banquet hall.
-			lane = Rect2(456,497,91,443)
-			s.walls.append_array([Rect2(547,539,24,133),Rect2(547,833,24,94)])
 			fittings = [["КАШПО",472,90,52,94],["КАШПО",1010,65,52,78],
 				["КАШПО",1187,467,105,69],["КАШПО",1477,467,91,86],
 				["КАШПО",1187,578,51,121],["КАШПО",1514,587,54,143],
@@ -231,16 +288,11 @@ static func _stage_life(s: Dictionary) -> void:
 				["ФОНТАН",1332,612,96,96],["ЛАВКА",1252,598,30,118],["ЛАВКА",1474,598,30,118]]
 			duties = [[1,"phone",1460,1007,70],[3,"papers",218,1089,-90],[5,"drink",234,599,90],[7,"phone",238,249,-90],[8,"drink",314,100,170],[9,"drink",633,922,-110],[11,"phone",932,601,180],[13,"drink",1450,748,-112],[14,"phone",1447,541,170],[15,"papers",1350,219,90],[19,"drink",824,303,-90]]
 		4: # Cable duct between the recording booths.
-			lane = Rect2(1096,405,164,335)
-			s.walls.append_array([Rect2(1072,421,24,105),Rect2(1072,636,24,62)])
-			fittings = [["КОФР",1633,846,49,78],["КОЛОНКИ",1296,57,51,98],["СЕРВЕР",907,506,26,133],["КОФР",169,437,60,65]]
+			fittings = [["КОФР",1633,846,49,78],["КОЛОНКИ",1296,57,51,98],["СЕРВЕР",907,506,26,133],["КОФР",169,455,60,65]]
 			duties = [[0,"papers",1598,901,-25],[2,"mix",1489,625,-90],[3,"phone",1394,481,66],[4,"mix",1494,278,-90],[6,"phone",1144,175,155],[9,"papers",1178,1011,180],[10,"mix",770,228,-90],[12,"mix",875,560,0],[14,"mix",744,994,90],[16,"mix",387,141,-90],[18,"papers",170,1056,-90],[20,"phone",334,768,-105]]
 		_: # Back route behind the two lift lobbies.
-			lane = Rect2(455,24,842,101)
-			s.walls.append_array([Rect2(656,125,126,24),Rect2(964,125,121,24)])
 			fittings = [["КАШПО",55,43,59,72],["КАШПО",1646,38,56,66],["КАШПО",490,884,74,78],["КАШПО",1195,885,68,72],["БАР",1659,988,44,174],["СЕРВЕР",43,975,46,112]]
 			duties = [[0,"papers",816,1056,-90],[2,"phone",1136,934,145],[4,"mix",119,998,180],[6,"papers",230,723,-90],[9,"phone",196,99,-90],[11,"drink",900,117,-90],[13,"phone",1536,112,-90],[15,"papers",1496,612,90],[16,"phone",1620,771,-142],[17,"drink",1620,1057,0],[19,"phone",632,600,-110],[22,"phone",937,710,-105]]
-	s.rooms.append([lane,"",0,Color("202031")])
 	for item in fittings:
 		s.props.append({"label":item[0],"rect":Rect2(item[1],item[2],item[3],item[4])})
 	for post in duties:
@@ -261,8 +313,8 @@ static func _post(role: String,gear: String,x: float,y: float,look_x: float,look
 static func _crowd(index: int) -> Array:
 	return [
 		[[483,377,393,324],[532,147,397,87],[623,656,807,744]],
-		[[527,275,377,266],[565,503,383,546],[725,324,906,287],[790,565,901,769],[640,123,470,65]],
-		[[480,148,390,56],[837,366,985,347],[592,682,396,828]],
+		[[527,275,377,266],[565,503,383,546],[738,295,905,278],[769,550,901,769],[665,122,470,65]],
+		[[480,148,390,56],[808,358,802,562],[592,682,396,828]],
 		[[815,681,696,950],[884,670,1090,680],[262,262,395,385],[1307,570,1368,484]],
 		[[666,242,558,339],[795,943,886,833],[1476,337,1332,341]],
 		[]
@@ -282,58 +334,32 @@ static func _build_level_01() -> Dictionary:
 		},
 		"player_spawn": Vector2(160, 864),
 		"exit_rect": Rect2(76, 816, 86, 88),
-		"safe": Rect2(64,788,192,128), "gates": [4,5], "last_group": 3, "boss_hp": 2,
-		"reserve_posts": [Vector2(636,170),Vector2(800,198),Vector2(667,615),Vector2(792,635),Vector2(1140,300),Vector2(890,150),Vector2(1050,345)],
-		"rooms": [[Rect2(64,788,192,128),"ТАМБУР",0],[Rect2(24,24,316,740),"РЕСЕПШН",1],
-			[Rect2(364,24,476,740),"ПАРКЕТ",2],[Rect2(864,24,312,376),"ГРИМЁРКА",3],[Rect2(864,424,312,340),"КАБИНЕТ",1]],
-		"panels": [Vector2(125,318),Vector2(775,137)],
+		"safe": Rect2(64,788,192,128), "last_group": 3, "boss_hp": 2,
+		"reserve_posts": [Vector2(636,170),Vector2(800,157),Vector2(667,615),Vector2(792,635),Vector2(1140,300),Vector2(890,150),Vector2(1050,345)],
+		"rooms": [[Rect2(64,788,192,128),"ТАМБУР",0],
+			[Rect2(24,304,316,460),"РЕСЕПШН",1],[Rect2(364,216,476,264),"ПАРКЕТ",2],
+			[Rect2(864,24,312,236),"ГРИМЁРКА",3],[Rect2(864,424,312,340),"КАБИНЕТ",1],
+			[Rect2(24,24,316,256),"РАЗДЕВАЛКА",5],[Rect2(364,24,476,168),"ЗЕРКАЛА",2],
+			[Rect2(364,504,200,260),"ЗВУК",1],[Rect2(588,504,252,260),"МАЛЫЙ ЗАЛ",2],
+			[Rect2(864,284,312,116),"",0]],
+		"panels": [Vector2(85,327),Vector2(775,137)],
 		"tapes": [Vector2(67,164),Vector2(682,563),Vector2(1100,478)],
-		"walls": [
-			# Outer perimeter
-			Rect2(0, 0, 1200, 24),
-			Rect2(0,764,120,24),Rect2(200,764,1000,24),
-			Rect2(40,788,24,128),Rect2(256,788,24,128),Rect2(40,916,240,24),
-			Rect2(0, 0, 24, 788),
-			Rect2(1176, 0, 24, 788),
-			# Left divider x=340 with 2 doorways (200..280, 520..600)
-			Rect2(340, 24, 24, 176),
-			Rect2(340, 280, 24, 240),
-			Rect2(340, 600, 24, 164),
-			# Studio pillars
-			Rect2(560, 220, 48, 48),
-			Rect2(560, 520, 48, 48),
-			# Right divider x=840 with 2 doorways (174..254, 544..624)
-			Rect2(840, 24, 24, 150),
-			Rect2(840, 254, 24, 290),
-			Rect2(840, 624, 24, 140),
-			# Right wing horizontal divider y=400 with doorway (1004..1084)
-			Rect2(864, 400, 140, 24),
-			Rect2(1084, 400, 92, 24)
-		],
-		"glass_walls": [
-			Rect2(364, 460, 196, 14)
-		],
+		"walls": [Rect2(0,0,1200,24),Rect2(0,24,24,740),Rect2(1176,24,24,740),
+			Rect2(40,788,24,128),Rect2(256,788,24,128),Rect2(40,916,240,24)],
+		"glass_walls": [],"shortcuts": [],"gates": [],"doors": [],
 		"props": [
 			{"rect":Rect2(42,64,134,40),"label":"ШКАФЧИКИ"},
 			{"rect":Rect2(51,533,40,60),"label":"КОФЕ"},
 			{"rect":Rect2(38,350,40,137),"label":"ЛАВКА"},
-			{"rect":Rect2(282,64,35,126),"label":"ШКАФЧИКИ"},
+			{"rect":Rect2(282,40,35,108),"label":"ШКАФЧИКИ"},
 			{"rect":Rect2(409,597,43,103),"label":"КОЛОНКИ"},
-			{"rect":Rect2(730,246,66,53),"label":"ПУЛЬТ"},
+			{"rect":Rect2(720,300,66,53),"label":"ПУЛЬТ"},
 			{"rect":Rect2(895,335,96,40),"label":"ЛАВКА"},
 			{"rect":Rect2(1112,476,38,86),"label":"СЕЙФ"},
 			{"rect": Rect2(102, 361, 160, 36), "label": "РЕСЕПШН", "color": Color("F4A6C1")},
 			{"rect": Rect2(400, 40, 380, 16), "label": "ЗЕРКАЛО", "color": Color("7CE8D5")},
 			{"rect": Rect2(960, 60, 170, 36), "label": "ГРИМЁРКА", "color": Color("F4A6C1")},
 			{"rect": Rect2(990, 680, 140, 48), "label": "СТОЛ", "color": Color("8A5A70")}
-		],
-		"doors": [
-			{"pos": Vector2(352, 200), "vertical": true, "length": 80.0},
-			{"pos": Vector2(352, 520), "vertical": true, "length": 80.0},
-			{"pos": Vector2(120, 776), "vertical": false, "length": 80.0},
-			{"pos": Vector2(852, 174), "vertical": true, "length": 80.0},
-			{"pos": Vector2(852, 544), "vertical": true, "length": 80.0},
-			{"pos": Vector2(1004, 412), "vertical": false, "length": 80.0}
 		],
 		"weapons": [
 			{"id": "mic_stand", "pos": Vector2(193, 836)},
@@ -351,11 +377,11 @@ static func _build_level_01() -> Dictionary:
 			_post("hunter","mirror_shard",678,158,678,620),
 			_post("bouncer","bottle",634,703,510,535),
 			_post("bouncer","pistol",771,716,758,541),
-			_post("bouncer","bottle",784,370,700,368),
-			_post("hunter","mirror_shard",655,490,477,147),
-			_post("bouncer","bottle",980,230,1090,290),
+			_post("bouncer","bottle",784,388,700,368),
+			_post("hunter","mirror_shard",655,443,477,147),
+			_post("bouncer","bottle",987,226,1090,290),
 			_post("bouncer","pistol",1101,185,964,191),
-			_post("hunter","mic_stand",923,277,986,269),
+			_post("hunter","mic_stand",920,212,986,269),
 			_post("bouncer","mic_stand",940,518,932,667),
 			_post("hunter","bottle",1091,601,977,602),
 			_post("manager","pistol",1020,560,1077,528)
@@ -376,87 +402,56 @@ static func _build_level_02() -> Dictionary:
 		},
 		"player_spawn": Vector2(110, 720),
 		"exit_rect": Rect2(44, 660, 120, 150),
-		"shortcuts": [Rect2(320,324,24,64)],
-		"safe": Rect2(24,524,298,313), "gates": [3,4], "last_group": 5, "boss_hp": 3,
-		"rooms": [[Rect2(24,524,296,312),"СЛУЖЕБНЫЙ",0],[Rect2(24,24,296,476),"ГАРДЕРОБ",1],
-			[Rect2(344,24,596,812),"ТАНЦПОЛ",4],[Rect2(964,24,372,406),"VIP-ЗАЛ",3],[Rect2(964,454,372,382),"ЛОЖА",1]],
-		"panels": [Vector2(76,361),Vector2(824,81)],
-		"tapes": [Vector2(264,147),Vector2(442,714),Vector2(1020,385)],
-		"walls": [
-			Rect2(0, 0, 1360, 24),
-			Rect2(0, 836, 1360, 24),
-			Rect2(0, 0, 24, 860),
-			Rect2(1336, 0, 24, 860),
-			# Left storage divider y=500 with doorway (144..224)
-			Rect2(24, 500, 120, 24),
-			Rect2(224, 500, 96, 24),
-			# Vertical x=320 with doorways (224..304, 634..714)
-			Rect2(320, 24, 24, 200),
-			Rect2(320,304,24,20), Rect2(320,388,24,246),
-			Rect2(320, 714, 24, 122),
-			# Bar counters & DJ booth
-			Rect2(500, 200, 220, 36),
-			Rect2(500, 620, 220, 36),
-			Rect2(600, 390, 80, 80),
-			# Right VIP wall x=940 with doorways (174..254, 564..644)
-			Rect2(940, 24, 24, 150),
-			Rect2(940, 254, 24, 310),
-			Rect2(940, 644, 24, 192),
-			# Right horizontal y=430 with doorway (1114..1194)
-			Rect2(964, 430, 150, 24),
-			Rect2(1194, 430, 142, 24)
-		],
-		"glass_walls": [
-			Rect2(634, 236, 14, 154),
-			Rect2(634, 470, 14, 150)
-		],
+		"safe": Rect2(24,524,298,313), "last_group": 5, "boss_hp": 3,
+		"rooms": [[Rect2(24,524,296,312),"СЛУЖЕБНЫЙ",0],
+			[Rect2(24,24,296,167),"ГАРДЕРОБ",1],[Rect2(24,215,296,285),"КУХНЯ",5],
+			[Rect2(344,234,340,356),"ТАНЦПОЛ",4],[Rect2(708,234,232,98),"",0],
+			[Rect2(708,356,232,234),"КАРАОКЕ",2],[Rect2(344,24,596,186),"БАР",3],
+			[Rect2(344,614,151,222),"",0],[Rect2(519,614,421,222),"ЗАКУЛИСЬЕ",2],
+			[Rect2(964,24,372,406),"VIP-ЗАЛ",3],[Rect2(964,454,372,382),"ЛОЖА",1]],
+		"panels": [Vector2(76,361),Vector2(877,69)],
+		"tapes": [Vector2(264,147),Vector2(442,714),Vector2(1129,352)],
+		"walls": [Rect2(0,0,1360,24),Rect2(0,836,1360,24),Rect2(0,24,24,812),Rect2(1336,24,24,812),Rect2(574,365,48,94)],
+		"glass_walls": [],"shortcuts": [],"gates": [],"doors": [],
 		"props": [
 			{"rect":Rect2(43,549,81,41),"label":"ШКАФЧИКИ"},
-			{"rect":Rect2(278,58,34,140),"label":"ГАРДЕРОБ"},
+			{"rect":Rect2(256,36,34,84),"label":"ГАРДЕРОБ"},
 			{"rect":Rect2(374,383,44,88),"label":"КОЛОНКИ"},
 			{"rect":Rect2(866,402,42,107),"label":"КОЛОНКИ"},
 			{"rect":Rect2(534,669,171,42),"label":"ПУЛЬТ"},
-			{"rect":Rect2(1181,349,108,35),"label":"БАР"},
-			{"rect":Rect2(1006,501,129,45),"label":"VIP-ДИВАН"},
+			{"rect":Rect2(1200,349,108,35),"label":"БАР"},
+			{"rect":Rect2(984,520,110,45),"label":"VIP-ДИВАН"},
 			{"rect": Rect2(70, 80, 160, 44), "label": "СКЛАД", "color": Color("4C1D95")},
-			{"rect": Rect2(510, 160, 200, 30), "label": "БАР", "color": Color("E0218A")},
-			{"rect": Rect2(1060, 70, 190, 46), "label": "VIP-ДИВАН", "color": Color("9D174D")},
+			{"rect": Rect2(510, 160, 157, 30), "label": "БАР", "color": Color("E0218A")},
+			{"rect": Rect2(982, 56, 144, 46), "label": "VIP-ДИВАН", "color": Color("9D174D")},
 			{"rect": Rect2(1110, 720, 160, 50), "label": "СЕЙФ", "color": Color("312E81")}
-		],
-		"doors": [
-			{"pos": Vector2(144, 512), "vertical": false, "length": 80.0},
-			{"pos": Vector2(332, 224), "vertical": true, "length": 80.0},
-			{"pos": Vector2(332, 634), "vertical": true, "length": 80.0},
-			{"pos": Vector2(952, 174), "vertical": true, "length": 80.0},
-			{"pos": Vector2(952, 564), "vertical": true, "length": 80.0},
-			{"pos": Vector2(1114, 442), "vertical": false, "length": 80.0}
 		],
 		"weapons": [
 			{"id": "bottle", "pos": Vector2(155, 706)},
 			{"id":"pistol","pos":Vector2(247,637)},
-			{"id": "shotgun", "pos": Vector2(160, 200)},
+			{"id": "shotgun", "pos": Vector2(160, 157)},
 			{"id": "mirror_shard", "pos": Vector2(460, 430)},
 			{"id": "pistol", "pos": Vector2(780, 720)}
 		],
-		"note_pos": [Vector2(1160, 170),Vector2(1180, 660)],
+		"note_pos": [Vector2(1087, 169),Vector2(1180, 660)],
 		"enemies": [
 			_enemy("bouncer","bottle",180,320,180,180),
 			_enemy("hunter","mirror_shard",214,431,87,418),
 			_enemy("bouncer","pistol",253,185,66,182),
-			_enemy("hunter","mirror_shard",450,310,452,560),
+			_enemy("hunter","mirror_shard",450,310,452,535),
 			_enemy("bouncer","mic_stand",781,280,780,540),
 			_enemy("manager","smg",810,700,747,751),
 			_enemy("bouncer","bottle",744,107,411,104),
-			_enemy("manager","pistol",848,159,853,312),
+			_enemy("manager","pistol",865,114,771,106),
 			_enemy("hunter","bottle",545,414,553,537),
 			_enemy("bouncer","mic_stand",561,774,389,761),
-			_enemy("bouncer","mic_stand",386,601,452,752),
+			_enemy("bouncer","mic_stand",386,670,452,752),
 			_enemy("hunter","mirror_shard",749,391,745,575),
 			_enemy("manager","pistol",1080,250,1210,250),
 			_enemy("hunter","mirror_shard",1050,650,1220,560),
 			_enemy("heavy","shotgun",1220,690,1120,690),
 			_enemy("bouncer","mic_stand",1256,237,1130,300),
-			_enemy("manager","smg",1141,168,1295,251)
+			_enemy("manager","smg",1197,179,1295,251)
 		]
 	}
 
@@ -474,53 +469,24 @@ static func _build_level_03() -> Dictionary:
 		},
 		"player_spawn": Vector2(110, 450),
 		"exit_rect": Rect2(44, 380, 110, 150),
-		"shortcuts": [Rect2(704,300,80,24)],
-		"safe": Rect2(24,24,317,853), "gates": [7,8], "last_group": 5, "boss_hp": 3,
-		"rooms": [[Rect2(24,24,316,852),"ОХРАНА",0],[Rect2(364,24,656,276),"ОТДЕЛ КАДРОВ",5],
-			[Rect2(364,324,656,276),"ГАЛЕРЕЯ",1],[Rect2(364,624,656,252),"АРХИВ",5],
-			[Rect2(1044,24,372,426),"ДИРЕКТОР",3],[Rect2(1044,474,372,402),"ПЕРЕГОВОРЫ",5]],
+		"safe": Rect2(24,333,316,223), "last_group": 5, "boss_hp": 3,
+		"rooms": [[Rect2(24,333,316,223),"",0],[Rect2(24,24,316,285),"ОХРАНА",5],
+			[Rect2(24,580,316,296),"СКЛАД",1],[Rect2(364,24,258,276),"КАДРЫ",2],
+			[Rect2(646,24,374,276),"БУХГАЛТЕРИЯ",5],[Rect2(364,324,156,276),"",0],
+			[Rect2(544,324,305,276),"ГАЛЕРЕЯ",1],[Rect2(873,324,147,276),"",0],
+			[Rect2(364,624,306,252),"АРХИВ",5],[Rect2(694,624,326,252),"КОПИРНАЯ",2],
+			[Rect2(1044,24,372,290),"ДИРЕКТОР",3],[Rect2(1044,338,372,112),"",0],
+			[Rect2(1044,474,372,402),"ПЕРЕГОВОРЫ",5]],
 		"terminals": [Vector2(926,85),Vector2(443,785)],
 		"panels": [Vector2(423,250),Vector2(928,768)],
 		"tapes": [Vector2(196,350),Vector2(901,538),Vector2(1355,578)],
-		"walls": [
-			Rect2(0, 0, 1440, 24),
-			Rect2(0, 876, 1440, 24),
-			Rect2(0, 0, 24, 900),
-			Rect2(1416, 0, 24, 900),
-			# Left lobby x=340 with 3 doorways (164..244, 420..500, 660..740)
-			Rect2(340, 24, 24, 140),
-			Rect2(340, 244, 24, 176),
-			Rect2(340, 500, 24, 160),
-			Rect2(340, 740, 24, 136),
-			# Top corridor y=300 with doorways (564..644, 844..924)
-			Rect2(364, 300, 200, 24),
-			Rect2(644,300,60,24), Rect2(784,300,60,24),
-			Rect2(924, 300, 96, 24),
-			# Bottom archive y=600 with doorways (524..604, 824..904)
-			Rect2(364, 600, 160, 24),
-			Rect2(604, 600, 220, 24),
-			Rect2(904, 600, 116, 24),
-			# Cubicles & corridor cover
-			Rect2(520, 120, 90, 28),
-			Rect2(740, 120, 90, 28),
-			Rect2(600, 440, 140, 32),
-			# Right executive wing x=1020 with doorways (194..274, 614..694)
-			Rect2(1020, 24, 24, 170),
-			Rect2(1020, 274, 24, 340),
-			Rect2(1020, 694, 24, 182),
-			# Executive divider y=450 with doorway (1194..1274)
-			Rect2(1044, 450, 150, 24),
-			Rect2(1274, 450, 142, 24)
-		],
-		"glass_walls": [
-			Rect2(630, 24, 14, 136),
-			Rect2(680, 624, 14, 96)
-		],
+		"walls": [Rect2(0,0,1440,24),Rect2(0,876,1440,24),Rect2(0,24,24,852),Rect2(1416,24,24,852),Rect2(600,440,140,32)],
+		"glass_walls": [],"shortcuts": [],"gates": [],"doors": [],
 		"props": [
-			{"rect":Rect2(267,747,46,110),"label":"ШКАФЧИКИ"},
-			{"rect":Rect2(259,282,43,104),"label":"ЛАВКА"},
+			{"rect":Rect2(275,778,40,82),"label":"ШКАФЧИКИ"},
+			{"rect":Rect2(259,355,43,106),"label":"ЛАВКА"},
 			{"rect":Rect2(417,63,92,35),"label":"СТОЛ"},
-			{"rect":Rect2(925,375,62,36),"label":"КОФЕ"},
+			{"rect":Rect2(954,365,62,36),"label":"КОФЕ"},
 			{"rect":Rect2(793,800,173,37),"label":"АРХИВ"},
 			{"rect":Rect2(1114,765,170,45),"label":"VIP-ДИВАН"},
 			{"rect": Rect2(80, 100, 160, 40), "label": "ОХРАНА", "color": Color("475569")},
@@ -528,39 +494,27 @@ static func _build_level_03() -> Dictionary:
 			{"rect": Rect2(1140, 90, 200, 52), "label": "ДИРЕКТОР", "color": Color("334155")},
 			{"rect": Rect2(1140, 680, 180, 44), "label": "ПЕРЕГОВОРЫ", "color": Color("475569")}
 		],
-		"doors": [
-			{"pos": Vector2(352, 164), "vertical": true, "length": 80.0},
-			{"pos": Vector2(352, 420), "vertical": true, "length": 80.0},
-			{"pos": Vector2(352, 660), "vertical": true, "length": 80.0},
-			{"pos": Vector2(564, 312), "vertical": false, "length": 80.0},
-			{"pos": Vector2(844, 312), "vertical": false, "length": 80.0},
-			{"pos": Vector2(524, 612), "vertical": false, "length": 80.0},
-			{"pos": Vector2(824, 612), "vertical": false, "length": 80.0},
-			{"pos": Vector2(1032, 194), "vertical": true, "length": 80.0},
-			{"pos": Vector2(1032, 614), "vertical": true, "length": 80.0},
-			{"pos": Vector2(1194, 462), "vertical": false, "length": 80.0}
-		],
 		"weapons": [
 			{"id": "mic_stand", "pos": Vector2(155, 447)},
 			{"id": "pistol", "pos": Vector2(240, 660)},
 			{"id": "smg", "pos": Vector2(670, 520)},
 			{"id": "mirror_shard", "pos": Vector2(1085, 787)}
 		],
-		"note_pos": [Vector2(740, 760),Vector2(1280, 180)],
+		"note_pos": [Vector2(775, 745),Vector2(1280, 180)],
 		"enemies": [
 			_enemy("bouncer","pistol",450,210,660,210),
 			_enemy("manager","smg",880,170,706,209),
 			_enemy("heavy","shotgun",780,516,468,518),
 			_enemy("hunter","mirror_shard",510,689,470,650),
 			_enemy("bouncer","mic_stand",468,384,668,391),
-			_enemy("hunter","bottle",574,236,427,235),
+			_enemy("hunter","bottle",566,231,427,235),
 			_enemy("manager","pistol",970,514,852,513),
 			_enemy("bouncer","bottle",980,244,760,244),
 			_enemy("bouncer","pistol",412,672,461,665),
 			_enemy("bouncer","mic_stand",940,667,912,762),
 			_enemy("hunter","mirror_shard",815,747,744,669),
 			_enemy("bouncer","pistol",638,847,421,839),
-			_enemy("hunter","mic_stand",806,355,792,555),
+			_enemy("hunter","mic_stand",807,382,792,555),
 			_enemy("bouncer","mic_stand",1130,560,1290,560),
 			_enemy("manager","smg",1140,280,1290,320),
 			_enemy("heavy","shotgun",1280,236,1140,200),
@@ -568,60 +522,3 @@ static func _build_level_03() -> Dictionary:
 			_enemy("manager","pistol",1353,363,1161,364)
 		]
 	}
-
-# Split a partition into two aligned faces. Keep the original locks and
-# glass on the objective side and use open portals on the approach side.
-const GALLERY_STEP := 168.0
-
-static func _expand_rect(r: Rect2, seam: float) -> Rect2:
-	if r.position.x >= seam:
-		r.position.x += GALLERY_STEP
-	elif r.end.x > seam:
-		r.size.x += GALLERY_STEP
-	return r
-
-static func _shift_points(points: Array, seam: float) -> void:
-	for i in points.size():
-		if points[i].x > seam:
-			points[i] += Vector2.RIGHT * GALLERY_STEP
-
-static func _insert_gallery(s: Dictionary, seam: float, locks_right: bool) -> void:
-	var offset := Vector2.RIGHT * GALLERY_STEP
-	var bottom: float = s.bounds.y - 24 if s.index<3 else s.safe.position.y - 12
-	if s.index==0:
-		bottom = s.safe.position.y-24
-	s.gallery = Rect2(seam+12,24,GALLERY_STEP-24,bottom-24)
-	s.bounds += offset
-	for i in s.walls.size():
-		var wall: Rect2 = s.walls[i]
-		if wall.size.x == 24 and wall.get_center().x == seam:
-			s.walls.append(Rect2(wall.position+offset,wall.size))
-		else:
-			s.walls[i] = _expand_rect(wall,seam)
-	for room in s.rooms:
-		room[0] = _expand_rect(room[0],seam)
-	for key in ["safe","exit_rect"]:
-		s[key] = _expand_rect(s[key],seam)
-	if s.player_spawn.x > seam:
-		s.player_spawn += offset
-	for prop in s.props:
-		prop.rect = _expand_rect(prop.rect,seam)
-	for i in s.get("shortcuts",[]).size():
-		s.shortcuts[i] = _expand_rect(s.shortcuts[i],seam)
-	for i in s.glass_walls.size():
-		var pane: Rect2 = s.glass_walls[i]
-		if pane.get_center().x > seam or (locks_right and pane.get_center().x == seam):
-			s.glass_walls[i] = Rect2(pane.position+offset,pane.size)
-	for item in s.doors + s.enemies + s.weapons + s.clues:
-		if item.pos.x > seam or (locks_right and item.pos.x == seam):
-			item.pos += offset
-	for guest in s.civilians:
-		if guest.pos.x > seam:
-			guest.pos += offset
-		if guest.refuge.x > seam:
-			guest.refuge += offset
-	for enemy in s.enemies:
-		_shift_points(enemy.patrol,seam)
-	for key in ["panels","tapes","terminals","memories"]:
-		_shift_points(s.get(key,[]),seam)
-	_shift_points(s.get("reserve_posts",[]),seam)

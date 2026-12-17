@@ -63,7 +63,6 @@ func _draw() -> void:
 	for room in data.rooms:
 		_room(room)
 	_brand()
-	_gallery(data.gallery)
 	for d in data.doors:
 		var center: Vector2 = d.pos+(Vector2.DOWN if d.vertical else Vector2.RIGHT)*d.length*0.5
 		_pool(self,center,74,Color(accent,0.15))
@@ -79,13 +78,33 @@ func _draw() -> void:
 		_shadow(prop.rect)
 	_exit()
 	for r in data.walls:
-		_wall(r)
+		if r not in data.courts:
+			_wall(r)
 	for prop in data.props:
 		Fixtures.paint(self,prop,rng,accent,edge)
 		if prop.label=="ФОНТАН":
 			fountain = prop.rect.get_center()
 			_pool(self,fountain,124,Color("4DFFDA55"))
 	_scatter()
+	for court in data.courts:
+		_light_well(court)
+
+func _light_well(r: Rect2) -> void:
+	draw_rect(r,INK)
+	draw_rect(r.grow(-3),Color("342F42"))
+	draw_rect(r.grow(-6),Color("0A0913"))
+	draw_rect(r.grow(-10),Color(accent,0.52),false,2)
+	draw_rect(r.grow(-13),Color("161421"))
+	var p := r.get_center()
+	var radius := minf(26,minf(r.size.x,r.size.y)*0.27)
+	draw_circle(p,radius,Color("080914"))
+	draw_arc(p,radius-2,0,TAU,24,Color("3C3949"),2)
+	for j in 6:
+		var v := Vector2.from_angle(j*TAU/6)
+		draw_line(p+v*4,p+v*radius*0.76+v.orthogonal()*4,Color("322D40"),5)
+	draw_circle(p,5,Color("484055"))
+	for y in range(int(r.position.y)+21,int(r.end.y)-16,13):
+		draw_line(Vector2(r.position.x+7,y),Vector2(r.position.x+11,y),Color("BEB6BA"),2)
 
 func _shadow(r: Rect2) -> void:
 	if not shadows:
@@ -241,34 +260,10 @@ func _conservatory(r: Rect2) -> void:
 func _name(s: String,p: Vector2,n: int,col: Color,font:=FONT) -> void:
 	draw_string(font,p-Vector2(230,-n*0.34),s,HORIZONTAL_ALIGNMENT_CENTER,460,n,col)
 
-func _gallery(r: Rect2) -> void:
-	var mid := r.get_center().x
-	var base := INK.lerp(accent,0.16)
-	draw_rect(r,base)
-	# Staggered stone border and a woven runner with brass inlays.
-	for side in [-1,1]:
-		for row in range(0,int(r.size.y),36):
-			var tile := Rect2(mid+side*58-14,r.position.y+row,28,minf(35,r.size.y-row))
-			draw_rect(tile,base.lightened(0.06 if row%72 else 0.1))
-		for inset in [39,43]:
-			draw_rect(Rect2(mid+side*inset,r.position.y,1,r.size.y),Color(accent,0.65))
-	for y in range(int(r.position.y)+54,int(r.end.y)-38,108):
-		var p := Vector2(mid,y)
-		for scale_px in [12,18]:
-			var a: Vector2 = Vector2.RIGHT*scale_px
-			var b: Vector2 = Vector2.DOWN*scale_px*1.6
-			draw_polyline(PackedVector2Array([p-a,p-b,p+a,p+b,p-a]),Color(accent,0.36),2)
-		_star(p,6,Color(CREAM,0.55))
-		for side in [-1,1]:
-			var lamp: Vector2 = p+Vector2.RIGHT*side*67
-			_pool(self,lamp,58,Color(edge,0.26))
-			draw_rect(Rect2(lamp-Vector2(2,15),Vector2(4,30)),INK)
-			draw_rect(Rect2(lamp-Vector2(1,12),Vector2(2,24)),accent)
-
 func _brand() -> void:
 	match chapter:
 		1:
-			var center := Vector2(600,389)
+			var center := Vector2(600,350)
 			draw_set_transform(center,-0.102)
 			for d in [98,104]:
 				draw_arc(Vector2.ZERO,d,0.32,PI-0.32,48,Color(ROSE,0.39),2.4)
@@ -277,7 +272,7 @@ func _brand() -> void:
 			_name("STEP",Vector2(24,24),55,Color("8FFAE57E"))
 			_star(Vector2(68,-32),13,Color("FFD0D79E"))
 			draw_set_transform(Vector2.ZERO)
-			for y in [139,291,491,643]:
+			for y in [268,428]:
 				for x in [416,532,650,763]:
 					if x==416 and y==643:
 						continue
@@ -285,16 +280,16 @@ func _brand() -> void:
 					draw_line(Vector2(x,y-8),Vector2(x,y+8),Color(MINT,0.41),2.1)
 			_name("D A N C E    S T U D I O",Vector2(586,80),16,Color(MINT,0.64),PIXEL)
 		2:
-			_name("AFTERGLOW",Vector2(639,98),52,Color("F953B3B0"))
-			_name("G U E S T    L I S T",Vector2(data.bounds.x-215,299),20,Color("F391C4A6"),PIXEL)
-			for x in [485,793]:
+			_name("AFTERGLOW",Vector2(610,68),36,Color("F953B3B0"))
+			_name("G U E S T    L I S T",Vector2(data.bounds.x-148,286),20,Color("F391C4A6"),PIXEL)
+			for x in [488]:
 				for r in [66,74,80]:
-					draw_arc(Vector2(x,441),r,0,TAU,40,Color("F160C754"),2)
+					draw_arc(Vector2(x,411),r,0,TAU,40,Color("F160C754"),2)
 		3:
-			_name("STARLIGHT",Vector2(707,365),35,Color("BAEAF48A"))
+			_name("STARLIGHT",Vector2(699,365),30,Color("BAEAF48A"))
 			_name("A R T I S T    M A N A G E M E N T",Vector2(707,397),13,Color("BBDDE472"),PIXEL)
-			_star(Vector2(545,363),19,Color("90CAE1A3"))
-			for x in range(415,922,62):
+			_star(Vector2(579,363),19,Color("90CAE1A3"))
+			for x in range(580,818,62):
 				draw_line(Vector2(x,550),Vector2(x+31,550),Color("83ACCE91"),4)
 		4,5,6:
 			for room in data.rooms:
@@ -350,7 +345,7 @@ func _exit() -> void:
 	if chapter in [2,3]:
 		_name("%02d  /  STAFF ONLY"%chapter,Vector2(179,776 if chapter==2 else 507),14,Color(accent,0.71),PIXEL)
 	else:
-		_name("%02d  /  STAFF ONLY"%chapter,safe.get_center()+Vector2(0,52),15,Color(accent,0.63),PIXEL)
+		_name("%02d  /  STAFF ONLY"%chapter,safe.get_center()+Vector2(0,43),14,Color(accent,0.63),PIXEL)
 
 func _scatter() -> void:
 	for room in data.rooms:
@@ -429,13 +424,13 @@ func _lights() -> void:
 		var level := 0.55+0.35*sin(i+light_time*1.52) if pulsate else 0.68
 		live.draw_circle(led[i],3.3,Color(edge,level))
 	if chapter==2 and not cleared:
-		for i in 6:
-			var x := 396.0+i*96
+		for i in 4:
+			var x := 382.0+i*84
 			var c := edge if i%2 else accent
-			var sway := (sin(light_time*0.47+i)*211) if pulsate else 0.0
-			var pts := PackedVector2Array([Vector2(x-9,37),Vector2(x+9,37),Vector2(x+sway+50,808),Vector2(x+sway-50,808)])
+			var sway := (sin(light_time*0.47+i)*59) if pulsate else 0.0
+			var pts := PackedVector2Array([Vector2(x-9,235),Vector2(x+9,235),Vector2(x+sway+38,587),Vector2(x+sway-38,587)])
 			live.draw_colored_polygon(pts,Color(c,0.053+kick*0.055))
-			_pool(live,Vector2(x+sway,689),160,Color(c,0.13+kick*0.095))
+			_pool(live,Vector2(x+sway,535),160,Color(c,0.13+kick*0.095))
 	if cleared:
 		live.draw_rect(data.exit_rect,Color("7CE8D52E"))
 		live.draw_rect(data.exit_rect,Color("71EED1"),false,4)
