@@ -214,7 +214,7 @@ func door_physics() -> void:
 		Input.action_press(action)
 		await frame(23)
 		Input.action_release(action)
-		hero._perform_interact()
+		# Passage test only. Interact now starts a timed execution.
 		check(d._is_open and d._body_col.disabled and (hero.position.y-c.y)*direction<-28,"free passage both ways")
 	var locked = world._gates[0]
 	locked.kick_open(Vector2.UP)
@@ -485,6 +485,13 @@ func interactions() -> void:
 	var table = world._obstacle(Rect2(Lane+Vector2(28,5),Vector2(10,17)),64)
 	await frame(2)
 	hero._perform_interact()
+	hero.take_damage(1,Vector2.RIGHT)
+	check(not hero.is_dead and hero._strikes==1 and foe.state==foe.State.DOWNED,"first strike protected")
+	hero._physics_process(0.075)
+	check(hero._strikes==2 and foe.state==foe.State.DOWNED,"second strike")
+	hero._physics_process(0.075)
+	hero._physics_process(0.08)
+	check(hero._finish_time==0 and hero._guard_time==0,"release controls and protection")
 	check(foe.state==foe.State.DEAD and hero.position==Lane and hero.hp==1 and foe._severed,"finish without teleport into corner or healing")
 	table.queue_free()
 	var second = world._enemies[1]
@@ -691,10 +698,45 @@ func stair_access() -> void:
 			if world.same_floor(enemy.position):
 				enemy._die(Vector2.RIGHT)
 		check(world.downstairs_left==0 and not world._final_open and not world._exit_active,"first floor clear")
+		check(world._hitstop>=0.089,"last guard stop")
+		await frame(10)
+		check(not audio._music_player.playing,"silence after stop")
+		hero.weapon_id = "pistol"
+		hero.ammo = 3
+		world._stash.unlock(true)
+		world._stash.collect()
+		world.run.clues = 1
 		hero._perform_interact()
 		check(hero.position==upper and world.floor_index==1,"upstairs")
 		hero._perform_interact()
 		check(hero.position==lower and world.floor_index==0,"return downstairs")
+		hero._perform_interact()
+		var snap: Dictionary = state.floor_checkpoint
+		var track = audio._music_player.get_stream_playback()
+		var normal: float = audio._music_player.volume_db
+		audio.duck_music()
+		check(is_equal_approx(audio._music_player.volume_db,normal-4.5),"duck instantly")
+		await frame(12)
+		check(is_equal_approx(audio._music_player.volume_db,normal),"music recovers")
+		hero.ammo = 0
+		world.run.points += 123
+		world.run.elapsed += 4
+		hero.take_damage(1,Vector2.LEFT)
+		check(world._hud._mode=="dead","death upstairs")
+		key(KEY_R)
+		await scene_changed
+		world = current_scene
+		hero = world._player
+		check(world.floor_index==1 and hero.position==upper and world.downstairs_left==0 and world._floor_layer.stairs_open,"R on upper landing")
+		check(hero.weapon_id=="pistol" and hero.ammo==3 and hero.hp==1 and world._hud._rounds==3,"restore magazine and HUD")
+		check(world.run.points==snap.points and world.run.elapsed==snap.elapsed and world.run.wounds==snap.wounds and world.run.kills==snap.kills,"restore first-floor run")
+		check(world._stash.collected and world._found_clues==1 and world.run.finds==snap.finds,"keep clue")
+		check(world._enemies.size()+snap.kills==world._total_enemies and audio._music_player.get_stream_playback()==track,"no respawns below or music restart")
+		await frame(3)
+		world._hud.set_pause_visible(true)
+		world._hud._action("restart")
+		await scene_changed
+		check(current_scene.floor_index==1 and current_scene._player.position==upper and current_scene._player.ammo==3,"pause retries same landing")
 
 func evidence_lock() -> void:
 	await reset(2)
@@ -820,6 +862,7 @@ func delivery_effects() -> void:
 		enemy._die(Vector2.RIGHT)
 	await frame(3)
 	await frame(40)
+	await frame(10)
 	check(world._exit_active and audio._current_track=="" and world._cold_grade()>0.4,"cold walk back to the exit")
 	check(world._memory_left==0 and world._memory_ripple==0 and world._grade.get_shader_parameter("comedown")>0.4,"clear removes all apparitions")
 	await reset(5)

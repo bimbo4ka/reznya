@@ -312,7 +312,7 @@ func _draw_pause() -> void:
 	c.text("ПАУЗА",640,215,53,Milk,0)
 	c.text(_level,640,252,18,Pink,0)
 	c.button("resume","ПРОДОЛЖИТЬ",432,287,408,52,true)
-	c.button("restart",GameState.prefs.label("restart")+"   /   ЗАНОВО",432,353,408,48)
+	c.button("restart",GameState.prefs.label("restart")+("   /   ЭТАЖ 2 ЗАНОВО" if GameState.current_floor_index else "   /   ЗАНОВО"),432,353,408,48)
 	c.button("options","НАСТРОЙКИ",432,415,408,48)
 	c.button("menu","В МЕНЮ",432,477,408,48)
 	c.text("F2    /    Палитра       F11    /    Полный экран",640,568,15,Muted,0)
@@ -323,7 +323,7 @@ func _draw_death() -> void:
 	c.panel(272,167,736,381,Hot)
 	c.text("ЕЩЁ ОДИН ДУБЛЬ",640,275,49,Hot,0)
 	c.text("%s     /     %02d ИЗ %02d     /     ×%d"%[_level,_total-_alive,_total,_world._max_combo],640,330,19,Milk,0)
-	c.button("restart","[%s] Заново"%GameState.prefs.label("restart"),339,381,345,55,true)
+	c.button("restart",("[%s] Этаж 2 заново" if GameState.current_floor_index else "[%s] Заново")%GameState.prefs.label("restart"),339,381,345,55,true)
 	c.button("menu","В МЕНЮ",716,381,209,55)
 
 func _draw_clue() -> void:

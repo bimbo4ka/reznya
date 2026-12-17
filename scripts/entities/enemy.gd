@@ -284,6 +284,7 @@ func _process_attack(delta: float) -> void:
 	var data: Dictionary = LevelData.WEAPONS[weapon_id]
 	var gun: bool = data.type=="gun"
 	if _warn>0:
+		var prior := _warn
 		_warn = maxf(0,_warn-delta)
 		if _warn>0.17:
 			_locked = diff.normalized()
@@ -293,6 +294,9 @@ func _process_attack(delta: float) -> void:
 			_warn = 0
 			_step_aside(diff.normalized(),false,delta)
 			return
+		if gun and prior>0.18 and _warn<=0.18 and _on_screen():
+			var pan := clampf((global_position.x-_player.position.x)/385.0,-1,1)
+			AudioSynth.spatial("cock",pan,-3 if weapon_id=="shotgun" else -6)
 		if _warn==0:
 			if gun:
 				_fire_gun(data,_locked)
@@ -589,7 +593,7 @@ func execute(dir: Vector2) -> void:
 	if state!=State.DOWNED:
 		return
 	AudioSynth.play_sfx("execute")
-	_world.trigger_hitstop(0.055,8.0)
+	_world.trigger_hitstop(0.03,6.0)
 	_die(dir,true,380.0)
 
 func _slide_body(delta: float) -> void:

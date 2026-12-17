@@ -26,6 +26,7 @@ var last_proof := 0
 var pickup_target := Vector2.INF
 var pickup_tries := 0
 var attempts := 0
+var repeat_choice := false
 var won := 0
 var club_visits := 0
 var deaths := 0
@@ -126,7 +127,11 @@ func start() -> void:
 					tap(KEY_TAB if ending and current_scene._can_go_home() else KEY_ENTER)
 			"SecretClub": meet_maya()
 			"MainMenu":
-				if current_scene.page=="home" and won==6 and state.run.full_archive():
+				if repeat_choice and current_scene.page=="menu":
+					if age==5:
+						click_choice("home")
+						age = 0
+				elif current_scene.page=="home" and won==6 and state.run.full_archive():
 					if age>(86 if film else 5):
 						if state.run.last_ending!=ending:
 							failed = "wrong ending in archive"
@@ -233,11 +238,17 @@ func born() -> void:
 	last_proof = 0
 	pickup_target = Vector2.INF
 	pickup_tries = 0
-	if state.run.chapter!=chapter or game.run.mix!=mix or hero.hp!=1 or game._hud._health!=hero.hp or state.run.entered:
+	if state.run.chapter!=chapter or game.run.mix!=mix or hero.hp!=1 or game._hud._health!=hero.hp or state.run.entered!=(game.floor_index==1):
 		failed = "unexpected start %d, mode %d"%[state.run.chapter,game.run.mix]
+	if game.floor_index==1:
+		var snap: Dictionary = state.floor_checkpoint
+		if hero.position!=game.stairs[1] or hero.weapon_id!=snap.weapon_id or hero.ammo!=snap.ammo or state.run.kills!=snap.kills or game.downstairs_left!=0:
+			failed = "bad landing restore"
+		return
 	if state.run.next_perk!=saved_perk:
 		failed = "missing reward before next run"
-	var expected := ending if not attempts and not single and (ending=="taken" or chapter==6) else ""
+	var expected := ending if (not attempts or repeat_choice) and not single and (ending=="taken" or chapter==6) else ""
+	repeat_choice = false
 	if state.run.ending_choice()!=expected:
 		failed = "wrong apartment choice on chapter %d"%chapter
 	if debug:
@@ -265,6 +276,11 @@ func update() -> void:
 					saved_perk = ""
 					if attempts>7:
 						failed = "attempt limit"
+					elif chapter==6 and ending and state.current_floor_index==0:
+						# A fresh ground-floor attempt loses the dose. Repeat the
+						# choice via the apartment to exercise the requested ending.
+						repeat_choice = true
+						tap(KEY_ESCAPE)
 					else:
 						tap(KEY_R)
 			"score": results()

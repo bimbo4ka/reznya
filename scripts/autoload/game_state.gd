@@ -8,6 +8,8 @@ const SCENE_WORLD := "res://scenes/world/world.tscn"
 const SCENE_CUTSCENE := "res://scenes/ui/cutscene_screen.tscn"
 const SCENE_SECRET_CLUB := "res://scenes/ui/secret_club.tscn"
 
+var current_floor_index := 0
+var floor_checkpoint := {}
 var current_level_index := 0
 var current_cutscene_id := "CS_01"
 var discovered_clues: Dictionary = {}
@@ -76,6 +78,7 @@ func _exit_tree() -> void:
 	prefs.close()
 
 func use_profile(path: String) -> void:
+	clear_floor()
 	profile = path
 	run = Run.new(profile)
 	current_level_index = run.chapter-1
@@ -107,7 +110,21 @@ func start_new_campaign() -> void:
 	current_level_index = 0
 	play_cutscene("CS_01")
 
+func clear_floor() -> void:
+	current_floor_index = 0
+	floor_checkpoint.clear()
+
+func restart_current_floor() -> void:
+	if current_floor_index==0:
+		prepare_run(current_level_index)
+	else:
+		run.restore_floor(floor_checkpoint)
+		discovered_clues = floor_checkpoint.journal.duplicate(true)
+	get_tree().paused = false
+	get_tree().change_scene_to_file(SCENE_WORLD)
+
 func prepare_run(index: int) -> void:
+	clear_floor()
 	var armed := run.wager_armed
 	var queued := run.next_perk
 	var monochrome := run.mono
@@ -146,6 +163,7 @@ func play_secret_club(from_journal:=false) -> void:
 
 func go_to_main_menu(page: String="menu") -> void:
 	get_tree().paused = false
+	clear_floor()
 	menu_page = page
 	AudioSynth.stop_music()
 	if run.entered or run.settled:

@@ -25,6 +25,11 @@ var hp: int:
 		return 0 if is_dead else MAX_HP
 var _world: Node
 var _camera: Camera2D
+var _zoom_pulse := 0.0
+var _finishing: CharacterBody2D
+var _finish_time := 0.0
+var _strikes := 0
+var _guard_time := 0.0
 var _col: CollisionShape2D
 var _attack_cooldown := 0.0
 var _empty_click_delay := 0.0
@@ -111,7 +116,16 @@ func _get_look_ahead_offset() -> Vector2:
 		return diff.limit_length(680.0)*0.58
 	return diff.limit_length(340.0)*0.34
 
+func kill_impact(axis: Vector2) -> void:
+	var gain := GameState.prefs.shake/100.0
+	_kick = axis*10*gain
+	_zoom_pulse = 0.03*gain
+
 func _physics_process(delta: float) -> void:
+	_guard_time = maxf(0,_guard_time-delta)
+	if _zoom_pulse>0:
+		_zoom_pulse = maxf(0,_zoom_pulse-delta*0.28)
+		_camera.zoom = Vector2.ONE*(CAMERA_ZOOM+_zoom_pulse)
 	_hit_flash = maxf(0,_hit_flash-delta)
 	_shake_strength = maxf(0,_shake_strength-delta*38.0)
 	_attack_cooldown = maxf(0,_attack_cooldown-delta)
@@ -136,6 +150,10 @@ func _physics_process(delta: float) -> void:
 		queue_redraw()
 		return
 	var run := GameState.run
+	if _finish_time>0:
+		_finish_step(delta)
+		queue_redraw()
+		return
 	var input_vec := Input.get_vector("move_left","move_right","move_up","move_down")
 	var speed := MOVE_SPEED*(0.92 if run.look=="biker" else 1.0)
 	var accel := (5600.0 if input_vec.is_zero_approx() else 5200.0)*(1.35 if run.look=="sport" else 1.0)
@@ -343,16 +361,43 @@ func _place_for_finish(foe: Node2D,dir: Vector2) -> void:
 	if fraction.is_empty() or fraction[0]>=0.999:
 		global_position = target
 
+func _finish_step(delta: float) -> void:
+	_finish_time = maxf(0,_finish_time-delta)
+	if _strikes>=3:
+		return
+	if not is_instance_valid(_finishing) or _finishing.state!=_finishing.State.DOWNED:
+		_finish_time = 0
+		return
+	if _finish_time>0.22-_strikes*0.07:
+		return
+	_strikes += 1
+	var dir := Vector2.from_angle(rotation)
+	_guard_time = 0.05
+	_swing_visual = 0.155
+	_swing_range = 42.0
+	_kick = dir*7*GameState.prefs.shake/100.0
+	_world.spawn_blood(_finishing.position,dir,6,6)
+	if _strikes==3:
+		_finishing.execute(dir)
+		_world.register_combo_kill("finish")
+	else:
+		AudioSynth.play_sfx("melee_hit",0.12,-2)
+
 func _perform_interact() -> void:
+	if _finish_time>0:
+		return
 	var downed := _find_nearest_downed(58)
 	if downed:
 		var dir := global_position.direction_to(downed.global_position)
 		_place_for_finish(downed,dir)
 		rotation = dir.angle()
-		_swing_visual = 0.155
-		_swing_range = 42.0
-		downed.execute(dir)
-		_world.register_combo_kill("finish")
+		_finishing = downed
+		downed._downed_timer = maxf(downed._downed_timer,0.3)
+		downed.velocity = Vector2.ZERO
+		velocity = Vector2.ZERO
+		_finish_time = 0.22
+		_strikes = 0
+		_finish_step(0)
 		return
 	if _world.near_stairs() and not _world.downstairs_left:
 		_world.use_stairs()
@@ -475,7 +520,7 @@ func _nearest(group: String,limit: float) -> Node2D:
 	return best
 
 func take_damage(amount: int, hit_dir: Vector2) -> void:
-	if is_dead or amount<=0:
+	if is_dead or amount<=0 or _guard_time>0:
 		return
 	_world.on_wound()
 	damaged.emit()
@@ -500,7 +545,7 @@ func _draw() -> void:
 	if is_dead:
 		Ink.fallen(self,Color(outfit[1]),false,true)
 		return
-	if not _laser_end.is_zero_approx() and _laser_end.x>22:
+	if _finish_time<=0 and not _laser_end.is_zero_approx() and _laser_end.x>22:
 		draw_line(Vector2(22,0),_laser_end,Color(_laser_color,0.52),1.7)
 		draw_circle(_laser_end,5.0,Color(_laser_color,0.41))
 		draw_circle(_laser_end,2.7,_laser_color)
@@ -514,4 +559,4 @@ func _draw() -> void:
 			draw_arc(Vector2.ZERO,_swing_range+1,tip,minf(tail,tip+0.65),16,Color.WHITE,2)
 		else:
 			draw_arc(Vector2.ZERO,_swing_range,-1.0+arc,0.08+arc,14,Color(AIM_FREE,1-arc),5.0)
-	Ink.person(self,"hero",Color(outfit[1]),Color(outfit[2]),weapon_id,_step,velocity.length()/MOVE_SPEED,_recoil,_swing_visual,_hit_flash,0)
+	Ink.person(self,"hero",Color(outfit[1]),Color(outfit[2]),"fists" if _finish_time>0 else weapon_id,_step,velocity.length()/MOVE_SPEED,_recoil,_swing_visual,_hit_flash,0)

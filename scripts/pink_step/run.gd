@@ -63,6 +63,25 @@ func selected_mix(index: int) -> void:
 	mix = posmod(index,MIXES.size())
 	_save()
 
+# Attempt-local values only. Keep settings, failure history and permanent unlocks.
+const FLOOR_FIELDS := ["points","kills","elapsed","wounds","clues","finds","wallet",
+	"earned","banked","combo","peak","remaining","stake","needed","doubled","papers",
+	"tapes","consoles","terminals","entered","pills_taken","pills_flushed"]
+
+func snapshot_floor() -> Dictionary:
+	var snapshot := {}
+	for field in FLOOR_FIELDS:
+		snapshot[field] = get(field)
+	return snapshot
+
+func restore_floor(snapshot: Dictionary) -> void:
+	for field in FLOOR_FIELDS:
+		set(field,snapshot[field])
+	if wager_live:
+		lost_wager = true
+		wager_live = false
+	_save()
+
 func toggle_bet() -> void:
 	if not entered and (wallet>=WAGER or wager_armed):
 		wager_armed = not wager_armed

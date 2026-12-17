@@ -55,6 +55,7 @@ var _combo := 0
 var _max_combo := 0
 var _score := 0
 var _clear_time := 0.0
+var _stop_after_hit := false
 var _hitstop := 0.0
 var _light_time := 0.0
 var _bullets: Array[Dictionary] = []
@@ -85,7 +86,8 @@ func _ready() -> void:
 	get_tree().paused = false
 	AudioSynth.shock(0)
 	_rng.seed = 9307
-	if GameState.run.entered or GameState.run.settled or GameState.run.chapter!=GameState.current_level_index+1:
+	floor_index = GameState.current_floor_index
+	if (floor_index==0 and GameState.run.entered) or GameState.run.settled or GameState.run.chapter!=GameState.current_level_index+1:
 		GameState.prepare_run(GameState.current_level_index)
 	run = GameState.run
 	_level_data = GameState.get_current_level_data()
@@ -99,9 +101,12 @@ func _ready() -> void:
 	_hud.pause_toggled.connect(_on_pause)
 	_build_level()
 	AudioSynth.play_music(_level_data.music)
-	AudioSynth.set_muffled(true)
+	AudioSynth.set_muffled(not run.entered)
 	_hud.setup(self)
 	_hud.set_level_info(_level_data.code,_level_data.name)
+	_combo = run.combo
+	_max_combo = run.peak
+	_hud.set_combo(_combo)
 	_hud.set_enemies_remaining(_alive_enemies,_total_enemies)
 	_hud.set_clues_count(_found_clues,_total_clues)
 	_hud.set_hp(_player.hp,_player.MAX_HP)
@@ -165,16 +170,23 @@ func _build_level() -> void:
 		_doors.append(door)
 		if door.locked:
 			_gates.append(door)
-	for w in _level_data.weapons:
-		spawn_weapon_pickup(w.id,w.pos)
-	for p in _level_data.get("terminals",[]):
-		spawn_weapon_pickup("terminal",p)
-	if run.mix==2:
-		for p in _level_data.tapes:
-			spawn_weapon_pickup("tape",p)
-	if run.mix==3:
-		for p in _level_data.panels:
-			spawn_weapon_pickup("console",p)
+	var checkpoint := GameState.floor_checkpoint
+	if floor_index==1:
+		_floor_layer.stairs_open = true
+		for item in checkpoint.items:
+			spawn_weapon_pickup(item.id,item.pos,item.ammo)
+		_found_clues = run.clues
+	else:
+		for w in _level_data.weapons:
+			spawn_weapon_pickup(w.id,w.pos)
+		for p in _level_data.get("terminals",[]):
+			spawn_weapon_pickup("terminal",p)
+		if run.mix==2:
+			for p in _level_data.tapes:
+				spawn_weapon_pickup("tape",p)
+		if run.mix==3:
+			for p in _level_data.panels:
+				spawn_weapon_pickup("console",p)
 	_total_clues = _level_data.clues.size()
 	for c in _level_data.clues:
 		var note := CLUE_SCENE.instantiate()
@@ -182,10 +194,20 @@ func _build_level() -> void:
 		note.z_index = 2
 		_map.add_child(note)
 		note.setup(c,self)
+		if floor_index==1 and c.id in checkpoint.pages:
+			note.collected = true
+			note.unlocked = true
+			note.collision_layer = 16
 		if note.is_stash:
 			_stash = note
+			if floor_index==1 and checkpoint.stash_open:
+				note.unlocked = true
+				note.collision_layer = 16
 	_player = PLAYER_SCENE.instantiate()
-	_player.position = _level_data.player_spawn
+	_player.position = stairs[1] if floor_index==1 else _level_data.player_spawn
+	if floor_index==1:
+		_player.weapon_id = checkpoint.weapon_id
+		_player.ammo = checkpoint.ammo
 	_player.setup(self)
 	_map.add_child(_player)
 	_player.weapon_changed.connect(_hud.set_weapon)
@@ -241,6 +263,9 @@ func _spawn_cast() -> void:
 					cast[i+1][key] = tmp
 	for i in cast.size():
 		var d: Dictionary = cast[i]
+		if floor_index==1 and not same_floor(d.pos):
+			_alive_enemies -= 1
+			continue
 		var e := ENEMY_SCENE.instantiate()
 		e.position = d.pos
 		if stairs and not _level_data.upstairs.has_point(d.pos):
@@ -307,6 +332,7 @@ func _physics_process(delta: float) -> void:
 			shell.age += delta
 			if shell.age >= SHELL_TIME:
 				_decal_layer.land_casing(shell)
+				AudioSynth.play_sfx("casing",0.15,-15)
 				_shells.remove_at(i)
 		_fx_layer.queue_redraw()
 	if _transitioning or _player.is_dead:
@@ -417,6 +443,9 @@ func _process(delta: float) -> void:
 		_hitstop = maxf(0,_hitstop-delta/Engine.time_scale)
 		if _hitstop==0.0:
 			Engine.time_scale = 1.0
+			if _stop_after_hit:
+				_stop_after_hit = false
+				AudioSynth.stop_music()
 	if surrender:
 		_dawn += delta
 		if _dawn>1.1 and AudioSynth._current_track!="sirens" and not GameState.closing:
@@ -484,9 +513,32 @@ func same_floor(pos: Vector2) -> bool:
 func near_stairs() -> bool:
 	return stairs and _player.position.distance_to(stairs[floor_index])<=53.0
 
+func _save_landing() -> void:
+	if _last_victim:
+		register_combo_kill()
+	var checkpoint := run.snapshot_floor()
+	checkpoint.weapon_id = _player.weapon_id
+	checkpoint.ammo = _player.ammo
+	checkpoint.journal = GameState.discovered_clues.duplicate(true)
+	checkpoint.pages = []
+	checkpoint.stash_open = _stash!=null and _stash.unlocked
+	for note in get_tree().get_nodes_in_group("clues"):
+		if note.collected:
+			checkpoint.pages.append(note.clue_data.id)
+	checkpoint.items = []
+	for item in get_tree().get_nodes_in_group("pickups"):
+		if not item.is_queued_for_deletion():
+			checkpoint.items.append({"id":item.weapon_id,"pos":item.position,"ammo":item.ammo})
+	GameState.floor_checkpoint = checkpoint
+	GameState.current_floor_index = 1
+
 func use_stairs() -> void:
 	if downstairs_left or not near_stairs():
 		return
+	if floor_index==0 and GameState.floor_checkpoint.is_empty():
+		_save_landing()
+		_stop_after_hit = false
+		AudioSynth.play_music(_level_data.music)
 	floor_index = 1-floor_index
 	_forget_memory()
 	_player.position = stairs[floor_index]
@@ -812,7 +864,13 @@ func on_wound() -> void:
 	_combo = 0
 	_hud.set_combo(0)
 
+func _floor_clear_impact() -> void:
+	_stop_after_hit = true
+	trigger_hitstop(0.09,8)
+
 func _on_enemy_died(enemy: Node2D) -> void:
+	AudioSynth.duck_music()
+	_player.kill_impact(enemy.velocity.normalized())
 	if not run.entered:
 		begin_combat()
 	if _last_victim:
@@ -821,6 +879,7 @@ func _on_enemy_died(enemy: Node2D) -> void:
 	if stairs and not _level_data.upstairs.has_point(enemy.position):
 		downstairs_left -= 1
 		if downstairs_left==0:
+			_floor_clear_impact()
 			_floor_layer.stairs_open = true
 			_hud.show_curator_toast("Первый этаж зачищен. Лестница открыта.",2.6)
 	_alive_enemies = maxi(0,_alive_enemies-1)
@@ -839,7 +898,7 @@ func _on_enemy_died(enemy: Node2D) -> void:
 		_exit_active = true
 		_forget_memory()
 		_clear_time = run.elapsed
-		AudioSynth.stop_music()
+		_floor_clear_impact()
 		if run.chapter==6:
 			surrender = true
 			_player.lay_down()
@@ -887,5 +946,7 @@ func _restart_level() -> void:
 		return
 	Engine.time_scale = 1
 	get_tree().paused = false
-	GameState.prepare_run(GameState.current_level_index)
-	get_tree().reload_current_scene()
+	if _hud._mode=="score":
+		GameState.start_level(GameState.current_level_index)
+	else:
+		GameState.restart_current_floor()

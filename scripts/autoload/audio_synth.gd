@@ -19,6 +19,7 @@ var _withdrawal := AudioStreamPlayer.new()
 var _heartbeat := 0.0
 var _music_gain := 0.0
 var _effect_gain := 0.0
+var _pitch_rng := RandomNumberGenerator.new()
 var _muted_room := false
 
 func mix_levels(music: int, effects: int) -> void:
@@ -51,7 +52,7 @@ func spatial(id: String,pan: float,level: float) -> void:
 			player.position = center+Vector2.RIGHT*pan*center.x
 			player.stream = _sfx_streams[id]
 			player.volume_db = level-4.0+_effect_gain
-			player.pitch_scale = randf_range(0.946,1.054)
+			player.pitch_scale = _pitch_rng.randf_range(0.946,1.054)
 			player.play()
 			return
 	play_sfx(id,0.06,level)
@@ -102,7 +103,20 @@ func _ready() -> void:
 	_build_sfx()
 	_build_music_loops()
 
+const COMBAT_SFX := ["pistol","shotgun","smg","melee_swing","melee_hit","execute","door_kick","glass_break","empty","cock","casing","player_death"]
+
 func _build_sfx() -> void:
+	for id in COMBAT_SFX:
+		for ext in ["wav","ogg"]:
+			var path := "res://assets/sfx/%s.%s"%[id,ext]
+			if ResourceLoader.exists(path):
+				var stream := load(path) as AudioStream
+				if stream:
+					_sfx_streams[id] = stream
+					break
+	for id in ["cock","casing"]:
+		if not _sfx_streams.has(id):
+			_sfx_streams[id] = _make_click()
 	_sfx_streams["crack"] = _foley(0.29,0)
 	_sfx_streams["cry"] = _foley(0.32,1)
 	_sfx_streams["gasp"] = _foley(0.43,2)
@@ -113,26 +127,36 @@ func _build_sfx() -> void:
 	_sfx_streams["wood"] = _make_impact(0.124,209.0,59.0,0.45)
 	_sfx_streams["pulse"] = _make_impact(0.34,88.0,42.0,0.78)
 	_sfx_streams["thump"] = _make_impact(0.27,131.0,43.0,0.86)
-	_sfx_streams["pistol"] = _make_gunshot(0.36, 420.0, 79.0, 0.89)
-	_sfx_streams["shotgun"] = _make_gunshot(0.49, 280.0, 53.0, 1.0)
-	_sfx_streams["smg"] = _make_gunshot(0.215, 610.0, 104.0, 0.73)
+	if not _sfx_streams.has("pistol"):
+		_sfx_streams["pistol"] = _make_gunshot(0.36, 420.0, 79.0, 0.89)
+	if not _sfx_streams.has("shotgun"):
+		_sfx_streams["shotgun"] = _make_gunshot(0.49, 280.0, 53.0, 1.0)
+	if not _sfx_streams.has("smg"):
+		_sfx_streams["smg"] = _make_gunshot(0.215, 610.0, 104.0, 0.73)
 	_sfx_streams["shock"] = _make_impact(0.38,119.0,31.0,0.98)
 	_sfx_streams["splash"] = _make_splash()
-	_sfx_streams["melee_swing"] = _make_whoosh(0.11, 420.0, 140.0)
+	if not _sfx_streams.has("melee_swing"):
+		_sfx_streams["melee_swing"] = _make_whoosh(0.11, 420.0, 140.0)
 	_sfx_streams["katana"] = _blade_swish()
-	_sfx_streams["melee_hit"] = _make_impact(0.14, 150.0, 50.0, 0.9)
-	_sfx_streams["execute"] = _make_impact(0.22, 120.0, 38.0, 1.0)
-	_sfx_streams["door_kick"] = _make_impact(0.15, 190.0, 65.0, 0.8)
+	if not _sfx_streams.has("melee_hit"):
+		_sfx_streams["melee_hit"] = _make_impact(0.14, 150.0, 50.0, 0.9)
+	if not _sfx_streams.has("execute"):
+		_sfx_streams["execute"] = _make_impact(0.22, 120.0, 38.0, 1.0)
+	if not _sfx_streams.has("door_kick"):
+		_sfx_streams["door_kick"] = _make_impact(0.15, 190.0, 65.0, 0.8)
 	_sfx_streams["pickup"] = _make_tone(0.07, 520.0, 780.0, 0.35)
 	_sfx_streams["throw"] = _make_whoosh(0.09, 600.0, 240.0)
-	_sfx_streams["empty"] = _make_click()
+	if not _sfx_streams.has("empty"):
+		_sfx_streams["empty"] = _make_click()
 	_sfx_streams["alert"] = _make_tone(0.12, 740.0, 920.0, 0.35)
 	_sfx_streams["clue"] = _make_chime(0.32, [440.0, 554.37, 659.25])
-	_sfx_streams["player_death"] = _make_gunshot(0.35, 240.0, 45.0, 0.95)
+	if not _sfx_streams.has("player_death"):
+		_sfx_streams["player_death"] = _make_gunshot(0.35, 240.0, 45.0, 0.95)
 	_sfx_streams["stage_clear"] = _make_tone(0.25, 320.0, 160.0, 0.3)
 	_sfx_streams["ui_blip"] = _make_tone(0.04, 680.0, 720.0, 0.22)
 	_sfx_streams["type"] = _make_tone(0.024, 660.0, 344.0, 0.16)
-	_sfx_streams["glass_break"] = _make_glass_shatter(0.28)
+	if not _sfx_streams.has("glass_break"):
+		_sfx_streams["glass_break"] = _make_glass_shatter(0.28)
 
 func _build_music_loops() -> void:
 	_music_streams["side_a"] = preload("res://assets/pink_step/side_a.ogg")
@@ -186,12 +210,14 @@ func _make_withdrawal() -> AudioStreamWAV:
 	return _pack_wav(samples,true)
 
 func play_sfx(sfx_name: String, pitch_jitter: float = 0.08, volume_offset_db: float = 0.0) -> void:
+	if sfx_name in ["shotgun","glass_break"]:
+		duck_music()
 	if not _sfx_streams.has(sfx_name):
 		return
 	for p in _sfx_players:
 		if not p.playing:
 			p.stream = _sfx_streams[sfx_name]
-			p.pitch_scale = 1.0 if pitch_jitter==0 else randf_range(1.0 - pitch_jitter, 1.0 + pitch_jitter)
+			p.pitch_scale = 1.0 if pitch_jitter==0 else _pitch_rng.randf_range(1.0 - pitch_jitter, 1.0 + pitch_jitter)
 			p.volume_db = -4.0 + volume_offset_db + _effect_gain
 			p.play()
 			return
@@ -200,7 +226,7 @@ func play_sfx(sfx_name: String, pitch_jitter: float = 0.08, volume_offset_db: fl
 		return
 	# Fallback if all busy
 	_sfx_players[0].stream = _sfx_streams[sfx_name]
-	_sfx_players[0].pitch_scale = randf_range(1.0 - pitch_jitter, 1.0 + pitch_jitter)
+	_sfx_players[0].pitch_scale = _pitch_rng.randf_range(1.0 - pitch_jitter, 1.0 + pitch_jitter)
 	_sfx_players[0].volume_db = -4.0 + volume_offset_db + _effect_gain
 	_sfx_players[0].play()
 
@@ -230,6 +256,16 @@ func play_music(track_id: String) -> void:
 	_music_player.play()
 
 var _room_fade: Tween
+
+func duck_music(db: float = -4.5,dur: float = 0.09) -> void:
+	if not _music_player.playing or _muted_room:
+		return
+	if _room_fade and _room_fade.is_valid():
+		_room_fade.kill()
+	var normal := -10.0+_music_gain
+	_music_player.volume_db = normal+db
+	_room_fade = create_tween().set_ignore_time_scale(true)
+	_room_fade.tween_property(_music_player,"volume_db",normal,dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 func fade_music_out(duration: float) -> void:
 	if _room_fade and _room_fade.is_valid():
