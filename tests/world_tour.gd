@@ -60,7 +60,7 @@ func start() -> void:
 		var camera: Camera2D = player._camera
 		var zoom := camera.zoom
 		var origin := player.position
-		var bounds: Vector2 = game._level_data.bounds
+		var bounds: Vector2 = game._level_data.get("lower_bounds",game._level_data.bounds)
 		camera.zoom = Vector2.ONE*minf(1200/bounds.x,660/bounds.y)
 		player.position = bounds/2
 		camera.offset = Vector2.ZERO
@@ -69,6 +69,12 @@ func start() -> void:
 		game._hud.hide()
 		player.hide()
 		await shot(str(n)+"plan")
+		if game.stairs:
+			camera.zoom = Vector2.ONE*0.88
+			player.position = game._level_data.upstairs.get_center()
+			camera.reset_smoothing()
+			camera.force_update_scroll()
+			await shot(str(n)+"upper")
 		game._hud.show()
 		player.show()
 		player.position = origin

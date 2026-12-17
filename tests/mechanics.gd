@@ -77,6 +77,7 @@ func begin() -> void:
 	await crowd_and_posts()
 	await squad_behavior()
 	await hidden_passages()
+	await stair_access()
 	await evidence_lock()
 	await delivery_effects()
 	await audio_drain()
@@ -673,6 +674,30 @@ func hidden_passages() -> void:
 	world.spawn_thrown_weapon("pistol",center+Vector2.UP*65,Vector2.DOWN)
 	await frame(8)
 	check(panel.broken,"any thrown weapon breaches")
+
+func stair_access() -> void:
+	for level in range(2,6):
+		await reset(level)
+		world.begin_combat()
+		hero.set_physics_process(false)
+		var lower: Vector2 = world.stairs[0]
+		var upper: Vector2 = world.stairs[1]
+		hero.position = lower
+		hero._perform_interact()
+		check(hero.position==lower and world.downstairs_left>0,"stairs start locked")
+		var post = world._enemies[world.downstairs_left]
+		world.dispatch_noise(lower+Vector2.RIGHT*180,5000)
+		check(post._watch_time==0 and post.state==post.State.PATROL,"distant noise isolated")
+		world.dispatch_noise(lower,500)
+		check(post._watch_time>0 and world._boss.sleeping,"landing hears noise without waking target")
+		for enemy in world._enemies:
+			if world.same_floor(enemy.position):
+				enemy._die(Vector2.RIGHT)
+		check(world.downstairs_left==0 and not world._final_open and not world._exit_active,"first floor clear")
+		hero._perform_interact()
+		check(hero.position==upper and world.floor_index==1,"upstairs")
+		hero._perform_interact()
+		check(hero.position==lower and world.floor_index==0,"return downstairs")
 
 func evidence_lock() -> void:
 	await reset(2)

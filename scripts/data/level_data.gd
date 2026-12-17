@@ -201,6 +201,8 @@ static func get_levels() -> Array:
 		if i<3:
 			_partitions(s)
 		_light_wells(s)
+		if i>=2:
+			preload("res://scripts/data/upper_floors.gd").build(s)
 	return stages
 
 # Non-walkable light wells cut sightlines. Use one solid footprint so

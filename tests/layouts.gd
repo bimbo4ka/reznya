@@ -53,6 +53,8 @@ func verify(s: Dictionary) -> void:
 					print("FAIL ",s.code," blocked door approach ",landing," by ",block)
 					issues += 1
 	var points := [[s.player_spawn,14,"spawn"]]
+	for landing in s.get("stairs",[]):
+		points.append([landing,44,"stairs"])
 	if (s.index<2 and s.memories) or (s.index>=2 and s.memories.size() not in [1,2]):
 		print("FAIL ",s.code," unexpected memory count")
 		issues += 1
@@ -104,14 +106,20 @@ func verify_gates(s: Dictionary) -> void:
 		var b := Vector2i((wall.grow(13).end/STEP).floor()).min(grid.region.end-Vector2i.ONE)
 		grid.fill_solid_region(Rect2i(a,b-a+Vector2i.ONE))
 	var start := Vector2i((s.player_spawn/STEP).round())
+	var upper := start
+	if s.has("stairs"):
+		upper = Vector2i((s.stairs[1]/STEP).round())
+		if grid.get_id_path(start,Vector2i((s.stairs[0]/STEP).round())).is_empty():
+			print("FAIL stairs ",s.code)
+			issues += 1
 	var boss := Vector2i((s.enemies[-1].pos/STEP).round())
-	if grid.is_point_solid(start) or grid.is_point_solid(boss) or not grid.get_id_path(start,boss).is_empty():
+	if grid.is_point_solid(start) or grid.is_point_solid(boss) or not grid.get_id_path(upper,boss).is_empty():
 		print("FAIL ",s.code," boss reachable before unlock or invalid start/goal")
 		issues += 1
 	# All guards outside the final group must be reachable before the gates open.
 	for unit in s.enemies.slice(0,s.enemies.size()-s.last_group):
 		var post := Vector2i((unit.pos/STEP).round())
-		if grid.get_id_path(start,post).is_empty():
+		if grid.get_id_path(upper if s.has("stairs") and s.upstairs.has_point(unit.pos) else start,post).is_empty():
 			print("FAIL ",s.code," guard behind gate ",unit.pos)
 			issues += 1
 	for panel in s.shortcuts:

@@ -46,6 +46,9 @@ var _stash: ClueNote
 var _shortcuts: Array[BreakablePanel] = []
 var _total_enemies := 0
 var _alive_enemies := 0
+var floor_index := 0
+var stairs: Array = []
+var downstairs_left := 0
 var _total_clues := 0
 var _found_clues := 0
 var _combo := 0
@@ -87,6 +90,7 @@ func _ready() -> void:
 	run = GameState.run
 	_level_data = GameState.get_current_level_data()
 	_bounds = _level_data.bounds
+	stairs = _level_data.get("stairs",[])
 	_palette = _level_data.palette
 	_exit_rect = _level_data.exit_rect
 	_hud.restart_requested.connect(_restart_level)
@@ -240,6 +244,8 @@ func _spawn_cast() -> void:
 		var d: Dictionary = cast[i]
 		var e := ENEMY_SCENE.instantiate()
 		e.position = d.pos
+		if stairs and not _level_data.upstairs.has_point(d.pos):
+			downstairs_left += 1
 		_map.add_child(e)
 		e.setup(d.type,d.weapon,d.patrol,self,_player)
 		e._base_angle = d.get("facing",e.rotation)
@@ -474,12 +480,38 @@ func emit_noise(pos: Vector2,radius: float) -> void:
 func _nearer(a: Node2D,b: Node2D,source: Vector2) -> bool:
 	return a.position.distance_squared_to(source)<b.position.distance_squared_to(source)
 
+func same_floor(pos: Vector2) -> bool:
+	return stairs.is_empty() or _level_data.upstairs.has_point(pos)==(floor_index==1)
+
+func near_stairs() -> bool:
+	return stairs and _player.position.distance_to(stairs[floor_index])<=53.0
+
+func use_stairs() -> void:
+	if downstairs_left or not near_stairs():
+		return
+	floor_index = 1-floor_index
+	_forget_memory()
+	_player.position = stairs[floor_index]
+	_player.velocity = Vector2.ZERO
+	_player._aim_offset = Vector2.ZERO
+	_player._camera.offset = Vector2.ZERO
+	_player._camera.reset_smoothing()
+	_player._camera.force_update_scroll()
+	_hud.show_curator_toast("Этаж %d   /   %s"%[floor_index+1,_level_data.name],1.2)
+	AudioSynth.play_sfx("tile")
+
 func dispatch_noise(pos: Vector2,radius: float) -> void:
 	# The triggering hit and its sound can arrive in the same physics tick.
 	if _studio_delay>0:
 		return
 	var candidates := []
+	var above: bool = stairs and _level_data.upstairs.has_point(pos)
+	var relay: bool = stairs and not above and pos.distance_to(stairs[0])<=minf(140,radius)
 	for e in _enemies:
+		if stairs and _level_data.upstairs.has_point(e.position)!=above:
+			if relay and not e.sleeping and e.state==e.State.PATROL and e.position.distance_to(stairs[1])<320:
+				e.watch(stairs[1],3.5)
+			continue
 		if not e.sleeping and e.state in [e.State.PATROL,e.State.SEARCH,e.State.INVESTIGATE] and e.position.distance_squared_to(pos)<=radius*radius:
 			candidates.append(e)
 	candidates.sort_custom(_nearer.bind(pos))
@@ -785,6 +817,11 @@ func _on_enemy_died(enemy: Node2D) -> void:
 	if _last_victim:
 		register_combo_kill()
 	_last_victim = enemy
+	if stairs and not _level_data.upstairs.has_point(enemy.position):
+		downstairs_left -= 1
+		if downstairs_left==0:
+			_floor_layer.stairs_open = true
+			_hud.show_curator_toast("Первый этаж зачищен. Лестница открыта.",2.6)
 	_alive_enemies = maxi(0,_alive_enemies-1)
 	_hud.set_enemies_remaining(_alive_enemies,_total_enemies)
 	if run.chapter==1 and enemy==_enemies[0]:

@@ -462,7 +462,7 @@ func drive() -> void:
 	var priority := 1e6
 	var level_goal := INVALID
 	for e in game._enemies:
-		if e.state==e.State.DEAD or e.sleeping:
+		if e.state==e.State.DEAD or e.sleeping or not game.same_floor(e.position):
 			continue
 		var dist := here.distance_to(e.position)
 		if dist<closest:
@@ -479,7 +479,7 @@ func drive() -> void:
 			visible = e
 			sight = cost
 	for wp in get_nodes_in_group("pickups"):
-		if wp.is_queued_for_deletion() or wp.is_thrown or wp.position in blocked:
+		if wp.is_queued_for_deletion() or wp.is_thrown or wp.position in blocked or not game.same_floor(wp.position):
 			continue
 		var dist := here.distance_to(wp.position)
 		if wp.weapon_id=="terminal":
@@ -498,7 +498,7 @@ func drive() -> void:
 	var pickup_safe: bool = game._exit_active or not visible or sight>125
 	if game._exit_active:
 		for obj in get_nodes_in_group("clues"):
-			if not obj.collected and here.distance_to(obj.position)<priority:
+			if game.same_floor(obj.position) and not obj.collected and here.distance_to(obj.position)<priority:
 				goal_item = obj
 				priority = here.distance_to(obj.position)
 		if goal_item:
@@ -513,6 +513,13 @@ func drive() -> void:
 		level_goal = nearest.position
 	elif goal_item:
 		level_goal = goal_item.position
+	if game.stairs and not game.downstairs_left and ((game.floor_index==0 and not game._exit_active) or (game.floor_index==1 and game._exit_active and not goal_item)):
+		level_goal = game.stairs[game.floor_index]
+		if game.near_stairs():
+			path.clear()
+			if not hero._interacting:
+				Input.action_press("interact")
+			return
 	var intended := walk_to(level_goal)
 	var step := intended
 	var facing := intended

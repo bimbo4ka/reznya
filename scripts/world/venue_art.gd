@@ -12,6 +12,7 @@ var accent: Color
 var edge: Color
 var chapter: int
 var rng := RandomNumberGenerator.new()
+var stairs_open := false
 var live := Node2D.new()
 var light_time := 0.0
 var cleared := false
@@ -55,11 +56,14 @@ func _draw() -> void:
 	led.clear()
 	vents.clear()
 	_rooftops()
-	draw_rect(Rect2(Vector2.ZERO,data.bounds),data.palette.floor_a)
+	var lower: Vector2 = data.get("lower_bounds",data.bounds)
+	draw_rect(Rect2(Vector2.ZERO,lower),data.palette.floor_a)
 	if chapter in [1,4,5,6]:
 		var entry: Rect2 = data.safe
-		draw_rect(Rect2(0,entry.position.y,entry.position.x,data.bounds.y-entry.position.y),Color("0B0814"))
-		draw_rect(Rect2(entry.end.x,entry.position.y,data.bounds.x-entry.end.x,data.bounds.y-entry.position.y),Color("0B0814"))
+		draw_rect(Rect2(0,entry.position.y,entry.position.x,lower.y-entry.position.y),Color("0B0814"))
+		draw_rect(Rect2(entry.end.x,entry.position.y,data.bounds.x-entry.end.x,lower.y-entry.position.y),Color("0B0814"))
+	if data.has("upstairs"):
+		draw_rect(data.upstairs,data.palette.floor_b)
 	for room in data.rooms:
 		_room(room)
 	_brand()
@@ -86,6 +90,8 @@ func _draw() -> void:
 			fountain = prop.rect.get_center()
 			_pool(self,fountain,124,Color("4DFFDA55"))
 	_scatter()
+	for at: Vector2 in data.get("stairs",[]):
+		_stairwell(at)
 	for court in data.courts:
 		_light_well(court)
 
@@ -389,7 +395,7 @@ func _rooftops() -> void:
 		for y in range(-920,int(data.bounds.y)+1010,179):
 			var at := Vector2(x,y)
 			var size := Vector2(rng.randf_range(115,178),rng.randf_range(123,157))
-			if Rect2(Vector2.ZERO,data.bounds).encloses(Rect2(at,size)):
+			if Rect2(Vector2.ZERO,data.get("lower_bounds",data.bounds)).encloses(Rect2(at,size)) or (data.has("upstairs") and data.upstairs.encloses(Rect2(at,size))):
 				continue
 			var col := Color("111022") if rng.randf()<0.6 else Color("0E0A1A")
 			draw_rect(Rect2(at,size),col)
@@ -398,7 +404,8 @@ func _rooftops() -> void:
 				draw_rect(Rect2(at+Vector2(9+s*14,1),Vector2(10,5)),Color(accent if rng.randf()<0.5 else MINT,rng.randf_range(0.014,0.14)))
 			if rng.randf()>0.59:
 				var vent := at+size*0.5
-				vents.append(vent)
+				if not data.has("upstairs") or not data.upstairs.grow(34).has_point(vent):
+					vents.append(vent)
 				draw_rect(Rect2(vent-Vector2(38,38),Vector2(76,76)),Color("1B172A"))
 				draw_circle(vent,31,Color("080610"))
 			else:
@@ -408,7 +415,33 @@ func _rooftops() -> void:
 		var a := Vector2(78*i-375,-240)
 		draw_line(a,Vector2(data.bounds.x+247,i*58-132),Color("151024"),3)
 
+func _stairwell(at: Vector2) -> void:
+	draw_rect(Rect2(at-Vector2(41,42),Vector2(82,84)),INK)
+	for i in 9:
+		var step := at+Vector2(-32,-36+i*8)
+		var depth := i if at==data.stairs[1] else 8-i
+		draw_rect(Rect2(step,Vector2(64,6)),Color("222030").lerp(Color("787081"),depth/9.0))
+		draw_line(step,step+Vector2(64,0),Color("B9B2B981"),1.5)
+	for side in [-1,1]:
+		var rail := at+Vector2(37*side,0)
+		draw_line(rail-Vector2(0,39),rail+Vector2(0,39),Color("8A8499"),4)
+		for y in [-37,37]:
+			draw_circle(rail+Vector2(0,y),4,CREAM)
+
 func _lights() -> void:
+	for at: Vector2 in data.get("stairs",[]):
+		if not view.has_point(at):
+			continue
+		var tint := MINT if stairs_open else Color("FF567C")
+		_pool(live,at,70,Color(tint,0.18))
+		if stairs_open:
+			var dir := -1 if at==data.stairs[0] else 1
+			for i in [-1,0,1]:
+				var p := at+Vector2(0,i*16+dir*6*sin(light_time*4))
+				for side in [-1,1]:
+					live.draw_line(p+Vector2(side*16,-dir*6),p+Vector2(0,dir*5),tint,4)
+		else:
+			live.draw_line(at-Vector2(32,0),at+Vector2(32,0),tint,6)
 	if fountain!=Vector2.ZERO and view.has_point(fountain):
 		for i in 6:
 			var at := fountain+Vector2.from_angle(i*TAU/6)*24

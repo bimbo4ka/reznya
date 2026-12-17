@@ -29,8 +29,10 @@ func test() -> void:
 				points.append(item.pos)
 		for key in ["tapes","panels","terminals","memories"]:
 			points.append_array(data.get(key,[]))
+		points.append_array(data.get("stairs",[]))
 		for target in points:
-			var path := NavigationServer2D.map_get_path(map,data.player_spawn,target,true)
+			var source: Vector2 = data.stairs[1] if data.has("stairs") and data.upstairs.has_point(target) else data.player_spawn
+			var path := NavigationServer2D.map_get_path(map,source,target,true)
 			count += 1
 			if path.is_empty() or path[-1].distance_to(target)>6.0:
 				failures += 1

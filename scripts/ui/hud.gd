@@ -268,13 +268,16 @@ func _draw_status() -> void:
 	else:
 		_draw_equipment(r.mono)
 	ui.slab(1000,18,260,80,Dark)
-	ui.text("ОСТАЛОСЬ",1017,48,15,Muted)
-	ui.text("%02d"%_alive,1139,49,19,Milk,1)
+	var upstairs: bool = _world.floor_index==1
+	var split: bool = not _world.stairs.is_empty()
+	ui.text("ЭТАЖ %d"%(_world.floor_index+1) if split else "ОСТАЛОСЬ",1017,48,15,Muted)
+	ui.text("%02d"%(_world.downstairs_left if split and not upstairs else _alive),1139,49,19,Milk,1)
 	ui.text("УЛИКИ",1157,48,14,Muted)
 	ui.text("%d/%d"%[_found,_pages],1247,48,16,Milk,1)
-	if _world._exit_active:
-		ui.text("К ВЫХОДУ",1017,81,18,mint)
-		var axis := player.position.direction_to(_world._exit_rect.get_center())
+	if _world._exit_active or (split and not upstairs and not _world.downstairs_left):
+		var leave: bool = _world._exit_active and not upstairs
+		ui.text("К ВЫХОДУ" if leave else ("ВНИЗ" if upstairs else "НА ЭТАЖ 2"),1017,81,18,mint)
+		var axis := player.position.direction_to(_world._exit_rect.get_center() if leave else _world.stairs[_world.floor_index])
 		var tip := Vector2(1227,75)+axis*13
 		var base := tip-axis*20
 		ui.draw_line(base,tip,mint,3)

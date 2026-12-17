@@ -368,6 +368,9 @@ func _perform_interact() -> void:
 			hp_changed.emit(hp,max_hp)
 		_world.register_combo_kill("finish")
 		return
+	if _world.near_stairs() and not _world.downstairs_left:
+		_world.use_stairs()
+		return
 	var clue := _find_nearest_clue(58)
 	if clue:
 		if not clue.unlocked:
@@ -445,6 +448,11 @@ func _update_highlights() -> void:
 		prompt_changed.emit(_hint)
 	elif downed:
 		prompt_changed.emit(key+"Добить")
+	elif _world.near_stairs():
+		if _world.downstairs_left:
+			prompt_changed.emit("Лестница закрыта · Осталось на этаже %d"%_world.downstairs_left)
+		else:
+			prompt_changed.emit(key+("Подняться на второй этаж" if _world.floor_index==0 else "Спуститься на первый этаж"))
 	elif clue:
 		if not clue.unlocked:
 			if _world.has_stash_code:
