@@ -549,6 +549,11 @@ func drive() -> void:
 	if level_goal!=INVALID and level_goal.distance_to(here)<49 and not hero._interacting:
 		if (goal_item and level_goal==goal_item.position) or (gun_item and level_goal==gun_item.position):
 			if pickup_safe:
+				# A nearby clue can be around a corner. Keep following the
+				# path until the same line-of-sight check as E succeeds.
+				if goal_item and level_goal==goal_item.position and goal_item.is_in_group("clues") and not hero._find_nearest_clue(58):
+					move(intended)
+					return
 				if goal_item and level_goal==goal_item.position and goal_item.is_in_group("pickups"):
 					move(intended)
 					return

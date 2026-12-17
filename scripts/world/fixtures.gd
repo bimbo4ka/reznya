@@ -13,6 +13,29 @@ static func paint(c: Node2D,data: Dictionary,rng: RandomNumberGenerator,pink: Co
 	c.draw_rect(Rect2(3-w/2,3-h/2,w-6,h-6),base.darkened(0.25))
 	c.draw_rect(Rect2(3-w/2,2-h/2,w-6,3),base.lightened(0.12))
 	match data.label:
+		"КАШПО":
+			c.draw_rect(Rect2(-w/2+3,-h/2+3,w-6,h-6),Color("B59360"),false,3)
+			c.draw_rect(Rect2(-w/2+7,-h/2+7,w-14,h-14),Color("182129"))
+			var count := maxi(1,roundi(w/39))
+			for i in count:
+				var pos := Vector2(w*((i+0.5)/count-0.5),rng.randf_range(-4,4))
+				_rosette(c,pos,minf(38,h*0.68),rng,i%2==0)
+		"ФОНТАН":
+			c.draw_rect(Rect2(-46,-46,92,92),Color("626656"))
+			c.draw_rect(Rect2(-44,-44,88,88),Color("D7AF72"),false,2)
+			for i in 4:
+				c.draw_circle(Vector2(49,0).rotated(PI/4+i*PI/2),5,Color("E6CE91"))
+			var ring := 48
+			for col in ["101C28","C9B482","657775","103440","18565E","208183","275B68"]:
+				c.draw_circle(Vector2.ZERO,ring,Color(col))
+				ring -= 4
+			for i in 18:
+				var a := rng.randf()*TAU
+				c.draw_arc(Vector2.ZERO,rng.randf_range(16,35),a,a+0.28,5,Color("7CF8E885"),1.8)
+			c.draw_circle(Vector2.ZERO,14,Color("10303D"))
+			c.draw_circle(Vector2.ZERO,11,Color("BA965A"))
+			c.draw_circle(Vector2.ZERO,7,Color("99FBEA"))
+			c.draw_circle(Vector2.ZERO,4,Color.WHITE)
 		"ЛАВКА","VIP-ДИВАН":
 			var n := maxi(2,roundi(w/43))
 			var width := (w-10)/n
@@ -116,3 +139,20 @@ static func paint(c: Node2D,data: Dictionary,rng: RandomNumberGenerator,pink: Co
 			c.draw_circle(Vector2(w*0.34,5),7,LIGHT)
 			c.draw_circle(Vector2(w*0.34,5),4,Color("543547"))
 	c.draw_set_transform(Vector2.ZERO)
+
+static func _rosette(c: Node2D,p: Vector2,r: float,rng: RandomNumberGenerator,bloom: bool) -> void:
+	c.draw_circle(p+Vector2(3,5),r*0.85,Color("08161BA8"))
+	for i in 14:
+		var ray := Vector2.from_angle(i*2.4+rng.randf_range(-0.2,0.2))*r*rng.randf_range(0.82,1.12)*(1.0-i*0.036)
+		var mid := p+ray*0.52
+		var wing := ray.orthogonal()*rng.randf_range(0.15,0.29)
+		var shade := Color("0E473E").lerp(Color("71C474"),i/17.0)
+		c.draw_colored_polygon(PackedVector2Array([p,mid+wing,p+ray,mid-wing]),shade.darkened(0.36))
+		c.draw_colored_polygon(PackedVector2Array([p,mid+wing,p+ray]),shade)
+		c.draw_line(p+ray*0.2,p+ray*0.85,shade.lightened(0.23),1.6)
+	if bloom:
+		for i in 3:
+			var bud := p+Vector2.from_angle(i*2.1)*r*0.39
+			for j in 5:
+				c.draw_circle(bud+Vector2.from_angle(j*TAU/5)*3.6,3.2,Color("F58F93") if i!=1 else Color("FFE8B4"))
+			c.draw_circle(bud,2.4,Color("FFBC48"))

@@ -196,11 +196,59 @@ static func get_levels() -> Array:
 		for pair in _crowd(i):
 			s.civilians.append({"pos":Vector2(pair[0],pair[1]),"refuge":Vector2(pair[2],pair[3])})
 		s.weapons.append({"id":"katana","pos":s.player_spawn+(Vector2(65,20) if i==0 else Vector2(88,40))})
+		_stage_life(s)
 		_insert_gallery(s, [852,952,1032,444,948,444][i], i != 4)
-		if i==1:
-			s.enemies[1].patrol.append_array([Vector2(70,252),Vector2(248,263)])
-			s.enemies[7].patrol.append_array([Vector2(898,212),Vector2(1036,212),Vector2(1036,605),Vector2(898,605)])
 	return stages
+
+# Local coordinates before gallery expansion. Each lane is open at both ends.
+static func _stage_life(s: Dictionary) -> void:
+	var lane: Rect2
+	var fittings: Array
+	var duties: Array
+	match s.index:
+		0: # Backstage passage behind the dressing mirrors.
+			lane = Rect2(864,214,312,110)
+			s.walls.append(Rect2(957,190,126,24))
+			fittings = [["КОФЕ",1120,336,38,52],["КАШПО",40,696,50,48],["КАШПО",281,464,42,45]]
+			duties = [[0,"papers",194,430,-90],[14,"papers",1022,648,90]]
+		1: # Coat check queue and staff lane.
+			lane = Rect2(24,166,90,246)
+			s.walls.append(Rect2(114,214,24,164))
+			fittings = [["КАШПО",40,433,46,46],["КАШПО",1260,125,52,65],["VIP-ДИВАН",1290,489,34,152],["КОФЕ",147,221,38,56]]
+			duties = [[0,"drink",194,312,-129],[2,"phone",242,187,0],[4,"phone",836,380,55],[6,"drink",596,124,90],[8,"drink",551,460,-72],[9,"mix",615,744,-90],[12,"drink",1227,308,90],[14,"phone",1204,686,90]]
+		2: # Service aisle behind the security station.
+			lane = Rect2(24,163,105,587)
+			s.walls.append_array([Rect2(129,201,24,124),Rect2(129,531,24,184)])
+			fittings = [["КАШПО",256,52,56,95],["КАШПО",1056,361,65,57],["СЕРВЕР",155,210,42,104],["КОФЕ",1351,500,40,49]]
+			duties = [[0,"papers",443,133,-90],[1,"papers",790,183,-90],[3,"papers",517,704,90],[5,"phone",554,236,163],[6,"drink",956,448,-90],[9,"papers",905,766,90],[11,"phone",610,835,-95],[13,"papers",1224,645,90],[14,"phone",1140,177,-90]]
+		3: # A cloister along the west side of the banquet hall.
+			lane = Rect2(456,497,91,443)
+			s.walls.append_array([Rect2(547,539,24,133),Rect2(547,833,24,94)])
+			fittings = [["КАШПО",472,90,52,94],["КАШПО",1010,65,52,78],
+				["КАШПО",1187,467,105,69],["КАШПО",1477,467,91,86],
+				["КАШПО",1187,578,51,121],["КАШПО",1514,587,54,143],
+				["КАШПО",1194,798,106,52],["КАШПО",1530,764,40,76],
+				["ФОНТАН",1332,612,96,96],["ЛАВКА",1252,598,30,118],["ЛАВКА",1474,598,30,118]]
+			duties = [[1,"phone",1460,1007,70],[3,"papers",218,1089,-90],[5,"drink",234,599,90],[7,"phone",238,249,-90],[8,"drink",314,100,170],[9,"drink",633,922,-110],[11,"phone",932,601,180],[13,"drink",1450,748,-112],[14,"phone",1447,541,170],[15,"papers",1350,219,90],[19,"drink",824,303,-90]]
+		4: # Cable duct between the recording booths.
+			lane = Rect2(1096,405,164,335)
+			s.walls.append_array([Rect2(1072,421,24,105),Rect2(1072,636,24,62)])
+			fittings = [["КОФР",1633,846,49,78],["КОЛОНКИ",1296,57,51,98],["СЕРВЕР",907,506,26,133],["КОФР",169,437,60,65]]
+			duties = [[0,"papers",1598,901,-25],[2,"mix",1489,625,-90],[3,"phone",1394,481,66],[4,"mix",1494,278,-90],[6,"phone",1144,175,155],[9,"papers",1178,1011,180],[10,"mix",770,228,-90],[12,"mix",875,560,0],[14,"mix",744,994,90],[16,"mix",387,141,-90],[18,"papers",170,1056,-90],[20,"phone",334,768,-105]]
+		_: # Back route behind the two lift lobbies.
+			lane = Rect2(455,24,842,101)
+			s.walls.append_array([Rect2(656,125,126,24),Rect2(964,125,121,24)])
+			fittings = [["КАШПО",55,43,59,72],["КАШПО",1646,38,56,66],["КАШПО",490,884,74,78],["КАШПО",1195,885,68,72],["БАР",1659,988,44,174],["СЕРВЕР",43,975,46,112]]
+			duties = [[0,"papers",816,1056,-90],[2,"phone",1136,934,145],[4,"mix",119,998,180],[6,"papers",230,723,-90],[9,"phone",196,99,-90],[11,"drink",900,117,-90],[13,"phone",1536,112,-90],[15,"papers",1496,612,90],[16,"phone",1620,771,-142],[17,"drink",1620,1057,0],[19,"phone",632,600,-110],[22,"phone",937,710,-105]]
+	s.rooms.append([lane,"",0,Color("202031")])
+	for item in fittings:
+		s.props.append({"label":item[0],"rect":Rect2(item[1],item[2],item[3],item[4])})
+	for post in duties:
+		var unit: Dictionary = s.enemies[post[0]]
+		unit.pos = Vector2(post[2],post[3])
+		unit.patrol = [unit.pos]
+		unit.facing = deg_to_rad(post[4])
+		unit.duty = post[1]
 
 static func _enemy(role: String,gear: String,x: float,y: float,tx: float,ty: float) -> Dictionary:
 	return {"type":role,"weapon":gear,"pos":Vector2(x,y),"patrol":[Vector2(x,y),Vector2(tx,ty)]}
@@ -215,7 +263,7 @@ static func _crowd(index: int) -> Array:
 		[[483,377,393,324],[532,147,397,87],[623,656,807,744]],
 		[[527,275,377,266],[565,503,383,546],[725,324,906,287],[790,565,901,769],[640,123,470,65]],
 		[[480,148,390,56],[837,366,985,347],[592,682,396,828]],
-		[[815,681,696,950],[884,670,1090,680],[262,262,395,385],[1400,644,1368,484]],
+		[[815,681,696,950],[884,670,1090,680],[262,262,395,385],[1307,570,1368,484]],
 		[[666,242,558,339],[795,943,886,833],[1476,337,1332,341]],
 		[]
 	][index]
@@ -469,7 +517,7 @@ static func _build_level_03() -> Dictionary:
 			Rect2(680, 624, 14, 96)
 		],
 		"props": [
-			{"rect":Rect2(55,580,56,169),"label":"ШКАФЧИКИ"},
+			{"rect":Rect2(267,747,46,110),"label":"ШКАФЧИКИ"},
 			{"rect":Rect2(259,282,43,104),"label":"ЛАВКА"},
 			{"rect":Rect2(417,63,92,35),"label":"СТОЛ"},
 			{"rect":Rect2(925,375,62,36),"label":"КОФЕ"},

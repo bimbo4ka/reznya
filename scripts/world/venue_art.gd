@@ -20,6 +20,7 @@ var shadows := true
 var view := Rect2()
 var led: Array[Vector2] = []
 var vents: Array[Vector2] = []
+var fountain := Vector2.ZERO
 
 func init(level: Dictionary) -> void:
 	data = level
@@ -81,6 +82,9 @@ func _draw() -> void:
 		_wall(r)
 	for prop in data.props:
 		Fixtures.paint(self,prop,rng,accent,edge)
+		if prop.label=="ФОНТАН":
+			fountain = prop.rect.get_center()
+			_pool(self,fountain,124,Color("4DFFDA55"))
 	_scatter()
 
 func _shadow(r: Rect2) -> void:
@@ -124,6 +128,12 @@ func _wall(r: Rect2) -> void:
 
 func _room(room: Array) -> void:
 	var r: Rect2 = room[0]
+	if room[1]=="ЗИМНИЙ САД":
+		_conservatory(r)
+		return
+	if room[1]=="":
+		_service_lane(r)
+		return
 	var pattern: int = room[2]
 	var base: Color = room[3] if room.size()>=4 else data.palette.floor_a
 	if chapter==1 and pattern==2:
@@ -186,6 +196,47 @@ func _room(room: Array) -> void:
 	if pattern!=0 and room[1] not in ["ПАРКЕТ","ГАЛЕРЕЯ","ТАНЦПОЛ","БАНКЕТ","ВОКАЛ","КАБИНЕТ"]:
 		var at := r.get_center()+Vector2(0,r.size.y*0.31)
 		_name(room[1],at,14,Color(CREAM,0.32))
+
+func _service_lane(r: Rect2) -> void:
+	var vertical := r.size.y>r.size.x
+	var axis := Vector2.DOWN if vertical else Vector2.RIGHT
+	var across := Vector2.RIGHT if vertical else Vector2.DOWN
+	var length := r.size.dot(axis)
+	var width := r.size.dot(across)
+	draw_rect(r,Color("1514279C"))
+	for side in [-1,1]:
+		var p: Vector2 = r.get_center()+across*side*(width/2-9)-axis*length/2
+		draw_line(p,p+axis*length,Color(accent,0.38),2)
+		for d in range(10,int(length)-13,36):
+			var start := p+axis*d
+			draw_line(start,start+axis*11-across*side*6,Color(edge,0.59),3)
+
+func _conservatory(r: Rect2) -> void:
+	var center := r.get_center()
+	draw_rect(r,Color("122930"))
+	for x in 12:
+		for y in 12:
+			var at := r.position+Vector2(x,y)*36
+			var col := Color("234140") if (x+y)%2 else Color("30514B")
+			draw_rect(Rect2(at+Vector2.ONE,Vector2(34,34)),col)
+			draw_circle(at,3,Color("AE975C"))
+	for radius in [83,89,145,151]:
+		draw_arc(center,radius,0,TAU,80,Color("CEB36B9F"),2.5)
+	for i in 32:
+		var radial := Vector2.from_angle(i*TAU/32)
+		var p := center+radial*117
+		var leaf := radial.orthogonal()*6
+		draw_colored_polygon(PackedVector2Array([p-radial*18,p+leaf,p+radial*18,p-leaf]),Color("98DDB449"))
+	for x in range(15,370,66):
+		var start := r.position+Vector2(x,14)
+		var ray := Vector2(63,390)
+		draw_colored_polygon(PackedVector2Array([start,start+Vector2(41,0),start+Vector2(41,0)+ray,start+ray]),Color("99FFD815"))
+		draw_line(start,start+ray,Color("14203159"),5)
+	for i in 78:
+		var at := r.position+Vector2(rng.randf_range(30,402),rng.randf_range(25,407))
+		draw_line(at,at+Vector2.from_angle(i)*6,Color("ED977AAB") if i%4==0 else Color("94B862A1"),3)
+	_pool(self,center,219,Color("2AEBBA35"))
+	_name("ЗИМНИЙ САД",center+Vector2(0,177),14,Color("E6D599AD"))
 
 func _name(s: String,p: Vector2,n: int,col: Color,font:=FONT) -> void:
 	draw_string(font,p-Vector2(230,-n*0.34),s,HORIZONTAL_ALIGNMENT_CENTER,460,n,col)
@@ -270,7 +321,7 @@ func _brand() -> void:
 					draw_polyline(line,Color(accent,0.66),6)
 					_name("VELVET CROWN",center+Vector2(0,47),19,Color(accent,0.70))
 					for d in data.enemies.slice(-3,-1):
-						var at: Vector2 = d.pos.lerp(d.patrol[1],0.5)
+						var at: Vector2 = d.pos.lerp(d.patrol.back(),0.5)
 						draw_rect(Rect2(at-Vector2(73,27),Vector2(146,54)),Color("151622"))
 						draw_rect(Rect2(at-Vector2(71,25),Vector2(142,50)),Color("877152"),false,2)
 						_name("SERVICE",at,14,Color("977D56"),PIXEL)
@@ -303,6 +354,8 @@ func _exit() -> void:
 
 func _scatter() -> void:
 	for room in data.rooms:
+		if room[1] in ["","ЗИМНИЙ САД"]:
+			continue
 		if chapter==1 and room[1] in ["ТАМБУР","РЕСЕПШН"]:
 			continue
 		var r: Rect2 = room[0]
@@ -356,6 +409,12 @@ func _rooftops() -> void:
 		draw_line(a,Vector2(data.bounds.x+247,i*58-132),Color("151024"),3)
 
 func _lights() -> void:
+	if fountain!=Vector2.ZERO and view.has_point(fountain):
+		for i in 6:
+			var at := fountain+Vector2.from_angle(i*TAU/6)*24
+			var t := fmod(light_time*0.82+i*0.37,1.0) if pulsate else 0.35
+			live.draw_arc(at,2+8*t,0,TAU,10,Color(MINT,1-t),2)
+			live.draw_circle(at,2,CREAM)
 	for i in vents.size():
 		var p := vents[i]
 		if not view.has_point(p):

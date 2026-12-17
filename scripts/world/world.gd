@@ -243,6 +243,8 @@ func _spawn_cast() -> void:
 		_map.add_child(e)
 		e.setup(d.type,d.weapon,d.patrol,self,_player)
 		e._base_angle = d.get("facing",e.rotation)
+		e.duty = d.get("duty","")
+		e._look_t = fmod(i*2.4,TAU)
 		e.rotation = e._base_angle
 		e.sleeping = i>=outer
 		if run.chapter==1 and i>0:

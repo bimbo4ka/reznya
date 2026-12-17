@@ -35,6 +35,16 @@ func start() -> void:
 		game = current_scene
 		await wait_frames(10)
 		var player: CharacterBody2D = game._player
+		var occupied := 0
+		for unit in game._enemies:
+			if unit.duty!="":
+				occupied += 1
+				if unit.patrol_points.size()!=1 or unit.position!=unit.patrol_points[0]:
+					print("FAIL misplaced duty ",unit.duty)
+					failures += 1
+		if occupied==0 or occupied==game._enemies.size():
+			print("FAIL missing mix of duties and security posts ",n)
+			failures += 1
 		var nav = game._nav_region
 		var viewport: SubViewport = game.get_node("Field/Pixels")
 		print("Chapter ",n," actors ",game._enemies.size()," polygons ",nav.navigation_polygon.get_polygon_count()," pixels ",viewport.size," override ",viewport.size_2d_override," hero at ",player.get_global_transform_with_canvas().origin," zoom ",player._camera.zoom)
@@ -48,7 +58,9 @@ func start() -> void:
 		player.set_physics_process(false)
 		game.begin_combat()
 		var places := [[Vector2(574,346),Vector2(1022,517)],[Vector2(540,425),Vector2(1100,360)],[Vector2(741,472),Vector2(1100,295)],[Vector2(812,699),Vector2(238,706)],[Vector2(760,591),Vector2(420,582)],[Vector2(848,552),Vector2(909,1024)]]
-		for j in 2:
+		if n==4:
+			places[3].append(Vector2(1480,735))
+		for j in places[n-1].size():
 			player.global_position = places[n-1][j]
 			player._camera.offset = Vector2.ZERO
 			player._camera.reset_smoothing()

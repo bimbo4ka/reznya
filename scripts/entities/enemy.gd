@@ -19,6 +19,8 @@ var _ammo := -1
 var _patrol_idx := 0
 var _base_angle := 0.0
 var _look_t := 0.0
+var duty := ""
+var _pause := 0.0
 var _called := false
 var _watch_time := 0.0
 var _watch_angle := 0.0
@@ -193,6 +195,7 @@ func watch(pos: Vector2,duration: float) -> void:
 	_alert("?",0.65)
 
 func _process_patrol(delta: float) -> void:
+	_look_t += delta
 	if _watch_time>0:
 		_watch_time -= delta
 		velocity = Vector2.ZERO
@@ -204,13 +207,23 @@ func _process_patrol(delta: float) -> void:
 			_move_along_nav(_stats.patrol_speed,delta)
 			return
 		velocity = Vector2.ZERO
-		_look_t += delta
-		rotation = lerp_angle(rotation,_base_angle+sin(_look_t)*0.6,1-exp(-delta*6))
+		var glance := sin(_look_t)*0.6
+		if duty!="":
+			glance = sin(_look_t*1.3)*0.09 + maxf(0,sin(_look_t*0.84)-0.74)*3.3
+		rotation = lerp_angle(rotation,_base_angle+glance,1-exp(-delta*6))
+		return
+	if _pause>0:
+		_pause -= delta
+		velocity = Vector2.ZERO
+		rotation = lerp_angle(rotation,_base_angle+sin(_look_t*2.1)*0.72,1-exp(-delta*4))
 		return
 	var wp := patrol_points[_patrol_idx]
 	if global_position.distance_to(wp)<19.0:
 		_patrol_idx = (_patrol_idx+1)%patrol_points.size()
-		wp = patrol_points[_patrol_idx]
+		_base_angle = rotation
+		_pause = 0.85+fmod(_look_t+get_index()*0.43,2.1)
+		velocity = Vector2.ZERO
+		return
 	_target(wp)
 	_move_along_nav(_stats.patrol_speed,delta)
 
@@ -577,10 +590,44 @@ func _draw() -> void:
 		draw_arc(Vector2.ZERO,41,-0.89,0.89,14,Color("F8918F"),4)
 	if boss:
 		draw_arc(Vector2.ZERO,27,0,TAU,8,accent,2.0)
-	Ink.person(self,"boss" if boss else enemy_type,body,accent,weapon_id,_step,velocity.length()/220,_recoil,_swing_visual_timer,_hit_flash,_warn)
+	var busy := duty!="" and state==State.PATROL and _watch_time<=0 and _stagger<=0 and position.distance_squared_to(patrol_points[0])<=400
+	Ink.person(self,"boss" if boss else enemy_type,body,accent,"fists" if busy else weapon_id,_step,velocity.length()/220,_recoil,_swing_visual_timer,_hit_flash,_warn)
+	if busy:
+		_occupation()
 	if armor or (enemy_type=="heavy" and _hp>1):
 		for side in [-1,1]:
 			draw_rect(Rect2(-8,15*side-3,15,6),Color("FFE283"))
 			draw_rect(Rect2(-2,15*side-3,3,6),Color("5C3E36"))
 	if _alert_timer>0 and _alert_icon!="":
 		Ink.badge(self,_alert_icon,rotation)
+
+func _occupation() -> void:
+	var lift := maxf(0,sin(_look_t*1.55))
+	var hand := Vector2(9,12)
+	var at := Vector2(21,8)
+	match duty:
+		"drink":
+			at += Vector2(-10,-5)*lift
+			draw_line(hand,at,Color("BA856A"),6)
+			draw_circle(at,8,Color("241725"))
+			draw_circle(at,6,Color("FFE1BC"))
+			draw_circle(at,4,Color("A84928"))
+			draw_circle(at+Vector2(-1,-2),1.6,Color.WHITE)
+		"phone":
+			at += Vector2(-4,-6)*lift
+			draw_line(hand,at,Color("BA856A"),6)
+			draw_circle(at,16,Color("68EBFF28"))
+			draw_rect(Rect2(at-Vector2(7,6),Vector2(15,12)),Color("100F21"))
+			draw_rect(Rect2(at-Vector2(5,4),Vector2(10,8)),Color("74E8ED"))
+			draw_line(at+Vector2(1,-3),at+Vector2(1,2),Color.WHITE,2)
+		"papers":
+			draw_rect(Rect2(15,-11,19,24),Color("483441"))
+			draw_rect(Rect2(17,-10,15,20),Color("F0D6B0"))
+			for j in 4:
+				draw_line(Vector2(19+j*3,-7),Vector2(19+j*3,5),Color("977476"),1.5)
+			draw_line(hand,Vector2(23,lift*10-6),Color("31293C"),3)
+		"mix":
+			for side in [-1,1]:
+				var tip := Vector2(27+sin(_look_t*4+side)*6,side*9)
+				draw_line(Vector2(10,side*12),tip,Color("B48170"),6)
+				draw_circle(tip,3,Color("FFD3AC"))
