@@ -13,7 +13,7 @@ func medicine() -> void:
 	check(not plain.choose_pills(true),"sink is only available in the final chapter")
 	plain.enter()
 	check(not plain.pills_taken and not plain.choose_pills(),"a dose is optional and cannot be taken in combat")
-	for perk in ["","velvet"]:
+	for perk in ["","tempo"]:
 		var dose := Run.new("")
 		dose.next_perk = perk
 		check(dose.choose_pills() and not dose.choose_pills(),"one choice per attempt")
@@ -28,13 +28,14 @@ func medicine() -> void:
 	last.choose(6)
 	check(last.choose_pills(true) and not last.choose_pills(),"no dose after flushing")
 	last.choose(6)
-	last.next_perk = "velvet"
+	last.next_perk = "tempo"
 	last.enter()
 	last.register_kill("finish",false)
 	check(last.pills_flushed and last.score()==100,"story choice does not modify points")
 
 func _initialize() -> void:
 	medicine()
+	check(not Run.PERKS.has("velvet") and not Run.PERKS.has("coda"),"no healing or extra lives")
 	var path := "user://run_test_%d_%d.cfg"%[OS.get_process_id(),Time.get_ticks_usec()]
 	var round_one := Run.new(path)
 	for i in 16:
@@ -110,3 +111,11 @@ func _initialize() -> void:
 	if not failures:
 		print("PASS post-win perk, palette, payouts, rerolls, failed and successful stake, combo, all rank boundaries, profile reload")
 	quit(int(failures!=0))
+	var timed := Run.new("")
+	timed.job = 1
+	for level in 3:
+		timed.wins[1] = level
+		timed.elapsed = [120.0,90.0,65.0][level]
+		check(timed.job_complete(),"time limit inclusive")
+		timed.elapsed += 0.1
+		check(not timed.job_complete(),"overtime")

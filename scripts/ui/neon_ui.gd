@@ -213,7 +213,7 @@ func progress_line(x: float,y: float,w: float,number: int,count: int) -> void:
 	text("%02d / %02d"%[number,count],x+w,y,16,PAPER,1,PIXEL)
 
 
-func options(resume_hp: int = -1) -> void:
+func options() -> void:
 	var cfg := GameState.prefs
 	panel(95,30,1090,660)
 	text("НАСТРОЙКИ",145,101,42)
@@ -229,18 +229,7 @@ func options(resume_hp: int = -1) -> void:
 	slab(143,521,396,39,PANEL,8)
 	slab(143,521,4,39,HOT,8)
 	heart(164,531,true,3)
-	text("Жизни Рин",196,547,17)
-	var hearts_focused := false
-	for i in cfg.HEART_OPTIONS.size():
-		var count: int = cfg.HEART_OPTIONS[i]
-		var x := 310+i*59
-		var selected: bool = count==cfg.hearts
-		var focus := zone("hearts_"+str(count),Rect2(x,521,55,39))
-		hearts_focused = hearts_focused or focus
-		slab(x,521,52,39,HOT if selected else BORDER if focus else INK,8)
-		if focus:
-			slab(x,557,52,3,MINT,1)
-		text(str(count),x+30,548,21,INK if selected and not noir else MILK,0)
+	text("Одно попадание — смерть",196,547,17)
 	var j := 0
 	for id in cfg.KEYS:
 		var active: bool = cfg.capture==id
@@ -248,11 +237,6 @@ func options(resume_hp: int = -1) -> void:
 		button("key_"+id,cfg.KEYS[id][0]+"    /    "+key,638,178+j*35,476,30,active,PINK,15)
 		j += 1
 	var hint := cfg.hint if cfg.hint else "Нажми на параметр, чтобы изменить.    Esc    /    Назад"
-	if not cfg.hint:
-		if resume_hp>=0:
-			hint = "После паузы у Рин будет %d из %d сердец. При перезапуске главы запас восстановится."%[resume_hp,cfg.hearts]
-		elif hearts_focused:
-			hint = "Выбери, сколько сердец будет у Рин в начале каждой главы."
 	text(hint,148,585,16,MUTED)
 	button("done","ГОТОВО",142,610,395,48,true)
 	button("restore","ВЕРНУТЬ КЛАВИШИ",638,610,475,47,false,PINK)
@@ -261,8 +245,6 @@ func option_click(id: String) -> void:
 	var cfg := GameState.prefs
 	if id=="restore":
 		cfg.restore_keys()
-	elif id.begins_with("hearts_"):
-		cfg.set_hearts(id.trim_prefix("hearts_").to_int())
 	elif id.begins_with("key_"):
 		cfg.capture = id.trim_prefix("key_")
 		cfg.hint = ""

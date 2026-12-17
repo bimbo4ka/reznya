@@ -50,7 +50,7 @@ func add_blood_splatter(pos: Vector2,dir: Vector2,amount: int=18,pool_radius: fl
 		var angle := base+_rng.randf_range(-0.79,0.79)
 		if i%5==0:
 			angle = _rng.randf()*TAU
-		var dist := _rng.randf_range(8,57+amount*1.04)
+		var dist := _rng.randf_range(30,115) if amount>=29 else _rng.randf_range(4,14 if amount<=3 else 57+amount*1.04)
 		var axis := Vector2.from_angle(angle)
 		var end := _floor_limit(pos,pos+axis*dist)
 		var wide := _rng.randf_range(2.0,7.6)

@@ -16,6 +16,10 @@ var panicked := false
 var _stats: Dictionary = {}
 var _hp := 1
 var _ammo := -1
+var _rearm: Area2D
+var _seek_left := 0.0
+var _slide_left := 0.0
+var _drag_marks := 0
 var _patrol_idx := 0
 var _base_angle := 0.0
 var _look_t := 0.0
@@ -107,7 +111,10 @@ func promote(health: int) -> void:
 	queue_redraw()
 
 func _physics_process(delta: float) -> void:
-	if state==State.DEAD or sleeping or not _world or not GameState.run.entered or not is_instance_valid(_player) or _player.is_dead:
+	if state==State.DEAD:
+		_slide_body(delta)
+		return
+	if sleeping or not _world or not GameState.run.entered or not is_instance_valid(_player) or _player.is_dead:
 		return
 	_move_pending = false
 	_yield_time = maxf(0,_yield_time-delta)
@@ -139,6 +146,9 @@ func _physics_process(delta: float) -> void:
 				_state_timer = 3.0
 				_alert("?",0.8)
 				_nav_agent.target_position = _target_pos
+				_find_gun()
+		return
+	if _seek_left>0 and _recover_gun(delta):
 		return
 	if _can_see_player():
 		if enemy_type=="sponsor" and not panicked and _isolated():
@@ -479,6 +489,33 @@ func panic() -> void:
 	_alert("!",0.81)
 	_reaction_timer = 0.44
 
+func _find_gun() -> void:
+	var best := 230.0
+	for gun in get_tree().get_nodes_in_group("pickups"):
+		if gun.is_queued_for_deletion() or gun.is_thrown or gun.ammo<=0 or gun.weapon_id not in ["pistol","shotgun","smg"]:
+			continue
+		var distance := position.distance_to(gun.position)
+		if distance<=best and _world._ray(position,gun.position,1|8|32|64).is_empty():
+			best = distance
+			_rearm = gun
+			_seek_left = 1.8
+
+func _recover_gun(delta: float) -> bool:
+	_seek_left -= delta
+	if not is_instance_valid(_rearm) or _rearm.is_queued_for_deletion() or _rearm.is_thrown or _rearm.ammo<=0 or not _world._ray(position,_rearm.position,1|8|32|64).is_empty():
+		_seek_left = 0
+		return false
+	if position.distance_to(_rearm.position)>30:
+		_target(_rearm.position)
+		_move_along_nav(_stats.patrol_speed*1.6,delta)
+		return true
+	weapon_id = _rearm.weapon_id
+	_ammo = _rearm.ammo
+	_rearm.queue_free()
+	_seek_left = 0
+	_attack_cooldown = 0.28
+	return true
+
 func apply_knockdown(dir: Vector2,duration: float=3.2) -> void:
 	if sleeping or state==State.DEAD:
 		return
@@ -490,6 +527,14 @@ func apply_knockdown(dir: Vector2,duration: float=3.2) -> void:
 		_stagger = minf(0.46,duration)
 		velocity = dir.normalized()*132
 		return
+	_seek_left = 0
+	if weapon_id!="fists":
+		var drop := position+dir.normalized()*26
+		if not _world._ray(position,drop,1|8|32|64).is_empty():
+			drop = position
+		_world.drop_weapon_from_enemy.call_deferred(weapon_id,drop,_ammo)
+		weapon_id = "fists"
+		_ammo = 0
 	state = State.DOWNED
 	if not is_in_group("fallen_guards"):
 		add_to_group("fallen_guards")
@@ -522,7 +567,8 @@ func take_hit(damage: int,dir: Vector2,lethal_melee: bool=false,source: String="
 	_hp -= maxi(1,damage)
 	_hit_flash = 0.11
 	if _hp<=0 or state==State.DOWNED:
-		_die(dir,source in ["finish","thrown"] or damage>=2 or boss)
+		var strong := source in ["shotgun","katana","thrown","finish"] or (damage>=2 and source not in ["smg","pistol","mirror_shard","mic_stand"])
+		_die(dir,strong or damage>=2 or boss,400.0 if strong else 140.0 if source=="smg" else 225.0)
 		return true
 	_stagger = 0.13
 	velocity = dir.normalized()*138
@@ -544,9 +590,29 @@ func execute(dir: Vector2) -> void:
 		return
 	AudioSynth.play_sfx("execute")
 	_world.trigger_hitstop(0.055,8.0)
-	_die(dir,true)
+	_die(dir,true,380.0)
 
-func _die(dir: Vector2,sever:=false) -> void:
+func _slide_body(delta: float) -> void:
+	if _slide_left<=0:
+		return
+	var dt := minf(delta,_slide_left)
+	var axis := velocity.normalized()
+	var hit := move_and_collide(velocity*dt)
+	velocity *= 1.0-dt/_slide_left
+	_slide_left -= dt
+	if hit:
+		if hit.get_collider().collision_layer & (1|64):
+			_world.spawn_blood(hit.get_position(),-axis,10,12)
+			AudioSynth.play_sfx("thump",0.08,-8)
+		_slide_left = 0
+	elif _drag_marks<3 and _slide_left<=0.26-_drag_marks*0.085:
+		_world.spawn_blood(position,axis,2,7-_drag_marks)
+		_drag_marks += 1
+	if _slide_left<=0:
+		velocity = Vector2.ZERO
+		collision_mask = 0
+
+func _die(dir: Vector2,sever:=false,impulse:=225.0) -> void:
 	if state==State.DEAD:
 		return
 	state = State.DEAD
@@ -557,8 +623,9 @@ func _die(dir: Vector2,sever:=false) -> void:
 	_nav_agent.avoidance_enabled = false
 	z_index = 1
 	collision_layer = 0
-	collision_mask = 0
-	velocity = Vector2.ZERO
+	collision_mask = 1|8|32|64
+	velocity = dir.normalized()*impulse
+	_slide_left = 0.32
 	_alert_icon = ""
 	_severed = sever
 	rotation = dir.angle()

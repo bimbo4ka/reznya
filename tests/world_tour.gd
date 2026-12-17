@@ -48,7 +48,7 @@ func start() -> void:
 		var nav = game._nav_region
 		var viewport: SubViewport = game.get_node("Field/Pixels")
 		print("Chapter ",n," actors ",game._enemies.size()," polygons ",nav.navigation_polygon.get_polygon_count()," pixels ",viewport.size," override ",viewport.size_2d_override," hero at ",player.get_global_transform_with_canvas().origin," zoom ",player._camera.zoom)
-		if game._enemies.size()!=game._total_enemies or player.hp!=state.prefs.hearts or game._hud._capacity!=player.hp or state.run.entered or nav.navigation_polygon.get_polygon_count()==0 or viewport.size!=Vector2i(640,360):
+		if game._enemies.size()!=game._total_enemies or player.hp!=1 or game._hud._capacity!=player.hp or state.run.entered or nav.navigation_polygon.get_polygon_count()==0 or viewport.size!=Vector2i(640,360):
 			failures += 1
 		await shot(str(n)+"entry")
 		if not save_images:

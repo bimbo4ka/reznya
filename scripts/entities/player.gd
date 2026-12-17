@@ -9,11 +9,10 @@ signal player_died
 
 const Ink := preload("res://scripts/entities/character_ink.gd")
 const ClueNote := preload("res://scripts/entities/clue_note.gd")
-const INVULN_DURATION := 0.35
-const CAMERA_ZOOM := 1.08
-const MOVE_SPEED := 282.0
+const MAX_HP := 1
+const CAMERA_ZOOM := 1.10
+const MOVE_SPEED := 350.0
 const SOLID := 1 | 8 | 32 | 64
-const SHOCK := 0.18
 const AIM_FOE := Color("FF3153")
 const AIM_GLASS := Color("FFD056")
 const AIM_FREE := Color("92EFDE")
@@ -21,13 +20,9 @@ const AIM_FREE := Color("92EFDE")
 var weapon_id := "fists"
 var ammo := -1
 var is_dead := false
-# Keep the damage separate from the selected capacity. Lowering it on pause
-# cannot kill Rin, and cycling it back up cannot erase earlier hits.
-@onready var max_hp: int = GameState.prefs.hearts
-var _lost_hearts := 0
 var hp: int:
 	get:
-		return health_at_capacity(max_hp)
+		return 0 if is_dead else MAX_HP
 var _world: Node
 var _camera: Camera2D
 var _col: CollisionShape2D
@@ -36,10 +31,8 @@ var _empty_click_delay := 0.0
 var _swing_visual := 0.0
 var _swing_range := 48.0
 var _shake_strength := 0.0
-var _invuln_timer := 0.0
 var _hit_flash := 0.0
 var _kick := Vector2.ZERO
-var _shock := 0.0
 var _recoil := 0.0
 var _step := 0.0
 var _foot := 0.0
@@ -79,15 +72,7 @@ func _ready() -> void:
 	_fx_rng.seed = 619
 	release_required()
 	weapon_changed.emit(weapon_id,ammo)
-	hp_changed.emit(hp,max_hp)
-
-func health_at_capacity(capacity: int) -> int:
-	return 0 if is_dead else maxi(1,capacity-_lost_hearts)
-
-func apply_health_setting() -> void:
-	if not is_dead and max_hp!=GameState.prefs.hearts:
-		max_hp = GameState.prefs.hearts
-		hp_changed.emit(hp,max_hp)
+	hp_changed.emit(hp,MAX_HP)
 
 func release_required() -> void:
 	_pressed = Input.is_action_pressed("attack")
@@ -127,9 +112,7 @@ func _get_look_ahead_offset() -> Vector2:
 	return diff.limit_length(340.0)*0.34
 
 func _physics_process(delta: float) -> void:
-	_invuln_timer = maxf(0,_invuln_timer-delta)
 	_hit_flash = maxf(0,_hit_flash-delta)
-	_shock = maxf(0,_shock-delta)
 	_shake_strength = maxf(0,_shake_strength-delta*38.0)
 	_attack_cooldown = maxf(0,_attack_cooldown-delta)
 	if _empty_click_delay > 0:
@@ -147,7 +130,6 @@ func _physics_process(delta: float) -> void:
 	_kick = _kick.move_toward(Vector2.ZERO,delta*104)
 	if _shake_strength>0:
 		_camera.offset += Vector2.from_angle(_fx_rng.randf()*TAU)*_shake_strength*GameState.prefs.shake/100.0
-	AudioSynth.shock(shock_amount())
 	if is_dead:
 		velocity = velocity.move_toward(Vector2.ZERO,900.0*delta)
 		move_and_slide()
@@ -156,7 +138,7 @@ func _physics_process(delta: float) -> void:
 	var run := GameState.run
 	var input_vec := Input.get_vector("move_left","move_right","move_up","move_down")
 	var speed := MOVE_SPEED*(0.92 if run.look=="biker" else 1.0)
-	var accel := 5200.0*(1.35 if run.look=="sport" else 1.0)
+	var accel := (5600.0 if input_vec.is_zero_approx() else 5200.0)*(1.35 if run.look=="sport" else 1.0)
 	velocity = velocity.move_toward(input_vec*speed,accel*delta)
 	var before := velocity
 	move_and_slide()
@@ -184,9 +166,7 @@ func _physics_process(delta: float) -> void:
 		_pressed = weapon_id!="smg"
 		_perform_attack(data)
 	elif Input.is_action_just_pressed("throw_weapon"):
-		if weapon_id=="fists":
-			_try_pickup_weapon()
-		elif _aiming_at_enemy() or not _try_pickup_weapon():
+		if not _try_pickup_weapon() and weapon_id!="fists":
 			_throw_current_weapon()
 	elif Input.is_action_pressed("interact") and not _interacting:
 		_interacting = true
@@ -225,9 +205,6 @@ func _update_laser() -> void:
 		elif body.has_method("shatter") or body==_world._stash or (body.is_in_group("shortcuts") and body.accepts_shot(weapon_id,_laser_end.length())):
 			_laser_color = AIM_GLASS
 
-func shock_amount() -> float:
-	return clampf(_shock/SHOCK,0.0,1.0)
-
 func add_shake(amount: float) -> void:
 	_shake_strength = maxf(_shake_strength,amount)
 
@@ -235,14 +212,14 @@ func _perform_attack(data: Dictionary) -> void:
 	var dir := Vector2.from_angle(rotation)
 	var run := GameState.run
 	_attack_cooldown = float(data.cooldown)*(0.75 if "tempo" in run.perks else 1.0)
-	if run.look=="black" and hp==1:
-		_attack_cooldown /= 1.4
+	if run.look=="black" and data.type=="melee":
+		_attack_cooldown /= 1.15
 	if data.type=="gun":
 		if ammo<=0:
 			_attack_cooldown = 0.21
 			_empty_click_delay = 0.0
 			AudioSynth.play_sfx("empty",0.04,3.0)
-			hint("Пусто   /   "+GameState.prefs.label("throw_weapon")+"   Бросить")
+			hint("Пусто   /   "+GameState.prefs.label("throw_weapon")+("   Сменить" if _find_nearest_pickup(54) else "   Бросить"))
 			return
 		ammo -= 1
 		if weapon_id == "pistol" and ammo == 0:
@@ -282,6 +259,18 @@ func _near_panel(reach:=60.0) -> Node2D:
 	return null
 
 func _perform_melee_hit(data: Dictionary,dir: Vector2) -> void:
+	var thrust := Vector2.ZERO
+	var nearest_dist := 85.01
+	for target in _world._enemies:
+		if target.sleeping or target.state==target.State.DEAD:
+			continue
+		var gap := global_position.distance_to(target.global_position)
+		if gap>=24 and gap<nearest_dist and _in_arc(target.global_position,dir,85,deg_to_rad(28)) and _ray(global_position,target.global_position,SOLID).is_empty():
+			thrust = global_position.direction_to(target.global_position)
+			nearest_dist = gap
+	if not thrust.is_zero_approx():
+		velocity += thrust*200
+		move_and_collide(thrust*minf(6,nearest_dist-24))
 	var reach := float(data.range)
 	var half := deg_to_rad(float(data.arc_deg)*0.5)
 	var dmg := int(data.damage)
@@ -319,7 +308,7 @@ func _perform_melee_hit(data: Dictionary,dir: Vector2) -> void:
 			continue
 		if _in_arc(foe.global_position,dir,reach+15,half) and _ray(global_position,foe.global_position,SOLID).is_empty():
 			var impact := global_position.direction_to(foe.global_position)
-			var killed: bool = foe.take_hit(dmg,impact,weapon_id=="mirror_shard","melee")
+			var killed: bool = foe.take_hit(dmg,impact,weapon_id=="mirror_shard",weapon_id)
 			contact = true
 			if killed:
 				_world.register_combo_kill("melee")
@@ -363,9 +352,6 @@ func _perform_interact() -> void:
 		_swing_visual = 0.155
 		_swing_range = 42.0
 		downed.execute(dir)
-		if "velvet" in GameState.run.perks and hp<max_hp:
-			_lost_hearts -= 1
-			hp_changed.emit(hp,max_hp)
 		_world.register_combo_kill("finish")
 		return
 	if _world.near_stairs() and not _world.downstairs_left:
@@ -381,13 +367,6 @@ func _perform_interact() -> void:
 			hint("Рядом противник. Осмотри улику после схватки.",1.35)
 			return
 		clue_inspected.emit(clue.collect())
-
-func _aiming_at_enemy() -> bool:
-	var aim := _aim()
-	if aim.length_squared()<4:
-		return false
-	var hit := _ray(global_position,global_position+aim+aim.normalized()*18,SOLID|4)
-	return hit and hit.collider.is_in_group("enemies") and not hit.collider.sleeping and hit.collider.state!=hit.collider.State.DEAD
 
 func _try_pickup_weapon() -> bool:
 	var wp := _find_nearest_pickup(54)
@@ -462,7 +441,7 @@ func _update_highlights() -> void:
 		else:
 			prompt_changed.emit(key+"Осмотреть улику" if _can_read() else "Рядом противник. Здесь опасно читать.")
 	elif pickup:
-		var action: String = "Бросить" if weapon_id!="fists" and _aiming_at_enemy() else pickup.get_display_label()
+		var action: String = pickup.get_display_label()
 		prompt_changed.emit("[%s]  %s"%["X" if _pad_aim else GameState.prefs.label("throw_weapon"),action])
 	elif _near_panel():
 		prompt_changed.emit("Хрупкая стена · Удар оружием, бросок или дробовик")
@@ -496,43 +475,20 @@ func _nearest(group: String,limit: float) -> Node2D:
 	return best
 
 func take_damage(amount: int, hit_dir: Vector2) -> void:
-	if is_dead or _invuln_timer>0 or _world._exit_active:
+	if is_dead or amount<=0:
 		return
-	var r := GameState.run
-	var damage := maxi(1,amount)
-	if damage>=hp and "coda" in r.perks and not r.rescue_used:
-		r.rescue_used = true
-		damage = hp-1
-		hint("Кода    /    Последний шанс")
 	_world.on_wound()
-	if damage>=hp:
-		die(hit_dir)
-		return
-	_lost_hearts += damage
-	hp_changed.emit(hp,max_hp)
-	_invuln_timer = INVULN_DURATION
-	_hit_flash = 0.12
-	_shock = SHOCK
-	velocity = velocity*0.23+hit_dir.normalized()*212.0
-	_kick = hit_dir.normalized()*11.0*GameState.prefs.shake/100.0
-	AudioSynth.play_sfx("shock",0.03)
-	AudioSynth.play_sfx("gasp",0.05,-2)
-	AudioSynth.shock(1)
-	add_shake(7.5)
-	_world.spawn_blood(global_position,hit_dir,16,12)
 	damaged.emit()
-	queue_redraw()
+	die(hit_dir)
 
 func die(hit_dir: Vector2) -> void:
 	if is_dead:
 		return
 	is_dead = true
-	hp_changed.emit(0,max_hp)
+	hp_changed.emit(0,MAX_HP)
 	collision_layer = 0
 	collision_mask = SOLID
 	velocity = hit_dir.normalized()*180.0
-	_shock = 0
-	AudioSynth.shock(0)
 	AudioSynth.play_sfx("player_death")
 	add_shake(12.0)
 	_world.spawn_blood(global_position,hit_dir,36,24)
@@ -558,6 +514,4 @@ func _draw() -> void:
 			draw_arc(Vector2.ZERO,_swing_range+1,tip,minf(tail,tip+0.65),16,Color.WHITE,2)
 		else:
 			draw_arc(Vector2.ZERO,_swing_range,-1.0+arc,0.08+arc,14,Color(AIM_FREE,1-arc),5.0)
-	if _invuln_timer>0.0:
-		draw_arc(Vector2.ZERO,23.5,0,TAU,24,Color("FDE047",0.7),2.0)
 	Ink.person(self,"hero",Color(outfit[1]),Color(outfit[2]),weapon_id,_step,velocity.length()/MOVE_SPEED,_recoil,_swing_visual,_hit_flash,0)

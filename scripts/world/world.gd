@@ -104,7 +104,7 @@ func _ready() -> void:
 	_hud.set_level_info(_level_data.code,_level_data.name)
 	_hud.set_enemies_remaining(_alive_enemies,_total_enemies)
 	_hud.set_clues_count(_found_clues,_total_clues)
-	_hud.set_hp(_player.hp,_player.max_hp)
+	_hud.set_hp(_player.hp,_player.MAX_HP)
 	_hud.set_weapon(_player.weapon_id,_player.ammo)
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 
@@ -115,7 +115,6 @@ func _exit_tree() -> void:
 
 func _on_pause(open: bool) -> void:
 	if not open:
-		_player.apply_health_setting()
 		_player.release_required()
 	if not _exit_active:
 		AudioSynth.set_muffled(open or not run.entered)
@@ -328,7 +327,7 @@ func _physics_process(delta: float) -> void:
 		if run.combo!=_combo:
 			_combo = run.combo
 			_hud.set_combo(_combo)
-		AudioSynth.ambience(_in_hall(_player.global_position),_player.hp==1,delta)
+		AudioSynth.ambience(_in_hall(_player.global_position),false,delta)
 	if _exit_active:
 		_exit_cold = minf(1.0,_exit_cold+delta*1.6)
 		_forget_memory()
@@ -433,7 +432,6 @@ func _process(delta: float) -> void:
 	if _grade_active:
 		_grade.set_shader_parameter("mono",run.mono)
 		_grade.set_shader_parameter("blackout",run.mix==1 and not _exit_active)
-		_grade.set_shader_parameter("shock",_player.shock_amount())
 		_grade.set_shader_parameter("comedown",cold)
 		_grade.set_shader_parameter("origin",_player.get_global_transform_with_canvas().origin/Vector2(1280,720))
 		_grade.set_shader_parameter("impact",_explosion if GameState.prefs.lights else 0)
@@ -573,6 +571,9 @@ func spawn_thrown_weapon(id: String,pos: Vector2,dir: Vector2,ammo: int=-99) -> 
 	item.launch(dir,900.0,true)
 
 func drop_weapon_from_enemy(id: String,pos: Vector2,ammo: int=-99) -> void:
+	var cap: int = {"shotgun":2,"pistol":4,"smg":8}.get(id,-1)
+	if cap>0:
+		ammo = cap if ammo==-99 else clampi(ammo,0,cap)
 	spawn_weapon_pickup(id,pos,ammo)
 
 func footstep(actor: Node2D) -> void:
@@ -599,7 +600,7 @@ func fire_gun(muzzle: Vector2,dir: Vector2,w_data: Dictionary,from_player: bool)
 		var excluded: Array[RID] = []
 		_bullets.append({
 			"pos":muzzle,"dir":p_dir,"remaining":max_range,"distance":0.0,
-			"speed":(950.0 if pellets>1 else 1020.0) if from_player else 820.0,
+			"speed":1150.0 if from_player else 820.0,
 			"hero":from_player,"weapon":w_data,"mask":target_mask,"excluded":excluded,
 			"pierce":from_player and "duet" in run.perks
 		})
@@ -638,7 +639,7 @@ func _advance_bullet(shot: Dictionary,delta: float) -> bool:
 			body.breach(dir)
 			return false
 		elif shot.hero and body.has_method("take_hit"):
-			if body.take_hit(shot.weapon.damage,dir,false,"gun"):
+			if body.take_hit(shot.weapon.damage,dir,false,shot.weapon.id):
 				register_combo_kill("gun")
 				trigger_hitstop(0.032,4.5)
 			if not shot.pierce or body.boss:
@@ -722,7 +723,7 @@ func _draw_fx() -> void:
 		c.draw_circle(pos+axis,1.8,Color("FFF4BC"))
 	for shot in _bullets:
 		var head: Vector2 = shot.pos
-		var tail: Vector2 = head-shot.dir*minf(shot.distance,32.0)
+		var tail: Vector2 = head-shot.dir*minf(shot.distance,72.0)
 		var hue := Color("FFE49B") if shot.hero else Color("FF3E60")
 		c.draw_line(tail,head,Color(hue,0.28),8)
 		c.draw_line(tail,head,hue,3)

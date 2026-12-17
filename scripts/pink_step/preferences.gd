@@ -1,7 +1,5 @@
 extends RefCounted
 const FILE := "user://pink_step_settings.cfg"
-const HEART_OPTIONS := [2,4,6,8]
-const DEFAULT_HEARTS := 6
 const KEYS := {
 	"move_up":["Вверх",KEY_W], "move_down":["Вниз",KEY_S],
 	"move_left":["Влево",KEY_A], "move_right":["Вправо",KEY_D],
@@ -11,7 +9,6 @@ const KEYS := {
 }
 const PAD := {"interact":JOY_BUTTON_A,"throw_weapon":JOY_BUTTON_X,"look_ahead":JOY_BUTTON_RIGHT_SHOULDER,"restart":JOY_BUTTON_BACK}
 const BLOCKED := [KEY_ESCAPE,KEY_TAB,KEY_ENTER,KEY_KP_ENTER,KEY_SPACE,KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN,KEY_F2,KEY_F3,KEY_F11,KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6]
-var hearts := DEFAULT_HEARTS
 var music := 100
 var effects := 100
 var shake := 100
@@ -30,8 +27,6 @@ func open(path:=FILE) -> void:
 	var cfg := ConfigFile.new()
 	if source and FileAccess.file_exists(source):
 		cfg.load(source)
-	var saved_hearts = cfg.get_value("game","hearts",DEFAULT_HEARTS)
-	hearts = saved_hearts if saved_hearts is int and saved_hearts in HEART_OPTIONS else DEFAULT_HEARTS
 	music = clampi(int(cfg.get_value("view","music",100)),0,100)
 	effects = clampi(int(cfg.get_value("view","effects",100)),0,100)
 	shake = clampi(int(cfg.get_value("view","shake",100)),0,100)
@@ -65,7 +60,6 @@ func save() -> void:
 	if not source:
 		return
 	var cfg := ConfigFile.new()
-	cfg.set_value("game","hearts",hearts)
 	cfg.set_value("keys","version",2)
 	for key in ["music","effects","shake","shadows","fullscreen","lights"]:
 		cfg.set_value("view",key,get(key))
@@ -122,11 +116,6 @@ func label(id: String) -> String:
 	if not bound[id]:
 		return "ЛКМ" if id=="attack" else "ПКМ"
 	return OS.get_keycode_string(bound[id]).to_upper()
-
-func set_hearts(count: int) -> void:
-	if count in HEART_OPTIONS and count!=hearts:
-		hearts = count
-		save()
 
 func change(id: String) -> void:
 	match id:

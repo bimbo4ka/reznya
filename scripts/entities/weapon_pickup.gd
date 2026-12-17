@@ -8,6 +8,7 @@ var throw_velocity: Vector2 = Vector2.ZERO
 var thrown_by_player: bool = true
 var highlighted: bool = false
 
+var _sweep := PhysicsShapeQueryParameters2D.new()
 var _pulse: float = 0.0
 var _world: Node = null
 
@@ -33,6 +34,9 @@ func _ready() -> void:
 	collision_mask = 0
 	var shape := CircleShape2D.new()
 	shape.radius = 20.0
+	var disk := CircleShape2D.new()
+	disk.radius = 17.0
+	_sweep.shape = disk
 	var col := CollisionShape2D.new()
 	col.shape = shape
 	add_child(col)
@@ -58,22 +62,35 @@ func _physics_process(delta: float) -> void:
 	# Consume only the unspent part of this tick on the far side of a pane.
 	while left>0.01:
 		var to := global_position+dir*left
-		var q := PhysicsRayQueryParameters2D.create(global_position,to,mask,excluded)
-		q.collide_with_areas = thrown_by_player
-		q.hit_from_inside = true
-		var hit := space.intersect_ray(q)
-		if hit.is_empty():
-			global_position = to
-			break
+		_sweep.transform = Transform2D(0,global_position)
+		_sweep.collision_mask = mask
+		_sweep.collide_with_areas = thrown_by_player
+		_sweep.exclude = excluded
+		_sweep.motion = Vector2.ZERO
+		var hits := space.intersect_shape(_sweep,1)
+		var travel := 0.0
+		if hits.is_empty():
+			_sweep.motion = dir*left
+			var fraction := space.cast_motion(_sweep)
+			if fraction[0]>=1:
+				global_position = to
+				break
+			travel = left*fraction[0]
+			_sweep.motion = Vector2.ZERO
+			_sweep.transform = Transform2D(0,global_position+dir*(left*fraction[1]+0.01))
+			hits = space.intersect_shape(_sweep,1)
+			if hits.is_empty():
+				_stop_throw()
+				return
+		var hit := hits[0]
+		global_position += dir*travel
 		var collider: Object = hit.collider
 		if collider.has_method("shatter"):
 			excluded.append(hit.rid)
-			left = maxf(0,left-global_position.distance_to(hit.position))*0.6
-			global_position = hit.position
+			left = maxf(0,left-travel)*0.6
 			collider.shatter(dir)
 			throw_velocity *= 0.6
 			continue
-		global_position = hit.position-dir*6
 		if thrown_by_player and collider==_world._stash:
 			collider.unlock(true)
 		elif thrown_by_player and collider.has_method("breach"):

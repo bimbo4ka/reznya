@@ -259,10 +259,7 @@ func _draw_status() -> void:
 		ui.draw_rect(Rect2(0,0,1280,720),Color(Hot,0.64*_damage),false,12)
 	ui.slab(20,18,260,80,Dark)
 	ui.slab(20,96,260,3,Hot,1)
-	var unit := 4 if _capacity<=6 else 3
-	var spacing := 39 if _capacity<=6 else 29
-	for i in _capacity:
-		ui.heart(36+i*spacing,41-3*unit,_health>i,unit)
+	ui.heart(36,29,_health>0,4)
 	if _world.surrender:
 		ui.text("ОРУЖИЕ НА ПОЛУ",36,83,16,mint)
 	else:
@@ -309,7 +306,7 @@ func _draw_pause() -> void:
 	var c := _pause_overlay
 	c.buttons.clear()
 	if _mode=="settings":
-		c.options(_world._player.health_at_capacity(GameState.prefs.hearts))
+		c.options()
 		return
 	c.panel(372,122,536,472,Mint)
 	c.text("ПАУЗА",640,215,53,Milk,0)
@@ -326,7 +323,7 @@ func _draw_death() -> void:
 	c.panel(272,167,736,381,Hot)
 	c.text("ЕЩЁ ОДИН ДУБЛЬ",640,275,49,Hot,0)
 	c.text("%s     /     %02d ИЗ %02d     /     ×%d"%[_level,_total-_alive,_total,_world._max_combo],640,330,19,Milk,0)
-	c.button("restart",GameState.prefs.label("restart")+"    НАЧАТЬ ЗАНОВО",339,381,345,55,true)
+	c.button("restart","[%s] Заново"%GameState.prefs.label("restart"),339,381,345,55,true)
 	c.button("menu","В МЕНЮ",716,381,209,55)
 
 func _draw_clue() -> void:

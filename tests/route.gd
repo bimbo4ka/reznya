@@ -220,7 +220,7 @@ func born() -> void:
 	game = current_scene
 	hero = game._player
 	last_count = -1
-	last_health = state.prefs.hearts
+	last_health = 1
 	proof_time = -1
 	doors = ""
 	path.clear()
@@ -233,7 +233,7 @@ func born() -> void:
 	last_proof = 0
 	pickup_target = Vector2.INF
 	pickup_tries = 0
-	if state.run.chapter!=chapter or game.run.mix!=mix or hero.hp!=state.prefs.hearts or game._hud._health!=hero.hp or state.run.entered:
+	if state.run.chapter!=chapter or game.run.mix!=mix or hero.hp!=1 or game._hud._health!=hero.hp or state.run.entered:
 		failed = "unexpected start %d, mode %d"%[state.run.chapter,game.run.mix]
 	if state.run.next_perk!=saved_perk:
 		failed = "missing reward before next run"
@@ -310,7 +310,7 @@ func results() -> void:
 		print("Cleared ",chapter,"  ",r.rank_letter(),"  ",r.score()," pts   ×",r.peak,"  ",snappedf(r.elapsed,0.01),"s   2/2   ",r.wounds," wounds, ",r.kills," targets  $",r.wallet)
 	if hold==(96 if film else 5):
 		choose = 0
-		for perk in ["encore","tempo","duet","velvet","echo"]:
+		for perk in ["encore","tempo","duet","echo"]:
 			if perk in r.offers:
 				choose = r.offers.find(perk)
 				break
@@ -533,7 +533,7 @@ func drive() -> void:
 		if visible.state==visible.State.DOWNED and dist<52 and hero._find_nearest_downed(58):
 			action = "interact"
 		elif gun:
-			var future: Vector2 = pos+visible.velocity*(dist/(950.0 if hero.weapon_id=="shotgun" else 1020.0))
+			var future: Vector2 = pos+visible.velocity*(dist/1150.0)
 			if game._ray(here,future,1|8).is_empty():
 				facing = here.direction_to(future)
 			if ready and dist<gear.range:

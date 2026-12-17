@@ -165,7 +165,7 @@ func health_settings() -> void:
 	check(cfg.save(temp)==OK,"temporary legacy settings")
 	var loaded = state.Prefs.new()
 	loaded.open(temp)
-	check(loaded.hearts==6 and loaded.music==40,"legacy settings default to six hearts")
+	check(loaded.music==40 and not ("hearts" in loaded),"legacy settings without capacity")
 	check(loaded.bound.restart==KEY_R,"migrate the old restart default to R")
 	loaded.capture = "restart"
 	loaded.rebind(KEY_P)
@@ -181,44 +181,22 @@ func health_settings() -> void:
 	cfg.save(temp)
 	loaded = state.Prefs.new()
 	loaded.open(temp)
-	check(loaded.hearts==6,"invalid heart count falls back to six")
+	check(not ("hearts" in loaded),"legacy capacity ignored")
 	loaded.close()
-	state.prefs.source = temp
-	await click("hearts_8")
-	check(state.prefs.hearts==8,"mouse selects eight hearts")
-	loaded = state.Prefs.new()
-	loaded.open(temp)
-	check(loaded.hearts==8 and loaded.music==state.prefs.music,"heart count survives a settings reload")
-	loaded.close()
-	state.prefs.source = ""
 
 func pause_hearts() -> void:
 	var hud = current_scene._hud
 	var player = current_scene._player
-	check(player.hp==8 and hud._capacity==8 and hud._health==8,"start with the menu selection")
-	await shot("eight-hearts")
-	player.take_damage(2,Vector2.ZERO)
-	await wait_frames(35)
-	await shot("six-of-eight")
+	check(player.hp==1 and hud._capacity==1 and hud._health==1,"one life")
+	await shot("one-heart")
 	await press(KEY_ESCAPE)
 	check(paused and hud._mode=="pause","pause")
 	await shot("pause")
 	await click("options",hud._pause_overlay)
 	check(paused and hud._mode=="settings","settings on pause")
-	await click("hearts_2",hud._pause_overlay)
-	check(state.prefs.hearts==2,"mouse changes lives on pause")
-	for i in 8:
-		await pad(JOY_BUTTON_DPAD_DOWN)
-	await pad(JOY_BUTTON_A)
-	check(state.prefs.hearts==4,"controller selects four hearts")
-	await press(KEY_RIGHT)
-	await press(KEY_ENTER)
-	check(state.prefs.hearts==6 and paused,"keyboard selects six hearts")
-	await shot("hearts-setting")
 	await pad(JOY_BUTTON_B)
 	await press(KEY_ESCAPE)
-	check(not paused and player.max_hp==6 and player.hp==4 and hud._health==4 and hud._capacity==6,"resume with the same damage and updated HUD")
-	await shot("four-of-six")
+	check(not paused and player.hp==1 and hud._health==1 and hud._capacity==1,"one life after resume")
 
 func delivery_choices() -> void:
 	# Continue a story into the apartment, even when chapter 6 has been cleared.
@@ -486,7 +464,6 @@ func start() -> void:
 	state.use_profile(profile)
 	state.prefs.source = ""
 	state.prefs.restore_keys()
-	state.prefs.set_hearts(6)
 	graphics = DisplayServer.get_name()!="headless"
 	state.go_to_main_menu()
 	await wait_frames(8)
@@ -513,7 +490,7 @@ func start() -> void:
 	await press(KEY_Z)
 	check(state.prefs.bound.look_ahead==KEY_Z,"new binding")
 	await click("restore")
-	check(state.prefs.bound.look_ahead==KEY_SHIFT and state.prefs.hearts==8,"key reset leaves hearts intact")
+	check(state.prefs.bound.look_ahead==KEY_SHIFT and state.prefs.bound.restart==KEY_R,"restore keys")
 	await click("palette")
 	check(state.run.mono,"mono button")
 	await press(KEY_F2)

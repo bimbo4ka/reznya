@@ -61,10 +61,9 @@ func begin() -> void:
 	state.use_profile("")
 	state.prefs.source = ""
 	state.prefs.restore_keys()
-	state.prefs.set_hearts(2)
 	await reset()
 	await camera_and_restart()
-	await health_options()
+	await combat_impacts()
 	await door_physics()
 	await door_triggers()
 	await doorway_detour()
@@ -86,7 +85,7 @@ func begin() -> void:
 
 func camera_and_restart() -> void:
 	check(world.get_node("Field/Pixels").disable_3d and hero.get_world_2d()==world._nav_region.get_world_2d(),"same physics in pixels")
-	check(not state.run.entered and hero.hp==2 and hero.collision_mask==109,"safe corridor with two hearts")
+	check(not state.run.entered and hero.hp==1 and hero.collision_mask==109,"safe corridor with one heart")
 	check(get_nodes_in_group("glass").size()==world._level_data.glass_walls.size(),"spawn level panes")
 	check(get_nodes_in_group("pickups").size()==world._level_data.weapons.size(),"pickup group")
 	check(get_nodes_in_group("doors").size()==world._level_data.doors.size(),"doors group")
@@ -96,7 +95,7 @@ func camera_and_restart() -> void:
 	check(audio._music_player.playing and audio._current_track=="side_a","music starts")
 	var old: int = world.get_instance_id()
 	var track = audio._music_player.get_stream_playback()
-	check(hero._camera.zoom.is_equal_approx(Vector2.ONE*1.08),"wide camera")
+	check(hero._camera.zoom.is_equal_approx(Vector2.ONE*1.10),"wide camera")
 	check(not InputMap.has_action("strong") and not InputMap.has_action("rush"),"no old actions")
 	check(state.prefs.bound.restart==KEY_R,"restart binding")
 	point(Vector2(1200,360))
@@ -132,60 +131,55 @@ func camera_and_restart() -> void:
 	check(hero.velocity==Vector2.ZERO,"stop in four physics steps")
 	hero.take_damage(1,Vector2.RIGHT)
 	hero.take_damage(1,Vector2.RIGHT)
-	check(hero.hp==1 and hero.velocity.x>0 and hero._shock==hero.SHOCK and is_equal_approx(hero._invuln_timer,0.35),"shock and immunity")
-	check(AudioServer.is_bus_effect_enabled(audio._bus,0),"shock filter")
-	Input.action_press("move_right")
-	point(Vector2(614,31))
-	await frame(5)
-	check(hero._shock>0 and is_equal_approx(hero.velocity.length(),hero.MOVE_SPEED) and sin(hero.rotation)<-0.8,"full speed and aim during flash")
-	Input.action_release("move_right")
-	await frame(25)
-	check(hero._shock==0 and not AudioServer.is_bus_effect_enabled(audio._bus,0),"shock ends")
+	check(hero.is_dead and hero.hp==0 and world._hud._health==0 and world.run.fail_streak==1,"single lethal hit, one defeat")
 	key(KEY_R)
 	await frame(9)
-	check(current_scene.get_instance_id()!=old and current_scene._player.hp==2 and not paused,"R restarts")
+	check(current_scene.get_instance_id()!=old and current_scene._player.hp==1 and not paused,"R restarts")
 	check(audio._music_player.get_stream_playback()==track and audio._music_player.playing,"same music playback")
 	current_scene._player.take_damage(5,Vector2.LEFT)
 	await frame(3)
 	check(current_scene._hud._mode=="dead","defeat")
 	key(KEY_R)
 	await frame(6)
-	check(current_scene._player.hp==2 and audio._music_player.get_stream_playback()==track,"R after defeat")
+	check(current_scene._player.hp==1 and audio._music_player.get_stream_playback()==track,"R after defeat")
 
-func health_options() -> void:
-	for count in [2,4,6,8]:
-		state.prefs.set_hearts(count)
-		await reset()
-		check(hero.max_hp==count and hero.hp==count and world._hud._capacity==count and world._hud._health==count,"spawn and HUD at %d hearts"%count)
-		for i in count:
-			hero.take_damage(1,Vector2.ZERO)
-			var left: int = count-i-1
-			check(hero.hp==left and world._hud._health==left and world._hud._capacity==count and world.run.wounds==i+1,"damage and HUD at %d/%d"%[left,count])
-			if left>0:
-				check(not hero.is_dead and world._hud._mode=="play","only the last hit ends the attempt")
-				await frame(24)
-		check(hero.is_dead and world._hud._mode=="dead" and world.run.fail_streak==1,"one defeat at %d hearts"%count)
-		key(KEY_R)
-		await frame(8)
-		check(current_scene._player.hp==count and current_scene._hud._health==count,"restore %d hearts on restart"%count)
+func combat_impacts() -> void:
 	await reset()
-	hero.take_damage(5,Vector2.ZERO)
-	await frame(24)
-	key(KEY_ESCAPE)
-	state.prefs.set_hearts(2)
-	key(KEY_ESCAPE)
-	check(hero.hp==1 and hero.max_hp==2 and not hero.is_dead,"lowering capacity cannot kill Rin")
-	key(KEY_ESCAPE)
-	state.prefs.set_hearts(8)
-	key(KEY_ESCAPE)
-	check(hero.hp==3 and hero.max_hp==8 and world._hud._health==3 and world.run.wounds==1,"changing capacity does not heal or add wounds")
-	world.run.perks.append("coda")
-	hero.take_damage(3,Vector2.ZERO)
-	check(hero.hp==1 and not hero.is_dead and world.run.rescue_used,"Coda rescues once at eight hearts")
-	await frame(24)
-	hero.take_damage(1,Vector2.ZERO)
-	check(hero.is_dead and world.run.fail_streak==1,"Coda does not make Rin invulnerable")
-	state.prefs.set_hearts(6)
+	world.begin_combat()
+	hero.set_physics_process(false)
+	hero.position = Lane
+	var foe = world._enemies[0]
+	foe.position = Lane+Vector2.RIGHT*62
+	foe.weapon_id = "pistol"
+	foe._ammo = 8
+	hero._perform_melee_hit(DATA.WEAPONS.fists,Vector2.RIGHT)
+	check(hero.velocity.x>=200 and hero.position.x>Lane.x,"short melee step")
+	foe.apply_knockdown(Vector2.RIGHT)
+	foe._ai_boot_delay = 0
+	await frame(2)
+	var gun = get_nodes_in_group("pickups").back()
+	check(foe.weapon_id=="fists" and gun.weapon_id=="pistol" and gun.ammo==4,"knockdown disarms")
+	foe._downed_timer = 0
+	foe._physics_process(0.016)
+	foe._physics_process(0.016)
+	check(foe.weapon_id=="pistol" and foe._ammo==4 and gun.is_queued_for_deletion(),"recover nearby gun")
+	for id in ["smg","shotgun"]:
+		world.drop_weapon_from_enemy(id,Lane,20)
+		check(get_nodes_in_group("pickups").back().ammo==(8 if id=="smg" else 2),"limited "+id)
+	world._obstacle(Rect2(Lane+Vector2(128,-50),Vector2(12,100)),1)
+	await frame(2)
+	foe.take_hit(8,Vector2.RIGHT,false,"shotgun")
+	check(foe.velocity.x==400,"shotgun impulse")
+	for i in 22:
+		foe._physics_process(1.0/60)
+	check(foe.position.x>Lane.x+86 and foe.position.x<Lane.x+128 and foe.velocity.is_zero_approx() and foe._drag_marks>0,"slide and wall stop")
+
+	var off_axis = world._enemies[1]
+	world._reserve(off_axis)
+	off_axis.position = Lane+Vector2(70,23)
+	world.spawn_thrown_weapon("bottle",Lane,Vector2.RIGHT)
+	await frame(9)
+	check(off_axis.state==off_axis.State.DOWNED,"thrown disk catches off-axis guard")
 
 func door_physics() -> void:
 	await reset()
@@ -331,7 +325,7 @@ func perception() -> void:
 	check(foe._ammo==data.ammo-1,"shot spends ammo")
 	foe.take_hit(4,Vector2.LEFT)
 	var item = get_nodes_in_group("pickups").back()
-	check(item.weapon_id=="pistol" and item.ammo==data.ammo-1,"drop remaining rounds")
+	check(item.weapon_id=="pistol" and item.ammo==4,"drop remaining rounds")
 	foe = world._enemies[10]
 	world._reserve(foe)
 	foe.position = Lane+Vector2(0,150)
@@ -376,7 +370,7 @@ func panes_and_props() -> void:
 	var data := DATA.WEAPONS.pistol.duplicate()
 	data.spread_deg = 0
 	world.fire_gun(Lane,Vector2.RIGHT,data,true)
-	check(not a.broken and not b.broken and foe.state!=foe.State.DEAD,"no instant shot")
+	check(world._bullets[0].speed==1150 and not a.broken and not b.broken and foe.state!=foe.State.DEAD,"no instant shot")
 	await frame(6)
 	check(not is_instance_valid(a) and is_instance_valid(b) and world._bullets.size()==1,"only the first pane has broken")
 	await frame(11)
@@ -476,19 +470,22 @@ func interactions() -> void:
 	await frame(4)
 	point(hero.get_global_transform_with_canvas().origin+Vector2.RIGHT*140)
 	await right_click()
-	check(hero.weapon_id=="fists","aimed throw takes priority over swap")
+	check(hero.weapon_id=="pistol","pickup wins even when aiming")
+	hero._find_nearest_pickup(54).queue_free()
+	await frame(2)
+	await right_click()
+	check(hero.weapon_id=="fists","throw with no pickup")
 	hero.set_physics_process(false)
 	for wp in get_nodes_in_group("pickups"):
 		if wp.is_thrown:
 			wp.queue_free()
-	hero.take_damage(3,Vector2.ZERO)
 	foe.position = Lane+Vector2.RIGHT*51
 	foe.apply_knockdown(Vector2.RIGHT)
 	# The finish line is clear, but the destination overlaps the corner.
 	var table = world._obstacle(Rect2(Lane+Vector2(28,5),Vector2(10,17)),64)
 	await frame(2)
 	hero._perform_interact()
-	check(foe.state==foe.State.DEAD and hero.position==Lane and hero.hp==3 and foe._severed,"finish without teleport into corner or healing")
+	check(foe.state==foe.State.DEAD and hero.position==Lane and hero.hp==1 and foe._severed,"finish without teleport into corner or healing")
 	table.queue_free()
 	var second = world._enemies[1]
 	world._reserve(second)
