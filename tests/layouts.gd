@@ -23,6 +23,9 @@ func verify(s: Dictionary) -> void:
 		var areas := {}
 		for room in s.rooms:
 			areas[room[1]] = room[0].get_area()
+		if areas["КАБИНЕТ"]*5 > areas["ПАРКЕТ"]:
+			print("FAIL Pink Step manager office exceeds one fifth of the studio")
+			issues += 1
 		if areas["ПАРКЕТ"] < 2*areas["РЕСЕПШН"] or areas["ПАРКЕТ"] != areas.values().max():
 			print("FAIL Pink Step studio must dominate the floor plan")
 			issues += 1

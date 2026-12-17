@@ -213,7 +213,7 @@ func _room(room: Array) -> void:
 	for k in 6:
 		draw_rect(r.grow(-3.0-k*6.0),Color("0905120F"),false,7)
 	if pattern!=0 and room[1] not in ["ПАРКЕТ","ГАЛЕРЕЯ","ТАНЦПОЛ","БАНКЕТ","ВОКАЛ","КАБИНЕТ"]:
-		var at := r.get_center()+Vector2(0,r.size.y*0.31)
+		var at := r.get_center()+Vector2(65 if room[1]=="РАСТЯЖКА" else 0,r.size.y*0.31)
 		_name(room[1],at,14,Color(CREAM,0.32))
 
 func _service_lane(r: Rect2) -> void:
@@ -263,6 +263,11 @@ func _name(s: String,p: Vector2,n: int,col: Color,font:=FONT) -> void:
 func _brand() -> void:
 	match chapter:
 		1:
+			for x in [887,938,989]:
+				draw_rect(Rect2(x+3,465,32,63),Color("180E207F"))
+				draw_rect(Rect2(x,462,32,63),Color("435969") if x==938 else Color("754255"))
+				draw_rect(Rect2(x+3,465,26,57),Color(CREAM,0.22),false,2)
+				draw_line(Vector2(x,466),Vector2(x+32,466),Color(MINT,0.55),4)
 			var center := Vector2(602,264)
 			draw_set_transform(center,-0.102)
 			for d in [98,104]:
@@ -351,7 +356,7 @@ func _scatter() -> void:
 	for room in data.rooms:
 		if room[1] in ["","ЗИМНИЙ САД"]:
 			continue
-		if chapter==1 and room[1] in ["ТАМБУР","РЕСЕПШН","ПАРКЕТ","ОЖИДАНИЕ"]:
+		if chapter==1 and room[1] in ["ТАМБУР","РЕСЕПШН","ПАРКЕТ","ОЖИДАНИЕ","КАБИНЕТ","РАСТЯЖКА"]:
 			continue
 		var r: Rect2 = room[0]
 		for n in 3:
