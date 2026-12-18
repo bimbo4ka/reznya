@@ -27,7 +27,7 @@ const TRIM := Color("3A2D46")
 const FACE := Color("1D1729")
 const COLD := Color("4CE8D8")
 const HOT := Color("D91E5B")
-var vents: Array[Vector2] = []
+
 var fountain := Vector2.ZERO
 
 func init(level: Dictionary) -> void:
@@ -68,19 +68,19 @@ func animate(t: float,done: bool,lights: bool,center: Vector2,hero: Vector2) -> 
 
 func _draw() -> void:
 	rng.seed = 7307+chapter*43
-	vents.clear()
 	_rooftops()
 	var lower: Vector2 = data.get("lower_bounds",data.bounds)
-	draw_rect(Rect2(Vector2.ZERO,lower),data.palette.floor_a)
 	if chapter in [1,4,5,6]:
 		var entry: Rect2 = data.safe
-		draw_rect(Rect2(0,entry.position.y,entry.position.x,lower.y-entry.position.y),Color("0B0814"))
-		draw_rect(Rect2(entry.end.x,entry.position.y,data.bounds.x-entry.end.x,lower.y-entry.position.y),Color("0B0814"))
+		draw_rect(Rect2(0,0,lower.x,entry.position.y),data.palette.floor_a)
+	else:
+		draw_rect(Rect2(Vector2.ZERO,lower),data.palette.floor_a)
 	if data.has("upstairs"):
 		draw_rect(data.upstairs,data.palette.floor_b)
 	for room in data.rooms:
 		_room(room)
 	_brand()
+	_foyer()
 	for room in data.rooms:
 		var bounds: Rect2 = room[0]
 		draw_rect(bounds,Color("06071823"))
@@ -90,6 +90,11 @@ func _draw() -> void:
 		var upper_window: bool = data.has("upstairs") and absf(bounds.position.y-data.upstairs.position.y)<35
 		if (bounds.position.y<45 or upper_window) and bounds.size.x>155:
 			_window(bounds)
+		if bounds.size.x>250 and bounds.size.y>220 and room[1]!="ЗИМНИЙ САД":
+			if bounds.size.x>410 or bounds.get_center().x>lower.x*0.5:
+				_spill(bounds,1,HOT)
+			if bounds.size.x>410 or bounds.get_center().x<=lower.x*0.5:
+				_spill(bounds,-1,COLD)
 	for d in data.doors:
 		var center: Vector2 = d.pos+(Vector2.DOWN if d.vertical else Vector2.RIGHT)*d.length*0.5
 		var normal := Vector2.RIGHT if d.vertical else Vector2.DOWN
@@ -453,30 +458,84 @@ func _scatter() -> void:
 				draw_line(at,at+Vector2.from_angle(rng.randf()*TAU)*4,Color(accent if n%3 else edge,0.52),2)
 
 func _rooftops() -> void:
-	draw_rect(Rect2(-1200,-1200,data.bounds.x+2400,data.bounds.y+2400),Color("080610"))
-	for x in range(-980,int(data.bounds.x)+1120,198):
-		for y in range(-920,int(data.bounds.y)+1010,179):
-			var at := Vector2(x,y)
-			var size := Vector2(rng.randf_range(115,178),rng.randf_range(123,157))
-			if Rect2(Vector2.ZERO,data.get("lower_bounds",data.bounds)).encloses(Rect2(at,size)) or (data.has("upstairs") and data.upstairs.encloses(Rect2(at,size))):
-				continue
-			var col := Color("111022") if rng.randf()<0.6 else Color("0E0A1A")
-			draw_rect(Rect2(at,size),col)
-			draw_rect(Rect2(at+Vector2.ONE*5,size-Vector2.ONE*10),Color("171328"),false,4)
-			for s in 7:
-				draw_rect(Rect2(at+Vector2(9+s*14,1),Vector2(10,5)),Color(accent if rng.randf()<0.5 else MINT,rng.randf_range(0.014,0.14)))
-			if rng.randf()>0.59:
-				var vent := at+size*0.5
-				if not data.has("upstairs") or not data.upstairs.grow(34).has_point(vent):
-					vents.append(vent)
-				draw_rect(Rect2(vent-Vector2(38,38),Vector2(76,76)),Color("1B172A"))
-				draw_circle(vent,31,Color("080610"))
-			else:
-				for j in 6:
-					draw_rect(Rect2(at+Vector2(21,25+12*j),Vector2(size.x-47,6)),Color("1A162C"))
-	for i in 18:
-		var a := Vector2(78*i-375,-240)
-		draw_line(a,Vector2(data.bounds.x+247,i*58-132),Color("151024"),3)
+	var city := RandomNumberGenerator.new()
+	city.seed = 84+chapter
+	draw_rect(Rect2(-1200,-1200,data.bounds.x+2400,data.bounds.y+2400),Color("0A101E"))
+	# Roof parapets and window rows recede below the playable plane.
+	for row in range(-3,ceili(data.bounds.y/228)+3):
+		for col in range(-4,ceili(data.bounds.x/230)+4):
+			var p := Vector2(col*230+posmod(row,2)*95,row*228)
+			var roof := Rect2(p,Vector2(city.randi_range(133,207),city.randi_range(66,124)))
+			var tint := COLD if city.randf()<0.48 else HOT
+			draw_rect(Rect2(p,roof.size+Vector2(0,89)),Color("070811"))
+			for j in 4:
+				for k in range(10,int(roof.size.x)-9,16):
+					var lit := city.randf()
+					var light := Color("242035") if lit<0.68 else Color(tint,0.36) if lit<0.93 else Color("EDAE7F92")
+					draw_rect(Rect2(p+Vector2(k,roof.size.y+9+j*18),Vector2(10,9)),light)
+			draw_rect(roof,Color("151522"))
+			draw_rect(roof.grow(-4),Color("323044"),false,3)
+			draw_rect(Rect2(p+Vector2(14,15),Vector2(53,34)),Color("090D18"))
+			for k in 6:
+				draw_rect(Rect2(p+Vector2(17+k*8,18),Vector2(5,22)),Color("252636"))
+			if city.randf()<0.57:
+				var lamp := Vector2(roof.end.x-17,p.y+9)
+				_pool(self,lamp,76,Color(tint,0.34))
+				draw_circle(lamp,3,tint)
+				draw_line(lamp-Vector2(42,0),lamp,tint,2)
+	for x in range(-510,int(data.bounds.x)+560,590):
+		var cable := PackedVector2Array()
+		for j in 19:
+			cable.append(Vector2(x+sin(j*0.42)*54,j*252-425))
+		draw_polyline(cable,Color("050711"),4)
+
+func _spill(r: Rect2,side: int,tint: Color) -> void:
+	var at := Vector2(r.get_center().x+side*(r.size.x/2-6),r.get_center().y-20)
+	var width := minf(0.7*r.size.x,218)
+	var slope := Vector2(-side,0.42)*width
+	_pool(self,at,width*0.69,Color(tint,0.41))
+	for i in range(-2,3):
+		var start := at+Vector2(0,i*15)
+		for j in 10:
+			var a := start+slope*j/10.0
+			var b := a+slope/10.0
+			var h := Vector2(0,11)
+			draw_colored_polygon(PackedVector2Array([a,a+h,b+h,b]),Color(tint,(1-j/10.0)*0.32))
+	draw_line(at-Vector2(0,31),at+Vector2(0,40),Color("080914"),10)
+	draw_line(at-Vector2(0,29),at+Vector2(0,38),tint,5)
+	draw_line(at-Vector2(0,29),at+Vector2(0,38),Color(Color.WHITE,0.68),1.6)
+
+func _foyer() -> void:
+	var r: Rect2 = data.safe
+	for x in range(0,int(r.size.x),32):
+		for y in range(0,int(r.size.y),32):
+			var tile := Rect2(r.position+Vector2(x,y),Vector2(31,31)).intersection(r)
+			if tile.has_area():
+				draw_rect(tile,Color("20202A") if (x+y)%64 else Color("282531"))
+	var mat := Rect2(r.get_center()-Vector2(54,41),Vector2(108,82))
+	draw_rect(mat.grow(3),Color("100912"))
+	draw_rect(mat,Color("6E142D"))
+	draw_rect(mat.grow(-6),Color("C07264"),false,2)
+	for i in 7:
+		draw_line(mat.position+Vector2(14+i*13,12),mat.position+Vector2(14+i*13,70),Color("471027"),3)
+	_spill(r,-1,COLD)
+	_spill(r,1,HOT)
+	if chapter in [2,3]:
+		return
+	# Illuminated canopy outside the entrance.
+	var pos := Vector2(r.get_center().x,r.end.y+58)
+	var brand: String = ["PINK STEP","AFTERGLOW","STARLIGHT","AURELIA","PRISM","VELVET CROWN"][chapter-1]
+	var panel := Rect2(pos-Vector2(124,29),Vector2(248,58))
+	draw_rect(panel.grow(6),Color("05050B"))
+	draw_rect(panel,Color("2E0C23"))
+	draw_rect(panel.grow(-2),HOT,false,3)
+	_pool(self,pos,160,Color(HOT,0.33))
+	_name(brand,pos+Vector2(0,2),24,Color("FF3063"))
+	_name(brand,pos,24,Color("FFCFDA"))
+	for side in [-1,1]:
+		for i in 3:
+			var p := pos+Vector2(side*115,10*i-10)
+			draw_line(p,p+Vector2(side*(38-i*7),0),HOT,4)
 
 func _stairwell(at: Vector2) -> void:
 	draw_rect(Rect2(at-Vector2(41,42),Vector2(82,84)),INK)
@@ -509,13 +568,19 @@ func _street() -> void:
 			for j in 4:
 				live.draw_rect(Rect2(p+Vector2(j*12,0),Vector2(7,4)),Color("FFBE7266") if i%3 else Color("89D4F57A"))
 	for side: int in [-1,1]:
-		var y := (building.position.y if side<0 else building.end.y)+side*150+clampf(cam_center.y-building.get_center().y,-700,700)*0.084
+		var y := (building.position.y if side<0 else building.end.y)+side*149+clampf(cam_center.y-building.get_center().y,-700,700)*0.084
 		if y<view.position.y-48 or y>view.end.y+48:
 			continue
-		live.draw_rect(Rect2(view.position.x,y-40,view.size.x,80),Color("070913EB"))
+		live.draw_rect(Rect2(view.position.x,y-40,view.size.x,80),Color("121423FF"))
+		for curb in [-1,1]:
+			var edge_y: float = y+curb*39
+			live.draw_line(Vector2(view.position.x,edge_y),Vector2(view.end.x,edge_y),Color("43405A"),3)
 		for j in 17:
 			var x := view.position.x+100*j-fposmod(view.position.x-shift.x,100)
-			live.draw_line(Vector2(x,y),Vector2(x+42,y),Color("64627855"),2)
+			live.draw_line(Vector2(x,y),Vector2(x+42,y),Color("85809788"),2)
+			var lane_index := roundi((x-shift.x)/100)
+			if lane_index%3==0:
+				_pool(live,Vector2(x,y-32),52,Color(COLD if lane_index%2 else HOT,0.38))
 		var car := Vector2(fposmod(light_time*side*232+shift.x+810,2700)-570,y+side*15)
 		var size := Vector2(48,22)*scale_z
 		live.draw_rect(Rect2(car-size/2,size),Color("343444"))
@@ -526,10 +591,10 @@ func _street() -> void:
 			live.draw_circle(lamp,3*scale_z,CREAM)
 			live.draw_circle(lamp-Vector2(side*size.x,0),3*scale_z,Color("FF233B"))
 			live.draw_line(lamp,lamp+Vector2(32*side*scale_z,0),Color("FFF2CE41"),6*scale_z)
-	for i in 105:
+	for i in 176:
 		var p := view.position+Vector2(fposmod(i*251-light_time*105-view.position.x,1320),fposmod(i*173+light_time*430-view.position.y,808))
 		if not building.grow(22).has_point(p):
-			live.draw_line(p,p+Vector2(-5,17),Color("AACFE53F"),1.8)
+			live.draw_line(p,p+Vector2(-5,17),Color("AACFE55F"),1.8)
 
 func _lights() -> void:
 	_street()
@@ -577,13 +642,6 @@ func _lights() -> void:
 			var t := fmod(light_time*0.82+i*0.37,1.0) if pulsate else 0.35
 			live.draw_arc(at,2+8*t,0,TAU,10,Color(MINT,1-t),2)
 			live.draw_circle(at,2,CREAM)
-	for i in vents.size():
-		var p := vents[i]
-		if not view.has_point(p):
-			continue
-		for j in 4:
-			var v := Vector2.from_angle(light_time*0.32+i+j*PI/2)
-			live.draw_line(p,p+v*26,Color("1A1729"),8)
 	var kick := 0.0 if cleared or not pulsate else 0.35+0.25*sin(light_time*1.6)
 	if chapter==2 and not cleared:
 		for i in 4:
