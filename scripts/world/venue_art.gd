@@ -22,11 +22,11 @@ var cleared := false
 var pulsate := true
 var shadows := true
 var view := Rect2()
-const CAP := Color("0A0812")
+const CAP := Color("0E0B14")
 const TRIM := Color("786981")
-const FACE := Color("1D1729")
+const FACE := Color("2D2234")
 const COLD := Color("4CE8D8")
-const HOT := Color("D91E5B")
+const HOT := Color("FF2E63")
 
 var fountain := Vector2.ZERO
 
@@ -126,8 +126,13 @@ func _draw() -> void:
 			_wall(r)
 	for prop in data.props:
 		if prop.label in ["СТОЛ","РЕСЕПШН","БАНКЕТ","БАР"]:
-			_pool(self,prop.rect.get_center(),138,Color("FFB96056"))
+			_pool(self,prop.rect.get_center(),138,Color("FFB83065"))
 		Fixtures.paint(self,prop,rng,accent,edge)
+		if prop.label=="СТОЛ" and prop.rect.size.x>=64:
+			var lamp: Vector2 = prop.rect.position+Vector2(13,12)
+			_pool(self,lamp,86,Color("FFB83066"))
+			draw_circle(lamp,8,Color("A26439"))
+			draw_circle(lamp,6,Color("FFE396"))
 		if prop.label=="ФОНТАН":
 			fountain = prop.rect.get_center()
 			_pool(self,fountain,124,Color("4DFFDA55"))
@@ -178,8 +183,11 @@ func _window(r: Rect2) -> void:
 		for j in 14:
 			var start := p+beam*j/14.0
 			var end := start+beam/14.0
-			var w := Vector2(pane-4,0)
-			draw_colored_polygon(PackedVector2Array([start,start+w,end+w,end]),Color(tint,strength*(1.0-j/14.0)))
+			var w := Vector2((pane-4)/4.0,0)
+			for k in 4:
+				var a := start+w*k
+				var b := end+w*k
+				draw_colored_polygon(PackedVector2Array([a,a+w*0.72,b+w*0.72,b]),Color(tint,strength*(1.0-j/14.0)))
 		_pool(self,p+beam*0.24,109,Color(tint,strength*0.65))
 
 func _caps() -> void:
@@ -209,6 +217,9 @@ func _top(canvas: CanvasItem,r: Rect2) -> void:
 func _wall(r: Rect2) -> void:
 	var foot := Vector2(r.position.x,r.end.y)
 	draw_rect(Rect2(foot,Vector2(r.size.x,10)),FACE)
+	draw_line(foot,foot+Vector2(r.size.x,0),Color("83697D"),2)
+	for x in range(13,int(r.size.x)-9,52):
+		draw_rect(Rect2(foot+Vector2(x,4),Vector2(7,1)),Color("A68E9855"))
 	draw_line(foot+Vector2(0,8),foot+Vector2(r.size.x,8),TRIM,1.5)
 	draw_rect(Rect2(foot+Vector2(1,10),Vector2(r.size.x,4)),Color("07050D94"))
 	_top(self,r)
@@ -222,11 +233,11 @@ func _room(room: Array) -> void:
 		_service_lane(r)
 		return
 	var pattern: int = room[2]
-	var base: Color = data.palette.floor_a
+	var base: Color = Color("13233A") if pattern==3 else Color("242432")
 	if room.size()>=4:
 		base = base.lerp(room[3],0.10)
 	if pattern==2:
-		base = Color("2D1F24") if chapter in [1,4] else data.palette.floor_b
+		base = Color("292836")
 	if pattern==3:
 		base = base.lerp(accent,0.065)
 	draw_rect(r,base)
@@ -250,7 +261,7 @@ func _room(room: Array) -> void:
 				var shift := (x/width+y/width)%2
 				var col := base.lightened(rng.randf_range(-0.029,0.014)+shift*0.031)
 				if pattern==4:
-					col = base.lerp(accent if rng.randf()>.54 else edge,rng.randf_range(0.01,0.13))
+					col = (Color("2B5B66") if shift else Color("163038")).darkened(0.23)
 				draw_rect(tile,col)
 				draw_rect(tile,Color("110C204D"),false,1.9)
 				if pattern==3 and shift==0:
@@ -268,7 +279,7 @@ func _room(room: Array) -> void:
 		var rug := Rect2(r.get_center()-r.size*0.31,r.size*0.62)
 		draw_rect(rug.grow(1),Color("461628"))
 		draw_rect(rug,Color("6E142D"))
-		draw_rect(rug.grow(-8),Color("83203E"))
+		draw_rect(rug.grow(-8),Color("741B35"))
 		draw_rect(rug.grow(-11),Color("B45A5F"),false,1.6)
 		draw_rect(rug.grow(-16),Color("57142A"),false,1)
 		for x in range(26,int(rug.size.x)-22,24):

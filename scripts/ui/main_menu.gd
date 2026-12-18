@@ -28,8 +28,8 @@ var _apartment_message_time := 0.0
 var _mono := false
 var _blockers: Array[Rect2] = []
 const ZONES := {
-	"closet":Vector2(402,414),"phone":Vector2(845,270),"journal":Vector2(570,229),
-	"play":Vector2(644,518),"pills":Vector2(750,246),"flush":Vector2(910,449)
+	"closet":Vector2(402,433),"phone":Vector2(673,219),"journal":Vector2(570,229),
+	"play":Vector2(644,543),"pills":Vector2(750,246),"flush":Vector2(910,449)
 }
 var _in_sister_room := false
 var _apartment_facing := Vector2.DOWN
@@ -160,7 +160,7 @@ func _decide(flush: bool) -> void:
 	changed()
 
 func _sync_sister_room() -> void:
-	var inside := page=="home" and _apartment_pos.x<488 and _apartment_pos.y<364
+	var inside := page=="home" and ApartmentRoom.SISTER.has_point(_apartment_pos)
 	if inside!=_in_sister_room:
 		_in_sister_room = inside
 		AudioSynth.set_muffled(inside)
@@ -343,9 +343,9 @@ func _menu() -> void:
 
 
 func _flat() -> void:
-	text("КВАРТИРА РИН   //   ДО ГЛАВЫ %02d"%destination,22,42,16,MINT,-1,PIXEL)
+	text("КВАРТИРА РИН   //   ДО ГЛАВЫ %02d"%destination,248,42,16,MINT,-1,PIXEL)
 	if _apartment_message_time>0:
-		slab(320,16,600,38,Color("100D20E8")); text(_apartment_message,620,41,14,PINK,0,FACE,560)
+		slab(522,16,544,38,Color("100D20E8")); text(_apartment_message,794,41,13,PINK,0,FACE,516)
 	for id in ZONES:
 		if _available(id):
 			buttons[id] = _zone_rect(id)
@@ -356,8 +356,8 @@ func _flat() -> void:
 	text("ЗАКАЗ · "+Run.JOBS[run.job][0],1098,94,11,PINK,-1,FACE,152)
 	text("ПАРИ · "+("$300 → $600" if run.wager_armed else "ВЫКЛ"),1098,117,11,GOLD,-1,FACE,152)
 	text(Campaign.title(destination),1098,146,11,MILK,-1,FACE,152)
-	slab(20,645,804,44,Color("100D20E8"))
-	text(_home_prompt(),38,674,13,MINT if _in_sister_room else GOLD if _apartment_zone!="" else MUTED,-1,FACE,765)
+	slab(240,645,800,44,Color("100D20E8"))
+	text(_home_prompt(),258,674,13,MINT if _in_sister_room else GOLD if _apartment_zone!="" else MUTED,-1,FACE,765)
 	button("chapters","ГЛАВЫ  [TAB]",1082,624,184,34,false,PINK,12)
 	button("menu","МЕНЮ  [ESC]",1082,670,184,34,false,MINT,12)
 
@@ -375,7 +375,7 @@ func _home_prompt() -> String:
 		return basics+"     ·     Ясная голова."
 	if run.pills_taken:
 		return basics+"     ·     Лекарство принято."
-	return basics+("     ·     Капсулы у кровати или раковина в ванной" if destination==6 else "     ·     Лекарство у кровати")
+	return basics+("     ·     Капсулы у пакета или раковина в ванной" if destination==6 else "     ·     Лекарство у пакета")
 
 func _move_apartment(delta: float) -> void:
 	var motion := Input.get_vector("move_left","move_right","move_up","move_down")
@@ -414,7 +414,7 @@ func _update_zone() -> void:
 	_phone_was_near = _apartment_zone=="phone"
 
 func _apartment_blocked(p: Vector2) -> bool:
-	if p.x<322 or p.x>938 or p.y<128 or p.y>532: return true
+	if not ApartmentRoom.BOUNDS.grow(-32).has_point(p): return true
 	for obstacle in _blockers:
 		if obstacle.has_point(p): return true
 	return false

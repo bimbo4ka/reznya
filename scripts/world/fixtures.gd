@@ -70,7 +70,7 @@ static func paint(c: Node2D,data: Dictionary,rng: RandomNumberGenerator,pink: Co
 		"ЛАВКА","VIP-ДИВАН","КРЕСЛО":
 			var n := maxi(2,roundi(w/43))
 			var width := (w-10)/n
-			var seat := Color("83203E") if data.label=="VIP-ДИВАН" else Color("6E142D")
+			var seat := Color("6E142D") if data.label=="VIP-ДИВАН" else Color("741B35")
 			for i in n:
 				var at := Vector2(6-w/2+width*i,8-h/2)
 				c.draw_rect(Rect2(at,Vector2(width-2,h-14)),seat)
