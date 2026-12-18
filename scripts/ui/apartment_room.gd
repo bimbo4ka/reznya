@@ -1,6 +1,8 @@
 extends Node2D
 
-const Ink := preload("res://scripts/entities/character_ink.gd")
+const RIN := preload("res://assets/story/rin_topdown.png")
+# Shoulder span measured across the coat, excluding the sword.
+const RIN_SCALE := 46.0/730.0
 const RunData := preload("res://scripts/pink_step/run.gd")
 const BACKGROUND := preload("res://assets/story/apartment_bg.png")
 const SCREEN := Rect2(0,0,1280,720)
@@ -47,11 +49,12 @@ var _step := 0.0
 var _time := 0.0
 var _dirty := true
 var _rin := Node2D.new()
-const GRID := Vector2(2,2)
+const GRID := Vector2.ONE
 
 func _ready() -> void:
 	add_child(_rin)
-	_rin.scale = Vector2(1.45,1.45)
+	_rin.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_rin.scale = Vector2.ONE*RIN_SCALE
 	_rin.draw.connect(_draw_rin)
 
 func _tint() -> Color:
@@ -81,16 +84,19 @@ func advance(delta: float, pos: Vector2, facing: Vector2, motion: Vector2, zone:
 	_time += delta
 	if not _dirty and tick==int(_time*24) and pos==hero_position and facing==hero_facing and motion==hero_motion and zone==interaction_zone:
 		return
-	var redraw_actor := _dirty or motion!=Vector2.ZERO or hero_motion!=motion
+	var redraw_actor := _dirty
 	_dirty = false
 	hero_position = pos
 	hero_facing = facing
 	hero_motion = motion
 	_step += delta*motion.length()*14
 	interaction_zone = zone
-	_rin.position = pos.snapped(GRID)
-	_rin.rotation = facing.angle()
-	_rin.modulate = _tint()
+	var stride := sin(_step) if motion.length_squared()>0.01 else 0.0
+	_rin.position = pos+facing.orthogonal()*stride*0.85
+	_rin.rotation = facing.angle()+deg_to_rad(3)*stride
+	_rin.scale = Vector2.ONE*RIN_SCALE*(1.0+stride*0.03)
+	# Compensate for the dark coat losing its fine highlights at gameplay size.
+	_rin.modulate = _tint()*Color(1.75,1.75,1.75,1.0)
 	if redraw_actor:
 		_rin.queue_redraw()
 	queue_redraw()
@@ -132,6 +138,10 @@ func _draw() -> void:
 		for x in [0,size.x-2]:
 			draw_rect(Rect2(at+Vector2(x,2),Vector2(2,size.y-4)),ink)
 
+	var foot := _rin.position+Vector2(2,4)
+	for i in 6:
+		draw_circle(foot,14+i*2,Color(0.02,0.01,0.04,0.103))
+
 func _lighting() -> void:
 	var tv := 0.15+0.055*sin(_time*16)+0.04*sin(_time*39)
 	draw_rect(Rect2(266,406,8,56),Color("C2F6FF",tv*2))
@@ -149,8 +159,9 @@ func _lighting() -> void:
 
 
 func _draw_rin() -> void:
-	var palette: Array = RunData.LOOKS[hero_look]
-	Ink.person(_rin,"hero",Color(palette[1]),Color(palette[2]),"fists",_step,hero_motion.length(),0,0,0,0)
+	var tint := Color.WHITE
+	if hero_look!="daily":
+		tint = tint.lerp(Color(RunData.LOOKS[hero_look][1]),0.26)
+	_rin.draw_texture(RIN,-RIN.get_size()*0.5,tint)
 	if injured:
-		_rin.draw_rect(Rect2(10,12,4,6),Color("A69AA0"))
-		_rin.draw_rect(Rect2(10,14,4,2),Ink.RED)
+		_rin.draw_line(Vector2(205,265),Vector2(221,319),Color("741728BB"),19)
