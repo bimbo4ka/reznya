@@ -720,4 +720,4 @@ func _draw() -> void:
 		held = "fists"
 	elif _swing_visual>0 or held=="fists":
 		held = "katana"
-	Ink.person(self,"hero",Color(outfit[1]),Color(outfit[2]),held,_step,velocity.length()/MOVE_SPEED,_recoil,_swing_visual,_hit_flash,0,_swing_dir)
+	Ink.person(self,"hero",Color(outfit[1]),Color(outfit[2]),held,_step,velocity.length()/MOVE_SPEED,_recoil,_swing_visual,_hit_flash,0,_swing_dir,velocity)

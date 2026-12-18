@@ -130,36 +130,16 @@ static func slash_angle(remaining: float,direction: int) -> float:
 	var t := smoothstep(0.0,1.0,1.0-remaining/0.14)
 	return deg_to_rad(lerpf(-80,85,t if direction>0 else 1.0-t))
 
-static func person(c: CanvasItem,kind: String,jacket: Color,edge: Color,gear: String,step: float,speed: float,recoil: float,swing: float,hit: float,wind: float,swing_dir:=1) -> void:
+const Actor := preload("res://scripts/entities/street_actor.gd")
+
+static func person(c: CanvasItem,kind: String,jacket: Color,edge: Color,gear: String,step: float,speed: float,recoil: float,swing: float,hit: float,wind: float,swing_dir:=1,motion:=Vector2.ZERO,preview:=false) -> void:
 	var hero := kind=="hero"
-	var leader := kind=="boss"
 	var gun := gear in ["pistol","smg","shotgun"]
-	var angle := c.get_transform().get_rotation()
 	var stride := clampf(speed,0,1)*sin(step)
-	var shade := Color("110A1EAB")
 	var kick := recoil*5
-	var torso := Color("221F2A") if hero and jacket==Color("1E1C24") else jacket
+	var torso := Color("292330") if hero and jacket==Color("1E1C24") else jacket
 	if hit>0.046:
 		torso = Color("B37579") if hero else WHITE
-	var hand := SKIN if leader else Color("AA6C52")
-	if GameState.prefs.shadows and hero:
-		var offset := Vector2(2,3).rotated(-angle)
-		for side in [-1,1]:
-			var foot := offset+Vector2(12*stride*side-3,7*side)
-			for radius in [10,13,16]:
-				c.draw_circle(foot,radius,Color(0.02,0.01,0.04,0.065))
-	elif GameState.prefs.shadows:
-		var drop := Vector2(5,7).rotated(-angle)
-		c.draw_circle(drop,18,shade)
-		c.draw_circle(drop+Vector2(-3,0),14,shade)
-		c.draw_line(drop,drop+Vector2(16,-7),shade,9)
-	for side in [-1,1]:
-		var leg := Vector2(12*stride*side-3,7*side)
-		segment(c,Vector2(-6,5*side),leg,HAIR if hero else Color("302642"),9)
-		c.draw_rect(Rect2(leg+Vector2(-4,-4),Vector2(12,8)),OUT)
-		c.draw_rect(Rect2(leg+Vector2(1,-3),Vector2(6,6)),Color("605B63") if hero else Color("5E5367"))
-		if hero:
-			c.draw_line(leg+Vector2(4,-3),leg+Vector2(5,3),GAUZE,1.8)
 	var lateral := 3*stride
 	var reach := 18.0-kick if gun else 12.0+5.0*float(swing>0)
 	var arc := clampf(swing*7.14,0.0,1.0)
@@ -173,42 +153,20 @@ static func person(c: CanvasItem,kind: String,jacket: Color,edge: Color,gear: St
 		turn = slash_angle(swing,swing_dir)
 		grip = Vector2(17,0).rotated(turn)
 	var left := Vector2(reach+4,-2) if gun else Vector2(13-lateral,-11)
-	if hero:
-		_coat(c,torso,edge,stride,true,gear=="katana")
-		if not gun:
-			left += Vector2(3,-1)
-			if gear!="katana":
-				grip += Vector2(4,1)
-	for side in [-1,1]:
-		var shoulder := Vector2(-1,lateral+(18 if kind=="heavy" else 13)*side)
-		var elbow := Vector2(7-side*stride*3,side*(16 if not gun else 13))
-		if cutting and side>0:
-			elbow = Vector2(9,8).rotated(turn*0.68)
-		var palm := left if side<0 else grip
-		if hero:
-			var cuff := elbow.lerp(shoulder,0.12)+Vector2(0,2*side)
-			segment(c,shoulder,cuff,torso,11)
-			c.draw_line(shoulder+Vector2(0,5*side),cuff+Vector2(2,5*side),RIM,2.4)
-			c.draw_line(cuff-Vector2(3,0),cuff+Vector2(1,3*side),torso.lightened(0.42),2)
-			_wrap(c,cuff+Vector2(2,0),palm)
-			continue
-		segment(c,elbow,palm,torso.darkened(0.16),7)
-		segment(c,shoulder,elbow,torso,15 if kind=="heavy" else 10)
-		c.draw_circle(shoulder,6,torso)
-		c.draw_line(shoulder+Vector2(1,-4),shoulder+Vector2(1,4),edge,3.6)
-		c.draw_circle(palm,4.9,OUT)
-		c.draw_circle(palm,3.5,hand)
-	if not hero:
-		if kind=="heavy":
-			c.draw_rect(Rect2(-16,-20,29,40),OUT)
-			c.draw_rect(Rect2(-14,-18,25,36),Color("414059"))
-		c.draw_rect(Rect2(-12,-14,23,28),OUT)
-		c.draw_rect(Rect2(-10,-12,18,24),torso)
-		c.draw_rect(Rect2(-10,-12,5,24),torso.darkened(0.32))
-		c.draw_rect(Rect2(-12,-9,3,17),edge)
-	if leader:
-		c.draw_line(Vector2(-7,-16),Vector2(9,-16),Color("FFE58F"),4)
-		c.draw_line(Vector2(-7,16),Vector2(9,16),Color("FFE58F"),4)
+	# Carry the weapon beside the head when aiming away from the camera.
+	if not preview and (gun or (gear=="katana" and not cutting)):
+		var away := smoothstep(0.65,0.98,-sin(c.get_transform().get_rotation()))
+		grip.y += away*(13 if gun else 6)
+	var behind := not preview and grip.rotated(c.get_transform().get_rotation()).y < -5.0
+	if behind:
+		_weapon(c,gear,grip,turn,hero,cutting,edge)
+	Actor.paint(c,kind,torso,edge,gear,step,speed,motion,grip,left,preview)
+	if not behind:
+		_weapon(c,gear,grip,turn,hero,cutting,edge)
+	if wind>0:
+		c.draw_arc(Vector2.ZERO,24,-0.8,0.8,11,Color("FF594B"),3.5)
+
+static func _weapon(c: CanvasItem,gear: String,grip: Vector2,turn: float,hero: bool,cutting: bool,edge: Color) -> void:
 	if gear!="fists":
 		c.draw_set_transform(grip,turn)
 		match gear:
@@ -236,46 +194,6 @@ static func person(c: CanvasItem,kind: String,jacket: Color,edge: Color,gear: St
 					c.draw_rect(Rect2(3,-9,10,8),Color("894747") if gear=="shotgun" else Color("61526D"))
 					c.draw_rect(Rect2(13,-9,3,8),edge)
 		c.draw_set_transform(Vector2.ZERO)
-	var head := Vector2(1-kick*0.53,0.5*stride)
-	if hero:
-		_bob(c,head)
-		if wind>0:
-			c.draw_arc(Vector2.ZERO,24,-0.8,0.8,11,Color("FFF2A2"),3.5)
-		return
-	if kind not in ["civilian","sponsor"]:
-		for side in [-1,1]:
-			c.draw_colored_polygon(PackedVector2Array([Vector2(-9,side*9),Vector2(-4,side*15),Vector2(7,side*10)]),Color("F4E9DE"))
-	var hair := Color("E4BA81") if leader else Color("21172D")
-	c.draw_circle(head,11.5,OUT)
-	c.draw_circle(head+Vector2(2,0),9,hand)
-	c.draw_circle(head+Vector2(-1,0),9.7,hair)
-	c.draw_line(head+Vector2(-6,-6),head+Vector2(4,-6),edge.darkened(0.31),3.2)
-	if kind=="civilian":
-		c.draw_circle(head,9,Color("76455A"))
-		c.draw_line(Vector2(-4,-8),Vector2(-4,8),edge,3)
-	elif kind=="sponsor":
-		c.draw_circle(head,13,WHITE)
-		c.draw_circle(head,9.4,Color("BD8355"))
-		c.draw_rect(Rect2(-7,-6,12,12),Color("FFDA98"))
-	elif kind=="hunter":
-		c.draw_line(Vector2(-12,0),Vector2(9,0),Color("EF3261"),5)
-	else:
-		c.draw_rect(Rect2(5,-8,5,16),OUT)
-		c.draw_rect(Rect2(7,-7,3,13),edge)
-		if leader:
-			var n := GameState.run.chapter
-			if n in [2,5]:
-				for side in [-1,1]:
-					c.draw_circle(Vector2(-1,10*side),5,OUT)
-					c.draw_circle(Vector2(-1,10*side),3,Color("67EDDB") if n==5 else BERRY)
-				c.draw_line(Vector2(-2,-9),Vector2(-2,9),OUT,4)
-			elif n==6:
-				c.draw_circle(head,9,Color("D9D7E4"))
-				c.draw_rect(Rect2(-4,-5,3,10),Color("6B6074"))
-			elif n==4:
-				c.draw_arc(head,11,1.2,5.1,19,WHITE,3.5)
-	if wind>0:
-		c.draw_arc(Vector2.ZERO,24,-0.8,0.8,11,Color("FF594B"),3.5)
 
 static func fallen(c: Node2D,jacket: Color,severed: bool,hero:=false,down:=false) -> void:
 	var shade := jacket.darkened(0.18 if down else 0.35)

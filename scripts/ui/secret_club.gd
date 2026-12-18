@@ -108,6 +108,8 @@ func _process(delta: float) -> void:
 	var tick := int(time*24)
 	if tick!=_smoke_tick:
 		_smoke_tick = tick
+		if tick%6==0:
+			_rin.queue_redraw()
 		_air.queue_redraw()
 		pixels.render_target_update_mode = SubViewport.UPDATE_ONCE
 
