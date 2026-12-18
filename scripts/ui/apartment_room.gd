@@ -138,9 +138,10 @@ func _draw() -> void:
 		for x in [0,size.x-2]:
 			draw_rect(Rect2(at+Vector2(x,2),Vector2(2,size.y-4)),ink)
 
-	var foot := _rin.position+Vector2(2,4)
-	for i in 6:
-		draw_circle(foot,19+i*2.7,Color(0.02,0.01,0.04,0.103))
+	if GameState.prefs.shadows:
+		draw_set_transform(_rin.position+Vector2(2,4),_rin.rotation,_rin.scale)
+		draw_texture(RIN,-RIN.get_size()*0.5,Color(0,0,0,0.24))
+		draw_set_transform(Vector2.ZERO)
 
 func _lighting() -> void:
 	var tv := 0.15+0.055*sin(_time*16)+0.04*sin(_time*39)

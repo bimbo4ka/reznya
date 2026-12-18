@@ -133,6 +133,9 @@ static func _rin_body(c: CanvasItem, jacket: Color, stride: float, armed: bool, 
 	tint *= Color(1.46,1.46,1.46,1)
 	if hit>0.046:
 		tint = Color(2.2,1.2,1.2)
+	_rin_texture(c,origin,size,armed,tint)
+
+static func _rin_texture(c: CanvasItem, origin: Vector2, size: Vector2, armed: bool, tint: Color) -> void:
 	if not armed:
 		c.draw_texture_rect(RIN,Rect2(origin,size),false,tint)
 		return
@@ -152,7 +155,11 @@ static func person(c: CanvasItem,kind: String,jacket: Color,edge: Color,gear: St
 	var kick := recoil*5
 	var torso := WHITE if hit>0.046 else jacket
 	var hand := SKIN if leader else Color("AA6C52")
-	if GameState.prefs.shadows:
+	if GameState.prefs.shadows and hero:
+		var size := Vector2(44,44)*(1.0+stride*0.025)
+		var offset := Vector2(2,3).rotated(-angle)
+		_rin_texture(c,offset-size/2+Vector2(0,stride),size,gear!="fists",Color(0,0,0,0.24))
+	elif GameState.prefs.shadows:
 		var drop := Vector2(5,7).rotated(-angle)
 		c.draw_circle(drop,18,shade)
 		c.draw_circle(drop+Vector2(-3,0),14,shade)
