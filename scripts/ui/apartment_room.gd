@@ -84,14 +84,18 @@ func enter(number: int, look: String, failures:=0, lost:=false, empty:=false) ->
 	_dirty = true
 
 const NightStreet := preload("res://scripts/world/night_street.gd")
-const STREET_VIEW := Rect2(-BOUNDS.position,Vector2(1280,720))
+# The block extends beyond the camera on three sides. Only its south
+# pavement and one lane of traffic are visible below the entrance.
+const BLOCK_SIZE := Vector2(2080,960)
+const BLOCK_ORIGIN := Vector2(-400,BOUNDS.end.y-BLOCK_SIZE.y)
+const STREET_VIEW := Rect2(Vector2(0,BOUNDS.end.y)-BLOCK_ORIGIN,Vector2(1280,720-BOUNDS.end.y))
 var _street: NightStreet
 var _street_tick := -1
 
 func _mount_background() -> void:
-	_street = NightStreet.new(BOUNDS.size,false)
+	_street = NightStreet.new(BLOCK_SIZE,false)
 	_street.mount_city(self)
-	_street.city.position = BOUNDS.position
+	_street.city.position = BLOCK_ORIGIN
 	_background_viewport = SubViewport.new()
 	_background_viewport.disable_3d = true
 	_background_viewport.transparent_bg = true
@@ -128,7 +132,6 @@ func advance(delta: float, pos: Vector2, facing: Vector2, motion: Vector2, zone:
 	if weather_changed:
 		_street_tick = tick
 		_street.tick(room_time,STREET_VIEW)
-		_street.roofs.position = ((BOUNDS.get_center()-pos)*0.042).limit_length(13).round() if GameState.prefs.depth_walls else Vector2.ZERO
 	var effects_changed := weather_changed or _dirty or zone!=interaction_zone or marker!=_marker_tick or phone!=_phone_tick
 	if effects_changed:
 		_marker_tick = marker
@@ -152,6 +155,7 @@ func _draw() -> void:
 		if _background_viewport != null:
 			_draw_rin()
 		return
+	_draw_block()
 	_rng.seed = 7307
 	_curb()
 	_draw_floors()
@@ -162,6 +166,106 @@ func _draw() -> void:
 	_sister_frame()
 	_night_light()
 	_draw_progression()
+
+func _draw_block() -> void:
+	# Common landing, stairs and service cupboards above the three flats.
+	draw_rect(Rect2(0,0,1280,564),Color("292836"))
+	for x in range(0,1280,48):
+		for y in [0,48]:
+			draw_rect(Rect2(x,y,47,47),Color("363441"))
+	_wall(Rect2(0,-6,1280,18),WALL,WALL_TRIM)
+	for x in [325,858]:
+		_wall(Rect2(x,10,14,86),WALL,WALL_TRIM)
+		_pool(Vector2(x+34,23),78,Color("ECA66C66"))
+		draw_rect(Rect2(x+20,15,32,5),Color("FFE1A8"))
+	for i in 12:
+		var x := 352+i*13
+		draw_rect(Rect2(x,34,12,53),Color("605966"))
+		draw_rect(Rect2(x,34,3,53),Color("978690"))
+		draw_rect(Rect2(x+4,34,9,53),Color("0D0A1B",i*0.05))
+	for y in [30,89]:
+		draw_line(Vector2(348,y),Vector2(510,y),Color("95848B"),3)
+	for x in range(694,840,24):
+		_furniture(Rect2(x,14,22,26),Color("514858"),Color("A19891"))
+		draw_rect(Rect2(x+4,21,14,3),WALL)
+		draw_rect(Rect2(x+6,30,7,3),CREAM)
+	draw_rect(Rect2(0,0,1280,96),Color("0809199A"))
+	_rng.seed = 154
+	_neighbor(0,290,false)
+	_neighbor(970,310,true)
+
+func _neighbor(x: int,width: int,right: bool) -> void:
+	draw_set_transform(Vector2(x,0))
+	draw_rect(Rect2(0,114,width,432),Color("473948") if not right else Color("313E48"))
+	for y in range(114,546,18):
+		draw_line(Vector2(0,y),Vector2(width,y),Color("201B2877"),1)
+		for j in range((y*7)%89,width,92):
+			draw_line(Vector2(j,y),Vector2(j,y+18),Color("201B2866"),1)
+	for y in [96,546]:
+		_wall(Rect2(0,y,width,18),WALL,WALL_TRIM)
+	var door_x := 260 if right else 145
+	draw_rect(Rect2(door_x-42,66,84,26),Color("513844"))
+	draw_rect(Rect2(door_x-38,70,76,18),Color("996A59"),false,2)
+	draw_rect(Rect2(door_x-38,96,76,18),Color("170F1D"))
+	_furniture(Rect2(door_x-35,100,70,10),Color("956559"),Color("CCA784"))
+	draw_circle(Vector2(door_x+26,105),3,Color("E6BE75"))
+	var window_x := 104 if right else 160
+	draw_rect(Rect2(window_x-54,546,108,18),Color("131626"))
+	for i in 4:
+		draw_rect(Rect2(window_x-50+i*26,550,22,10),Color("98C9DA") if right else Color("EDB381"))
+	_pool(Vector2(window_x,565),66,Color("88B4CC39") if right else Color("EDAB7047"))
+	var split := 312 if right else 344
+	for r in [Rect2(0,split,64,14),Rect2(140,split,width-140,14)]:
+		_wall_shadow(r)
+		_wall(r,WALL,WALL_TRIM)
+	_furniture(Rect2(60,split+14,6,68),Color("78575B"),Color("BE9781"))
+	if right:
+		# A kitchen nook and a small bedroom.
+		_furniture(Rect2(16,123,238,44),Color("596575"),Color("ADB5BC"))
+		for i in 4:
+			draw_circle(Vector2(34+i%2*20,136+floori(i/2.0)*18),8,WALL)
+		_furniture(Rect2(88,130,48,30),Color("293749"),Color("95A5B6"))
+		draw_circle(Vector2(112,145),4,Color("708397"))
+		for p in [Vector2(58,226),Vector2(172,226)]:
+			_furniture(Rect2(p,Vector2(32,34)),Color("855658"),Color("B18975"))
+		_furniture(Rect2(91,203,80,74),Color("815855"),Color("D19677"))
+		for p in [Vector2(110,239),Vector2(151,239)]:
+			draw_circle(p,13,CREAM)
+			draw_circle(p,9,Color("BCAF9F"))
+		_plant(Vector2(250,260))
+		_furniture(Rect2(148,350,125,179),Color("92797C"),Color("CBB1A5"))
+		for i in 2:
+			_furniture(Rect2(155+i*56,361,52,32),Color("D5C9B9"),CREAM)
+		_furniture(Rect2(150,401,121,125),Color("556D89"),Color("A9D0C9"))
+		draw_rect(Rect2(150,402,121,18),Color("92B9B7"))
+		_furniture(Rect2(98,350,42,42),Color("73494F"),Color("BE9282"))
+		_lamp(Vector2(119,370))
+	else:
+		# A lounge with a low table, television and a reading lamp.
+		draw_rect(Rect2(74,157,154,146),Color("784059"))
+		draw_rect(Rect2(81,164,140,132),Color("C78E80"),false,3)
+		_furniture(Rect2(16,153,37,138),Color("5C4045"),Color("B9856A"))
+		draw_rect(Rect2(38,165,10,114),WALL)
+		draw_rect(Rect2(46,170,3,104),MINT)
+		_pool(Vector2(52,220),100,Color("60CAEE72"))
+		_furniture(Rect2(103,185,62,88),Color("815653"),Color("B99179"))
+		draw_rect(Rect2(112,195,26,34),Color("CCC2AC"))
+		draw_rect(Rect2(115,198,20,20),Color("936279"))
+		draw_circle(Vector2(145,251),8,CREAM)
+		draw_circle(Vector2(145,251),5,WALL)
+		_furniture(Rect2(197,159,68,155),Color("693347"),Color("D4928B"))
+		for y in [167,214,261]:
+			_furniture(Rect2(200,y,46,43),Color("A45560"),Color("CE8880"))
+		_lamp(Vector2(246,136))
+		_plant(Vector2(38,407))
+		_furniture(Rect2(160,375,107,48),Color("856256"),Color("CEA283"))
+		_furniture(Rect2(196,425,42,39),Color("6F4A55"),Color("A37F83"))
+		draw_rect(Rect2(176,387,30,22),CREAM)
+		draw_rect(Rect2(211,385,36,26),WALL)
+		draw_rect(Rect2(214,387,30,18),Color("739AA9"))
+	# Unplayable rooms stay in shadow.
+	draw_rect(Rect2(0,96,width,468),Color("07071998"))
+	draw_set_transform(Vector2.ZERO)
 
 func _draw_floors() -> void:
 	draw_rect(Rect2(308,114,644,432),Color("302437"))
@@ -385,10 +489,10 @@ func _draw_progression() -> void:
 			draw_rect(Rect2(550+i*28,103,25,3),tint)
 
 func _draw_effects() -> void:
-	_effects.draw_set_transform(BOUNDS.position)
-	_street.rain(_effects,Rect2(Vector2.ZERO,BOUNDS.size).grow(18))
+	_effects.draw_set_transform(BLOCK_ORIGIN)
+	_street.rain(_effects,Rect2(Vector2.ZERO,BLOCK_SIZE).grow(4))
 	_effects.draw_set_transform(Vector2.ZERO)
-	# Keep passing headlights behind the title subdued.
+	# Keep the title legible above the shared landing.
 	_effects.draw_rect(Rect2(12,21,266,31),Color("0A0919CD"))
 	if restless and GameState.prefs.lights:
 		var intensity := 0.035 if _phone_tick%11 in [1,3,8] else 0.13
