@@ -381,8 +381,8 @@ static func _build_level_01() -> Dictionary:
 	return {
 		"bounds": Vector2(1200, 940),
 		"palette": {
-			"floor_a": Color("33202B"),
-			"floor_b": Color("422931"),
+			"floor_a": Color("24222A"),
+			"floor_b": Color("2D1F24"),
 			"wall": Color("211524"),
 			"wall_trim": Color("DF86A8"),
 			"neon": Color("7CE8D5"),
@@ -451,8 +451,8 @@ static func _build_level_02() -> Dictionary:
 	return {
 		"bounds": Vector2(1360, 860),
 		"palette": {
-			"floor_a": Color("161020"),
-			"floor_b": Color("20132B"),
+			"floor_a": Color("1D1E26"),
+			"floor_b": Color("211C28"),
 			"wall": Color("1D1328"),
 			"wall_trim": Color("C72C60"),
 			"neon": Color("C72C60"),
@@ -518,8 +518,8 @@ static func _build_level_03() -> Dictionary:
 	return {
 		"bounds": Vector2(1440, 900),
 		"palette": {
-			"floor_a": Color("243140"),
-			"floor_b": Color("1D2833"),
+			"floor_a": Color("242631"),
+			"floor_b": Color("20232B"),
 			"wall": Color("151B22"),
 			"wall_trim": Color("5E81AC"),
 			"neon": Color("82CBE3"),

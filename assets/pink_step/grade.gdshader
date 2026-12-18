@@ -17,7 +17,7 @@ void fragment() {
 	vec3 ink = texture(TEXTURE,uv).rgb;
 	vec2 q = uv * 2.0 - 1.0;
 	float edge = smoothstep(0.20,1.85,dot(q,q));
-	float red = smoothstep(0.16,0.32,ink.r - max(ink.g*1.7,ink.b*1.62));
+	float red = smoothstep(0.16,0.32,ink.r - max(ink.g*1.72,ink.b*1.83));
 	float exposure = 1.0 - edge * 0.35 * (1.0-red);
 	float luma = dot(ink,vec3(0.285,0.565,0.15));
 	vec3 shades = vec3(max(0.026, (luma - 0.17)*1.23 + 0.144)) * vec3(0.96,0.98,1.03);
@@ -54,8 +54,8 @@ void fragment() {
 		vec3 cold = mono ? vec3(tone*0.89) : vec3(0.72,0.91,1.08)*tone+vec3(0.006,0.013,0.035);
 		color = mix(color,cold,comedown*(1.0-0.50*red));
 	}
-	vec3 noir = color * (0.92 + 0.19 * smoothstep(0.10,0.78,luma));
-	noir += vec3(0.009,0.010,0.016) * (1.0-luma);
-	vec3 crimson = vec3(min(1.0,ink.r*1.14),ink.g*0.88,ink.b*0.94);
+	vec3 noir = color * (0.91 + 0.22 * smoothstep(0.10,0.78,luma));
+	noir += vec3(0.007,0.008,0.012) * (1.0-luma);
+	vec3 crimson = vec3(min(1.0,ink.r*1.10),ink.g*0.88,ink.b*0.94);
 	COLOR = vec4(mix(noir,crimson,red*0.86)*exposure,1.0);
 }

@@ -834,7 +834,7 @@ func _draw_fx() -> void:
 		c.draw_circle(head,3.0,Color("FFFFE0"))
 	for t in _flashes:
 		var a := clampf(t.life/0.083,0.0,1.0)
-		var tint := Color("FFE3A5") if t.hero else Color("FF627B")
+		var tint := Color("FF911D") if t.hero else Color("FF5A16")
 		if a>0.02 and not t.dir.is_zero_approx():
 			if GameState.prefs.lights and a>0.42:
 				for ring in 7:
@@ -843,7 +843,9 @@ func _draw_fx() -> void:
 			c.draw_circle(t.from,11*a,Color(tint,0.77*a))
 			var v: Vector2 = t.dir*10*a
 			var pt: Vector2 = t.from
-			c.draw_colored_polygon(PackedVector2Array([pt-v.orthogonal(),pt+v*2.7,pt+v.orthogonal(),pt-v*0.75]),Color("FFFFDF",a))
+			var n := v.orthogonal()
+			c.draw_colored_polygon(PackedVector2Array([pt-v,pt-n*1.6,pt+v,pt+v*3.9,pt+v+n*0.6,pt+n*1.7]),Color(tint,a))
+			c.draw_colored_polygon(PackedVector2Array([pt-v.orthogonal(),pt+v*2.7,pt+v.orthogonal(),pt-v*0.75]),Color("FFFFEC",a))
 	for fragment in _sparks:
 		var p: Vector2 = fragment.pos
 		if GameState.prefs.lights and fragment.life>0.21:

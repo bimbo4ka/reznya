@@ -22,7 +22,11 @@ var cleared := false
 var pulsate := true
 var shadows := true
 var view := Rect2()
-var led: Array[Vector2] = []
+const CAP := Color("0A0812")
+const TRIM := Color("3A2D46")
+const FACE := Color("1D1729")
+const COLD := Color("4CE8D8")
+const HOT := Color("D91E5B")
 var vents: Array[Vector2] = []
 var fountain := Vector2.ZERO
 
@@ -64,7 +68,6 @@ func animate(t: float,done: bool,lights: bool,center: Vector2,hero: Vector2) -> 
 
 func _draw() -> void:
 	rng.seed = 7307+chapter*43
-	led.clear()
 	vents.clear()
 	_rooftops()
 	var lower: Vector2 = data.get("lower_bounds",data.bounds)
@@ -92,8 +95,8 @@ func _draw() -> void:
 		var normal := Vector2.RIGHT if d.vertical else Vector2.DOWN
 		var across := normal.orthogonal()
 		for sign_dir in [-1,1]:
-			var far: Vector2 = center+normal*sign_dir*98
-			draw_colored_polygon(PackedVector2Array([center-across*28,center+across*28,far+across*54,far-across*54]),Color(edge,0.054))
+			var far: Vector2 = center+normal*sign_dir*104+across*25
+			draw_colored_polygon(PackedVector2Array([center-across*28,center+across*28,far+across*54,far-across*54]),Color(COLD if sign_dir>0 else HOT,0.13 if chapter in [2,4] else 0.06))
 		_pool(self,center,74,Color(accent,0.15))
 		var size := Vector2(44,d.length) if d.vertical else Vector2(d.length,44)
 		draw_rect(Rect2(center-size*0.5,size),Color(INK,0.38))
@@ -140,6 +143,7 @@ func _light_well(r: Rect2) -> void:
 		draw_line(Vector2(r.position.x+7,y),Vector2(r.position.x+11,y),Color("BEB6BA"),2)
 
 func _shadow(r: Rect2) -> void:
+	draw_rect(Rect2(r.position+Vector2(4,8),r.size),Color("050409AD"))
 	if not shadows:
 		return
 	draw_rect(Rect2(r.position+Vector2(10,16),r.size),Color("09061199"))
@@ -152,18 +156,19 @@ func _pool(canvas: CanvasItem,at: Vector2,r: float,light: Color) -> void:
 
 func _window(r: Rect2) -> void:
 	var center := Vector2(r.get_center().x,r.position.y+4)
-	var tint := edge if chapter in [1,3,5,6] else accent
+	var strength := 0.36 if chapter in [2,4] else 0.225
 	var pane := minf(80 if chapter==6 else 38,r.size.x/9)
 	for i in range(-1,2):
-		var p := center+Vector2(i*pane,0)
-		var beam := Vector2(-0.38,1)*minf(188,r.size.y*0.76)
+		var tint := COLD if i<0 else HOT
+		var p := center+Vector2((i-0.5)*pane,0)
+		var beam := Vector2(-0.46 if i<0 else 0.38,1)*minf(270,r.size.y*0.85)
 		draw_line(p,p+Vector2(pane-4,0),tint,5)
-		for j in 4:
-			var start := p+beam*j/4.0
-			var end := start+beam/4.0
+		for j in 14:
+			var start := p+beam*j/14.0
+			var end := start+beam/14.0
 			var w := Vector2(pane-4,0)
-			draw_colored_polygon(PackedVector2Array([start,start+w,end+w,end]),Color(tint,0.15-j*0.033))
-	_pool(self,center,145,Color(tint,0.26))
+			draw_colored_polygon(PackedVector2Array([start,start+w,end+w,end]),Color(tint,strength*(1.0-j/14.0)))
+		_pool(self,p+beam*0.24,109,Color(tint,strength*0.65))
 
 func _caps() -> void:
 	var visible_area := Rect2(cam_center-Vector2(660,404),Vector2(1320,808)).grow(180)
@@ -180,48 +185,20 @@ func _caps() -> void:
 			var middle := r.get_center()-normal*r.size*signf(projection)*0.5
 			var a := middle-axis*r.size*0.5
 			var b := middle+axis*r.size*0.5
-			wall_caps.draw_colored_polygon(PackedVector2Array([a,b,b+offset,a+offset]),Color("332735") if axis==Vector2.RIGHT else Color("1D1926"))
-			wall_caps.draw_line(a,b,Color(accent,0.48),2)
-		wall_caps.draw_rect(cap,Color("090910"))
-		wall_caps.draw_rect(cap.grow(-2),data.palette.wall.lightened(0.047))
-		var v := Vector2.RIGHT if r.size.x>=r.size.y else Vector2.DOWN
-		var length := maxf(r.size.x,r.size.y)
-		var top := cap.position+Vector2(2,2)
-		wall_caps.draw_line(top,top+v*(length-4),Color(accent,0.74),2)
-		for j in range(32,int(length)-24,160):
-			var p := cap.get_center()+v*(j-length*0.5)
-			wall_caps.draw_line(p-v*18,p+v*18,Color(edge,0.76),2)
+			wall_caps.draw_colored_polygon(PackedVector2Array([a,b,b+offset,a+offset]),FACE if axis==Vector2.RIGHT else Color("16121F"))
+			wall_caps.draw_line(a,b,TRIM,1.5)
+		_top(wall_caps,cap)
+
+func _top(canvas: CanvasItem,r: Rect2) -> void:
+	canvas.draw_rect(r,CAP)
+	canvas.draw_rect(r.grow(-0.75),TRIM,false,1.5)
 
 func _wall(r: Rect2) -> void:
 	var foot := Vector2(r.position.x,r.end.y)
-	draw_rect(Rect2(foot,Vector2(r.size.x,8)),Color("100D16"))
-	draw_line(foot+Vector2(0,5),foot+Vector2(r.size.x,5),Color(accent,0.38),2)
-	draw_rect(r,Color("0E0B18"))
-	draw_rect(r.grow(-2),Color("38263C") if chapter in [1,2,4] else Color("2A2E3F"))
-	draw_rect(r.grow(-4),data.palette.wall)
-	draw_rect(r.grow(-7),Color("161222") if chapter!=6 else Color("0D0E17"))
-	var mid := r.get_center()
-	var hor := r.size.x>r.size.y
-	var span: float = maxf(r.size.x,r.size.y)
-	var across: float = minf(r.size.x,r.size.y)
-	var v := Vector2.RIGHT if hor else Vector2.DOWN
-	var n := v.orthogonal()
-	for d in [-1,1]:
-		var u: Vector2 = mid+n*d*(across*0.5-2)
-		draw_line(u-v*(span*0.5-2),u+v*(span*0.5-2),Color(accent,0.54),2.4)
-	for k in range(0,int(span),76):
-		var pt := mid+v*(k-span*0.5+3)
-		draw_line(pt-n*8,pt+n*8,Color("403245"),3)
-	if span<65:
-		return
-	for i in maxi(1,int(span/192)):
-		var at := mid+v*(i*192.0-span*0.5+minf(span*0.48,75))
-		var tint := accent if rng.randf()>0.29 else edge
-		draw_line(at-v*26,at+v*26,tint.darkened(0.66),9)
-		draw_line(at-v*21,at+v*21,tint,3)
-		_pool(self,at,73,Color(tint,0.125))
-		if rng.randf()<0.34:
-			led.append(at)
+	draw_rect(Rect2(foot,Vector2(r.size.x,10)),FACE)
+	draw_line(foot+Vector2(0,8),foot+Vector2(r.size.x,8),TRIM,1.5)
+	draw_rect(Rect2(foot+Vector2(1,10),Vector2(r.size.x,4)),Color("07050D94"))
+	_top(self,r)
 
 func _room(room: Array) -> void:
 	var r: Rect2 = room[0]
@@ -234,9 +211,9 @@ func _room(room: Array) -> void:
 	var pattern: int = room[2]
 	var base: Color = data.palette.floor_a
 	if room.size()>=4:
-		base = base.lerp(room[3],0.19)
+		base = base.lerp(room[3],0.10)
 	if pattern==2:
-		base = [Color("442A30"),Color("231524"),Color("253443"),Color("402326"),Color("232838"),Color("202127")][chapter-1]
+		base = Color("2D1F24") if chapter in [1,4] else data.palette.floor_b
 	if pattern==3:
 		base = base.lerp(accent,0.065)
 	draw_rect(r,base)
@@ -266,14 +243,26 @@ func _room(room: Array) -> void:
 				if pattern==3 and shift==0:
 					var mid := tile.get_center()
 					draw_arc(mid,6,0,TAU,4,Color(accent,0.14),1.7)
-	if chapter==6:
+	if chapter in [5,6]:
 		for j in range(30,int(r.size.y),113):
 			var prev := r.position+Vector2(0,j)
 			for x in range(26,int(r.size.x),26):
 				var p := r.position+Vector2(x,j+sin(x*0.03+j)*15+sin(x+j)*9)
 				if r.has_point(p):
-					draw_line(prev,p,Color("CDA8674D"),1.8)
+					draw_line(prev,p,Color("CDA86740") if chapter==6 else Color("8593A92A"),1.8)
 					prev = p
+	if room[1] in ["КАБИНЕТ","ДИРЕКТОР","VIP-ЗАЛ","ЛОЖА","МАЛЫЙ САЛОН","СОВЕТ","ВЛАДЕЛЕЦ","САЛОН","БАНКЕТ"]:
+		var rug := Rect2(r.get_center()-r.size*0.31,r.size*0.62)
+		draw_rect(rug.grow(3),Color("160E17"))
+		draw_rect(rug,Color("6E142D"))
+		draw_rect(rug.grow(-8),Color("83203E"))
+		draw_rect(rug.grow(-11),Color("B45A5F"),false,1.6)
+		draw_rect(rug.grow(-16),Color("57142A"),false,3)
+		for x in range(26,int(rug.size.x)-22,24):
+			for y in range(26,int(rug.size.y)-22,24):
+				var knot := rug.position+Vector2(x,y)
+				draw_arc(knot,6,0,TAU,4,Color("5A102B9A"),2)
+				draw_circle(knot,1.7,Color("DD826F88"))
 	if pattern in [2,3,4]:
 		draw_rect(r.grow(-19),Color(accent,0.32),false,2.2)
 		draw_rect(r.grow(-25),Color(accent,0.18),false,1.8)
@@ -509,7 +498,7 @@ func _street() -> void:
 	if building.encloses(view):
 		return
 	var high := chapter in [3,6]
-	var scale_z := 0.46 if high else 0.87
+	var scale_z := 0.41 if high else 0.69
 	var shift := cam_center*(0.24 if high else 0.12)
 	# Distant office windows drift more slowly than the roof below Rin.
 	for i in 98:
@@ -529,9 +518,11 @@ func _street() -> void:
 			live.draw_line(Vector2(x,y),Vector2(x+42,y),Color("64627855"),2)
 		var car := Vector2(fposmod(light_time*side*232+shift.x+810,2700)-570,y+side*15)
 		var size := Vector2(48,22)*scale_z
-		live.draw_rect(Rect2(car-size/2,size),Color("292939"))
+		live.draw_rect(Rect2(car-size/2,size),Color("343444"))
+		live.draw_rect(Rect2(car-size*0.29,size*0.58),Color("0D101B"))
 		for i: int in [-1,1]:
 			var lamp := car+Vector2(side*size.x/2,i*size.y*0.3)
+			live.draw_line(lamp+Vector2(0,5),lamp+Vector2(0,14),Color("FFEDBE26"),3)
 			live.draw_circle(lamp,3*scale_z,CREAM)
 			live.draw_circle(lamp-Vector2(side*size.x,0),3*scale_z,Color("FF233B"))
 			live.draw_line(lamp,lamp+Vector2(32*side*scale_z,0),Color("FFF2CE41"),6*scale_z)
@@ -542,7 +533,7 @@ func _street() -> void:
 
 func _lights() -> void:
 	_street()
-	_pool(live,hero_at,110,Color("FFE1BC26"))
+	_pool(live,hero_at,110,Color("FFE1BC38"))
 	for prop in data.props:
 		var p: Vector2 = prop.rect.get_center()
 		if not view.has_point(p):
@@ -594,11 +585,6 @@ func _lights() -> void:
 			var v := Vector2.from_angle(light_time*0.32+i+j*PI/2)
 			live.draw_line(p,p+v*26,Color("1A1729"),8)
 	var kick := 0.0 if cleared or not pulsate else 0.35+0.25*sin(light_time*1.6)
-	for i in led.size():
-		if not view.has_point(led[i]):
-			continue
-		var level := 0.55+0.35*sin(i+light_time*1.52) if pulsate else 0.68
-		live.draw_circle(led[i],3.3,Color(edge,level))
 	if chapter==2 and not cleared:
 		for i in 4:
 			var x := 382.0+i*84

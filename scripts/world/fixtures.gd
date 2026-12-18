@@ -9,9 +9,11 @@ static func paint(c: Node2D,data: Dictionary,rng: RandomNumberGenerator,pink: Co
 	var h := minf(r.size.x,r.size.y)
 	var base: Color = data.get("color",Color("594556"))
 	# Front face stays screen-down even for a vertical counter.
+	if data.label in ["VIP-ДИВАН","ЛАВКА","КРЕСЛО"]:
+		base = Color("6E142D")
 	var front := Vector2(r.position.x,r.end.y-1)
 	var raised: bool = data.label in ["СТОЛ","ЛАВКА","БАНКЕТ","РЕСЕПШН"]
-	var depth := 7 if raised else 10
+	var depth := 7 if raised else 9
 	c.draw_rect(Rect2(front+Vector2(4,3),Vector2(r.size.x+3,depth+5)),Color("07050D99"))
 	c.draw_rect(Rect2(front,Vector2(r.size.x,depth)),DARK)
 	c.draw_rect(Rect2(front+Vector2(2,1),Vector2(r.size.x-4,depth-3)),base.darkened(0.52))
@@ -50,16 +52,18 @@ static func paint(c: Node2D,data: Dictionary,rng: RandomNumberGenerator,pink: Co
 			c.draw_circle(Vector2.ZERO,11,Color("BA965A"))
 			c.draw_circle(Vector2.ZERO,7,Color("99FBEA"))
 			c.draw_circle(Vector2.ZERO,4,Color.WHITE)
-		"ЛАВКА","VIP-ДИВАН":
+		"ЛАВКА","VIP-ДИВАН","КРЕСЛО":
 			var n := maxi(2,roundi(w/43))
 			var width := (w-10)/n
-			var seat := Color("833E5B") if data.label=="VIP-ДИВАН" else Color("795062")
+			var seat := Color("83203E") if data.label=="VIP-ДИВАН" else Color("6E142D")
 			for i in n:
 				var at := Vector2(6-w/2+width*i,8-h/2)
 				c.draw_rect(Rect2(at,Vector2(width-2,h-14)),seat)
-				c.draw_rect(Rect2(at+Vector2.ONE*3,Vector2(width-8,h-20)),seat.lightened(0.14))
-				c.draw_circle(at+Vector2(width-2,h-14)*0.5,2,seat)
-			c.draw_rect(Rect2(-w/2+2,-h/2+2,w-4,7),seat.lightened(0.29))
+				c.draw_rect(Rect2(at+Vector2.ONE*3,Vector2(width-8,h-20)),seat.lightened(0.065))
+				var tuft := at+Vector2(width-2,h-14)*0.5
+				c.draw_circle(tuft,2.4,Color("480F24"))
+				c.draw_line(tuft+Vector2(-2,2),tuft+Vector2(2,2),Color("BA5266"),1.5)
+			c.draw_rect(Rect2(-w/2+2,-h/2+2,w-4,7),seat.lightened(0.12))
 			if rng.randf()>0.35:
 				c.draw_rect(Rect2(-w*0.28,-h*0.42,23,h*0.7),Color("29233D"))
 				c.draw_rect(Rect2(-w*0.28+2,-h*0.4,6,h*0.65),mint.darkened(0.53))
@@ -107,7 +111,7 @@ static func paint(c: Node2D,data: Dictionary,rng: RandomNumberGenerator,pink: Co
 			for i in 6:
 				var seat := Vector2.RIGHT.rotated(i*PI/3)*radius
 				c.draw_circle(seat,13,DARK)
-				c.draw_circle(seat,10,Color("894352"))
+				c.draw_circle(seat,10,Color("7C1D3A"))
 			c.draw_circle(Vector2.ZERO,radius,Color("4A1829"))
 			c.draw_arc(Vector2.ZERO,radius-3,0,TAU,28,pink,3)
 			for i in 6:

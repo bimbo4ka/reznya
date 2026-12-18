@@ -313,7 +313,7 @@ func _slash() -> void:
 	var blade: Dictionary = LevelData.WEAPONS.katana
 	_blade_cd = blade.cooldown
 	_swing_range = blade.range
-	_swing_visual = 0.155
+	_swing_visual = 0.14
 	AudioSynth.play_sfx("katana")
 	_perform_melee_hit(blade,Vector2.from_angle(rotation))
 	_world.emit_noise(global_position,blade.noise)
@@ -342,7 +342,7 @@ func _perform_attack(data: Dictionary) -> void:
 		_world.fire_gun(global_position,dir,data,true)
 	else:
 		_swing_range = float(data.range)
-		_swing_visual = 0.155
+		_swing_visual = 0.14
 		if run.look=="biker":
 			_attack_cooldown *= 0.7
 		AudioSynth.play_sfx("katana" if weapon_id=="katana" else "melee_swing")
@@ -465,7 +465,7 @@ func _finish_step(delta: float) -> void:
 	_strikes += 1
 	var dir := Vector2.from_angle(rotation)
 	_guard_time = 0.05
-	_swing_visual = 0.155
+	_swing_visual = 0.14
 	_swing_range = 42.0
 	_kick = dir*7*GameState.prefs.shake/100.0
 	_world.spawn_blood(_finishing.position,dir,6,6)
@@ -654,13 +654,15 @@ func _draw() -> void:
 		draw_circle(_laser_end,5.0,Color(_laser_color,0.41))
 		draw_circle(_laser_end,2.7,_laser_color)
 	if _swing_visual>0.0:
-		var arc := 1.0-_swing_visual/0.155
+		var arc := 1.0-_swing_visual/0.14
 		if _swing_range==LevelData.WEAPONS.katana.range:
-			var tip := 0.95-1.96*arc
-			var tail := minf(1.13,tip+1.25)
-			draw_arc(Vector2.ZERO,_swing_range-4,tip,tail,24,Color("FF2D884D"),12)
-			draw_arc(Vector2.ZERO,_swing_range,tip,tail,24,Color("FF5492"),4)
-			draw_arc(Vector2.ZERO,_swing_range+1,tip,minf(tail,tip+0.65),16,Color.WHITE,2)
+			var tip := 1.02-2.04*arc
+			var fade := 1.0-smoothstep(0.58,1.0,arc)
+			for i in 6:
+				var radius := _swing_range+5-i*2.0
+				draw_arc(Vector2.ZERO,radius,tip+i*0.055,tip+1.6-i*0.12,26,Color("BDDEFF",fade*(0.62-i*0.08)),3)
+			draw_arc(Vector2.ZERO,_swing_range+4,tip,tip+1.32,26,Color(Color.WHITE,fade),3.8)
+			draw_arc(Vector2.ZERO,_swing_range+8,tip+0.32,tip+1.94,26,Color("D3ECFF",fade*0.48),2)
 		else:
 			draw_arc(Vector2.ZERO,_swing_range,-1.0+arc,0.08+arc,14,Color(AIM_FREE,1-arc),5.0)
 	Ink.person(self,"hero",Color(outfit[1]),Color(outfit[2]),"fists" if _finish_time>0 else ("katana" if _swing_visual>0 else weapon_id),_step,velocity.length()/MOVE_SPEED,_recoil,_swing_visual,_hit_flash,0)

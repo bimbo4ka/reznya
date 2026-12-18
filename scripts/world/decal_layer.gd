@@ -52,11 +52,16 @@ func add_blood_splatter(pos: Vector2,dir: Vector2,amount: int=18,pool_radius: fl
 		if i%5==0:
 			angle = _rng.randf()*TAU
 		var dist := _rng.randf_range(30,115) if amount>=29 else _rng.randf_range(4,14 if amount<=3 else 57+amount*1.04)
+		var streak := amount>=29 and i%6==1
+		if streak:
+			angle = base+_rng.randf_range(-0.49,0.49)
+			dist = 860.0 if i==1 else _rng.randf_range(128,420)
 		var axis := Vector2.from_angle(angle)
 		var end := _floor_limit(pos,pos+axis*dist)
 		var wide := _rng.randf_range(2.0,7.6)
-		var color: Color = [Color("AF071D"),Color("D3112C"),Color("8E0A20"),Color("E11D48")][_rng.randi()%4]
-		_splatters.append({"pos":end,"r":wide,"stretch":axis*_rng.randf_range(2,18),"color":color})
+		var length := minf(pos.distance_to(end),_rng.randf_range(54,128) if streak else _rng.randf_range(2,18))
+		var color: Color = [Color("AF071D"),Color("D9112B"),Color("8E0A20"),Color("E11D48")][_rng.randi()%4]
+		_splatters.append({"pos":end,"r":wide,"stretch":axis*length,"color":Color("D9112B") if streak else color})
 	_stamp()
 
 func add_glass_shards(center: Vector2,rect_size: Vector2,dir: Vector2,wood:=false) -> void:
@@ -70,10 +75,12 @@ func add_glass_shards(center: Vector2,rect_size: Vector2,dir: Vector2,wood:=fals
 		var v := dir.rotated(_rng.randf_range(-1.3,1.3))*_rng.randf_range(-28,86)
 		var spot := _floor_limit(start,start+v)
 		var tip := Vector2.from_angle(_rng.randf()*TAU)*_rng.randf_range(3,13)
-		var color := Color("7DCBDDAD") if i%3 else Color("F0F8FFF0")
+		if not wood and i%3==0:
+			tip *= 1.85
+		var color := Color("46DDCDAD") if i%3 else Color("EDFFFFEF")
 		if wood:
 			color = Color("AC785E") if i%3 else Color("644453")
-		_glass_shards.append({"pos":spot,"tip":tip,"color":color,"edge":Color("E2B789A0") if wood else Color("B9F4FD91")})
+		_glass_shards.append({"pos":spot,"tip":tip,"color":color,"edge":Color("E2B789A0") if wood else Color("B7FFF9E6")})
 	_stamp()
 
 func launch_casing(pos: Vector2,dir: Vector2) -> Dictionary:
@@ -141,8 +148,8 @@ func _draw() -> void:
 		draw_circle(pool.pos,pool.radius,Color("76091B"))
 		for side in pool.fringe:
 			draw_circle(pool.pos+Vector2(side.x,side.y),side.z,Color("9C071A"))
-		draw_circle(pool.pos,pool.radius*0.79,Color("C81D25"))
-		draw_circle(pool.pos-Vector2.ONE*4.0,pool.radius*0.54,Color("8C081D"))
+		draw_circle(pool.pos,pool.radius*0.79,Color("D9112B"))
+		draw_circle(pool.pos-Vector2.ONE*4.0,pool.radius*0.54,Color("B10E26"))
 	for trail in _prints:
 		var a: Vector2 = trail.pos
 		var dir := Vector2.from_angle(trail.rot)
@@ -151,7 +158,15 @@ func _draw() -> void:
 	for drop in _splatters:
 		var p: Vector2 = drop.pos
 		var offset: Vector2 = drop.stretch
-		draw_line(p-offset,p,drop.color,drop.r*0.55)
+		if offset.length_squared()>24*24:
+			var side := offset.orthogonal().normalized()
+			var spread: Vector2 = side*drop.r*0.46
+			draw_colored_polygon(PackedVector2Array([p-offset,p+spread,p-spread]),drop.color)
+			for j in 7:
+				var speck: Vector2 = p-offset*(0.14*j)+side*sin(j*4.3+p.x)*drop.r*1.6
+				draw_circle(speck,1.1+fmod(absf(speck.x),1.8),drop.color)
+		else:
+			draw_line(p-offset,p,drop.color,drop.r*0.55)
 		draw_circle(p,drop.r*0.5,drop.color)
 	for part in _remains:
 		draw_piece(self,part)
@@ -159,8 +174,8 @@ func _draw() -> void:
 		var p: Vector2 = c.pos
 		var d := Vector2.from_angle(c.rot)*3.5
 		draw_line(p-d,p+d,Color("412435"),4.4)
-		draw_line(p-d,p+d,Color("EDA54D"),2.8)
-		draw_circle(p+d,1.47,Color("FFE794"))
+		draw_line(p-d,p+d,Color("FFC437"),2.8)
+		draw_circle(p+d,1.47,Color("FFF8CD"))
 
 	for list in [_fresh,_splatters,_casings,_glass_shards,_remains,_prints,_pages]:
 		list.clear()

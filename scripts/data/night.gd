@@ -85,7 +85,7 @@ func populate(plan: Array,cast: Array,entry_count: int,hp: int,items: Array,plat
 	data.boss_hp = hp
 
 static func aurelia() -> Dictionary:
-	var v := new(44,34,29,["CBA263","9E394F","361722"])
+	var v := new(44,34,29,["CBA263","9E394F","261E24"])
 	# Banquet court with a stepped west wing. The kitchen links the
 	# wine cellar to the salon without crossing the formal dining floor.
 	v.vertical(12,0,12,[[4.4,7.6,"gate"]])
@@ -172,7 +172,7 @@ static func aurelia() -> Dictionary:
 	return v.data
 
 static func prism() -> Dictionary:
-	var v := new(47,32,36,["668CB0","99C7DC","182434"])
+	var v := new(47,32,36,["668CB0","99C7DC","1D2029"])
 	v.vertical(14,0,32,[[3.3,6.6,"gate"],[14.46,17.6,"gate"],[25,28.1,"gate"]])
 	# Staggered acoustic locks. Left and right studio doors never face
 	# each other down a continuous firing lane.
@@ -251,7 +251,7 @@ static func prism() -> Dictionary:
 	return v.data
 
 static func crown() -> Dictionary:
-	var v := new(48,35,17,["C49B65","B2D8F1","18191F"])
+	var v := new(48,35,17,["C49B65","B2D8F1","1D1E26"])
 	# An off-centre ring. Security opens into the west gallery, the
 	# eastern bar runs beside the boardroom and has a staff entrance.
 	v.vertical(12,0,35,[[3.55,6.55,"door"],[14.67,18.15,"gate"],[27.1,30.28,"door"]])

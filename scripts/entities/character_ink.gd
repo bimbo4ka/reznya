@@ -144,7 +144,7 @@ static func person(c: CanvasItem,kind: String,jacket: Color,edge: Color,gear: St
 			c.draw_line(leg+Vector2(4,-3),leg+Vector2(5,3),GAUZE,1.8)
 	var lateral := 3*stride
 	var reach := 18.0-kick if gun else 12.0+5.0*float(swing>0)
-	var arc := clampf(swing*6.45,0.0,1.0)
+	var arc := clampf(swing*7.14,0.0,1.0)
 	var turn := 0.0 if gun else (0.85 if wind>0 else -1.03+1.96*arc if arc>0.0 else 0.21)
 	var grip := Vector2(reach,5 if gun else 10).rotated(turn)
 	var left := Vector2(reach+4,-2) if gun else Vector2(13-lateral,-11)
@@ -212,6 +212,9 @@ static func person(c: CanvasItem,kind: String,jacket: Color,edge: Color,gear: St
 		if wind>0:
 			c.draw_arc(Vector2.ZERO,24,-0.8,0.8,11,Color("FFF2A2"),3.5)
 		return
+	if kind not in ["civilian","sponsor"]:
+		for side in [-1,1]:
+			c.draw_colored_polygon(PackedVector2Array([Vector2(-9,side*9),Vector2(-4,side*15),Vector2(7,side*10)]),Color("F4E9DE"))
 	var hair := Color("E4BA81") if leader else Color("21172D")
 	c.draw_circle(head,11.5,OUT)
 	c.draw_circle(head+Vector2(2,0),9,hand)
