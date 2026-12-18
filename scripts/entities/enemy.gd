@@ -425,7 +425,7 @@ func _process_attack(delta: float) -> void:
 		_target(goal)
 		var speed := float(_stats.speed)*(0.76 if gun else 1.0)
 		if weapon_id=="fists":
-			speed = maxf(speed,231)
+			speed = maxf(speed,289)
 		_move_along_nav(speed,delta,false)
 	elif panicked and _state_timer>0:
 		_state_timer -= delta
@@ -762,7 +762,7 @@ func _draw() -> void:
 	if _stats.is_empty():
 		return
 	if enemy_type=="dog":
-		Ink.dog(self,_step,velocity.length()/315.0,state==State.DEAD)
+		Ink.dog(self,_step,velocity.length()/_stats.speed,state==State.DEAD)
 		return
 	var body: Color = _stats.body_color
 	var accent: Color = _stats.accent_color

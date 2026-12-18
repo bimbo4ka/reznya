@@ -65,12 +65,19 @@ func _physics_process(delta: float) -> void:
 		return
 	var before := position
 	var next := agent.get_next_path_position()
-	velocity = position.direction_to(next)*208
+	velocity = position.direction_to(next)*260
 	if velocity.length_squared()>0:
 		rotation = velocity.angle()
 	move_and_slide()
 	stalled = stalled+delta if before.distance_squared_to(position)<0.01 else 0.0
-	if position.distance_to(refuge)<11 or stalled>0.6 or elapsed>5:
+	if stalled>0.35:
+		agent.target_position = refuge
+		stalled = 0
+	if position.distance_to(refuge)<11 or elapsed>5:
+		if position.distance_to(refuge)>=11:
+			collision_layer = 0
+			hide()
+			set_physics_process(false)
 		state = State.COWER
 		velocity = Vector2.ZERO
 	queue_redraw()

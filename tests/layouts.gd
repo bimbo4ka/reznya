@@ -30,10 +30,19 @@ func verify(s: Dictionary) -> void:
 			print("FAIL Pink Step studio must dominate the floor plan")
 			issues += 1
 	verify_gates(s)
+	if (s.index<2)!=bool(s.civilians.size()):
+		print("FAIL crowd ",s.code)
+		issues += 1
 	var blocks: Array = s.walls.duplicate()
 	for prop in s.props:
-		for solid in blocks:
-			if prop.rect.intersects(solid):
+		if not prop.solid:
+			for obstacle in s.props:
+				if obstacle.solid and prop.rect.intersects(obstacle.rect):
+					print("FAIL ",s.code," decor overlaps ",obstacle.label)
+					issues += 1
+			continue
+		for solid in blocks+s.glass_walls+shortcuts:
+			if prop.rect.grow(64).intersects(solid):
 				print("FAIL ",s.code," overlapping ",prop.label," ",prop.rect," and ",solid)
 				issues += 1
 		blocks.append(prop.rect)

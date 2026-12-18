@@ -23,7 +23,7 @@ var pulsate := true
 var shadows := true
 var view := Rect2()
 const CAP := Color("0A0812")
-const TRIM := Color("3A2D46")
+const TRIM := Color("786981")
 const FACE := Color("1D1729")
 const COLD := Color("4CE8D8")
 const HOT := Color("D91E5B")
@@ -112,7 +112,8 @@ func _draw() -> void:
 	for r in data.walls:
 		_shadow(r)
 	for prop in data.props:
-		_shadow(prop.rect)
+		if prop.get("solid",true):
+			_shadow(prop.rect)
 	_exit()
 	for r in data.walls:
 		if r not in data.courts:
@@ -258,11 +259,11 @@ func _room(room: Array) -> void:
 					prev = p
 	if room[1] in ["КАБИНЕТ","ДИРЕКТОР","VIP-ЗАЛ","ЛОЖА","МАЛЫЙ САЛОН","СОВЕТ","ВЛАДЕЛЕЦ","САЛОН","БАНКЕТ"]:
 		var rug := Rect2(r.get_center()-r.size*0.31,r.size*0.62)
-		draw_rect(rug.grow(3),Color("160E17"))
+		draw_rect(rug.grow(1),Color("461628"))
 		draw_rect(rug,Color("6E142D"))
 		draw_rect(rug.grow(-8),Color("83203E"))
 		draw_rect(rug.grow(-11),Color("B45A5F"),false,1.6)
-		draw_rect(rug.grow(-16),Color("57142A"),false,3)
+		draw_rect(rug.grow(-16),Color("57142A"),false,1)
 		for x in range(26,int(rug.size.x)-22,24):
 			for y in range(26,int(rug.size.y)-22,24):
 				var knot := rug.position+Vector2(x,y)

@@ -97,6 +97,7 @@ func kick_open(push_dir: Vector2, is_player_kick: bool=true) -> void:
 	_is_open = true
 	_target_angle = _base_angle+swing*PI*0.5
 	_swing_timer = 0.18
+	_body.set_deferred("collision_layer",0)
 	_body_col.set_deferred("disabled",true)
 	_sensor.set_deferred("monitoring",false)
 	AudioSynth.play_sfx("door_kick",0.09,-2.0 if is_player_kick else -12.0)

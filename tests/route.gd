@@ -374,7 +374,8 @@ func refresh_map() -> void:
 	for r in game._level_data.walls:
 		mark(r)
 	for prop in game._level_data.props:
-		mark(prop.rect)
+		if prop.get("solid",true):
+			mark(prop.rect)
 	for d in game._doors:
 		if d.locked:
 			var v: Vector2 = d.get_center_global()-d.position
@@ -554,7 +555,7 @@ func drive() -> void:
 		if visible.state==visible.State.DOWNED and dist<52 and hero._find_nearest_downed(58):
 			action = "interact"
 		elif gun:
-			var future: Vector2 = pos+visible.velocity*(dist/1150.0)
+			var future: Vector2 = pos+visible.velocity*(dist/1600.0)
 			if game._ray(here,future,1|8).is_empty():
 				facing = here.direction_to(future)
 			if ready and dist<gear.range:
@@ -565,7 +566,7 @@ func drive() -> void:
 				step = Vector2.ZERO
 		elif gear.type=="gun" and dist>70:
 			action = "attack"
-		elif dist<70:
+		elif ready and dist<70:
 			action = "throw_weapon"
 		if not gun and dist>40 and direct(here,pos) and level_goal!=gun_item_position(gun_item):
 			step = facing

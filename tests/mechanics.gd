@@ -196,6 +196,7 @@ func combat_impacts() -> void:
 	foe._ammo = 8
 	hero._perform_melee_hit(DATA.WEAPONS.fists,Vector2.RIGHT)
 	check(hero.velocity.x>=200 and hero.position.x>Lane.x,"short melee step")
+	check(hero._lunge_cd>=0.45,"lunge recovery")
 	foe.apply_knockdown(Vector2.RIGHT)
 	foe._ai_boot_delay = 0
 	await frame(2)
@@ -284,7 +285,7 @@ func door_triggers() -> void:
 	world.fire_gun(center+Vector2.DOWN*60,Vector2.UP,data,true)
 	check(not entry._is_open,"door stays shut before impact")
 	await frame(9)
-	check(entry._is_open and entry._body_col.disabled,"bullet opens door on impact")
+	check(entry._is_open and entry._body.collision_layer==0 and entry._body_col.disabled,"bullet opens door on impact")
 	await reset()
 	entry = world._doors[2]
 	hero.position = center+Vector2.DOWN*54
@@ -384,8 +385,8 @@ func projectile_dodge() -> void:
 	var data := DATA.WEAPONS.pistol.duplicate()
 	data.spread_deg = 0
 	world.fire_gun(Lane,Vector2.RIGHT,data,false)
-	await frame(6)
-	check(hero.hp==hp and world._bullets.size()==1 and world._bullets[0].speed==820.0,"enemy shot takes time to arrive")
+	await frame(4)
+	check(hero.hp==hp and world._bullets.size()==1 and world._bullets[0].speed==1400.0,"enemy shot takes time to arrive")
 	hero.position.y += 52
 	await frame(15)
 	check(hero.hp==hp,"moving off the path dodges an enemy shot")
@@ -412,8 +413,8 @@ func panes_and_props() -> void:
 	var data := DATA.WEAPONS.pistol.duplicate()
 	data.spread_deg = 0
 	world.fire_gun(Lane,Vector2.RIGHT,data,true)
-	check(world._bullets[0].speed==1150 and not a.broken and not b.broken and foe.state!=foe.State.DEAD,"no instant shot")
-	await frame(6)
+	check(world._bullets[0].speed==1600 and not a.broken and not b.broken and foe.state!=foe.State.DEAD,"no instant shot")
+	await frame(4)
 	check(not is_instance_valid(a) and is_instance_valid(b) and world._bullets.size()==1,"only the first pane has broken")
 	await frame(11)
 	check(not is_instance_valid(b) and foe.state==foe.State.DEAD,"shoot through both panes over table")
@@ -479,7 +480,7 @@ func right_click() -> void:
 
 func reactive_furniture() -> void:
 	await reset()
-	var desk := Vector2(173,593)
+	var desk: Vector2 = world._level_data.props.filter(func(p): return p.label=="РЕСЕПШН")[0].rect.get_center()
 	var mirror := Vector2(940,438)
 	world._react_to_round(desk-Vector2(15,0),desk)
 	check(world._pages.size()==3,"paper rises above reception")
@@ -523,7 +524,7 @@ func interactions() -> void:
 	hero.velocity = Vector2.RIGHT*300
 	hero._attack_cooldown = 0.4
 	hero._perform_interact()
-	check(hero.weapon_id=="pistol" and hero.ammo==3 and hero.velocity.x==300 and hero._attack_cooldown<=0.06,"running E pickup")
+	check(hero.weapon_id=="pistol" and hero.ammo==3 and hero.velocity.x==300 and hero._attack_cooldown==0.4,"running E pickup")
 	world.spawn_weapon_pickup("shotgun",Lane,2)
 	hero._perform_interact()
 	check(hero.weapon_id=="shotgun" and hero._find_nearest_pickup(78).ammo==3,"swap preserves ammunition")
@@ -572,12 +573,38 @@ func blade_and_dash() -> void:
 	await reset()
 	hero.weapon_id = "pistol"
 	hero.ammo = 3
-	hero._attack_cooldown = 0.4
+	hero._perform_attack(DATA.WEAPONS.pistol)
 	await right_click()
-	check(hero.weapon_id=="pistol" and hero.ammo==3 and hero._swing_visual>0 and hero._swing_range==58,"RMB swings while gun recovers")
-	hero._swing_visual = 0.02
+	check(hero._swing_visual==0 and hero.ammo==2,"shot blocks RMB")
+	await frame(18)
 	await right_click()
-	check(hero._swing_visual>0.02 and hero.ammo==3,"second click restarts slash immediately")
+	var direction: int = hero._swing_dir
+	check(hero._attack_cooldown>0 and hero._swing_visual>0,"RMB swing starts shared recovery")
+	Input.action_press("attack")
+	await right_click()
+	Input.action_release("attack")
+	check(hero.ammo==2 and hero._swing_dir==direction,"LMB plus RMB cannot cancel swing")
+	await frame(19)
+	await right_click()
+	check(hero._swing_dir==-direction,"next swing reverses")
+	await reset()
+	world.begin_combat()
+	hero.set_physics_process(false)
+	hero.position = Lane
+	hero.rotation = 0
+	var guard = world._enemies[0]
+	guard.enemy_type = "heavy"
+	guard._hp = 2
+	guard.position = Lane+Vector2.RIGHT*63
+	hero._slash()
+	var landed: Vector2 = hero.position
+	hero._slash()
+	check(guard._hp==1 and hero._lunge_cd>=0.45,"one hit per swing")
+	hero._attack_cooldown = 0
+	hero._lunge_cd = 0.1
+	hero._slash()
+	check(guard.state==guard.State.DEAD and hero.position==landed,"second swing cannot chain lunges")
+	await reset()
 	hero.position = Lane
 	world._obstacle(Rect2(Lane+Vector2(45,-25),Vector2(95,50)),64)
 	var pane = add_glass(Lane+Vector2(32,0))
@@ -588,7 +615,7 @@ func blade_and_dash() -> void:
 	Input.action_release("dash")
 	Input.action_release("move_right")
 	await frame(17)
-	check(not is_instance_valid(pane) and hero.position.x>=Lane.x+154 and hero.collision_mask==109 and hero._dash_cd>0,"dash breaks glass and clears table")
+	check(not is_instance_valid(pane) and hero.position.x-hero._col.shape.radius>=Lane.x+140 and hero.collision_mask==109 and hero._dash_cd>0,"dash breaks glass and clears table")
 
 	await frame(40)
 	hero.position = Lane+Vector2.DOWN*150

@@ -4,6 +4,21 @@ const LIGHT := Color("DDD0BA")
 
 static func paint(c: Node2D,data: Dictionary,rng: RandomNumberGenerator,pink: Color,mint: Color) -> void:
 	var r: Rect2 = data.rect
+	if not data.get("solid",true):
+		if data.label=="КАШПО":
+			_rosette(c,r.get_center(),minf(r.size.x,r.size.y)*0.43,rng,true)
+			return
+		var metal: bool = data.label in ["ПУЛЬТ","СЕРВЕР","СЕЙФ"]
+		var mirror: bool = data.label in ["ЗЕРКАЛО","ГРИМЁРКА"]
+		c.draw_rect(r,Color("3D526480") if mirror else Color("39334494"))
+		var along := Vector2.RIGHT if r.size.x>r.size.y else Vector2.DOWN
+		var length := maxf(r.size.x,r.size.y)
+		for j in range(7,int(length)-4,14):
+			var p := r.get_center()+along*(j-length/2)
+			c.draw_line(p-Vector2(3,-5),p+Vector2(3,-5),Color("9CDCDC86") if mirror else Color("8972878A"),2)
+			if metal:
+				c.draw_circle(p+Vector2(3,3),2,mint)
+		return
 	var vertical := r.size.y>r.size.x
 	var w := maxf(r.size.x,r.size.y)
 	var h := minf(r.size.x,r.size.y)
@@ -157,6 +172,7 @@ static func paint(c: Node2D,data: Dictionary,rng: RandomNumberGenerator,pink: Co
 			c.draw_circle(Vector2(w*0.34,5),7,LIGHT)
 			c.draw_circle(Vector2(w*0.34,5),4,Color("543547"))
 	c.draw_set_transform(Vector2.ZERO)
+	c.draw_rect(r,Color("B2A3A7"),false,1.8)
 
 static func _rosette(c: Node2D,p: Vector2,r: float,rng: RandomNumberGenerator,bloom: bool) -> void:
 	c.draw_circle(p+Vector2(3,5),r*0.85,Color("08161BA8"))

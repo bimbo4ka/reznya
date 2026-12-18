@@ -142,7 +142,8 @@ func _build_level() -> void:
 	for r in _level_data.walls:
 		_obstacle(r,1)
 	for prop in _level_data.props:
-		_create_prop(prop)
+		if prop.get("solid",true):
+			_create_prop(prop)
 		if prop.label in ["СТОЛ","АРХИВ","РЕСЕПШН","ПУЛЬТ","СЕРВЕР","ЗЕРКАЛО","ГРИМЁРКА"]:
 			_reactive.append({"rect":prop.rect,"paper":prop.label in ["СТОЛ","АРХИВ","РЕСЕПШН"],"ready":0.0})
 	# Doors open on approach and never become obstacles again.
@@ -679,7 +680,7 @@ func fire_gun(muzzle: Vector2,dir: Vector2,w_data: Dictionary,from_player: bool)
 		var excluded: Array[RID] = []
 		_bullets.append({
 			"pos":muzzle,"dir":p_dir,"remaining":max_range,"distance":0.0,
-			"speed":1150.0 if from_player else 820.0,
+			"speed":1600.0 if from_player else 1400.0,
 			"hero":from_player,"weapon":w_data,"mask":target_mask,"excluded":excluded,
 			"pierce":from_player and "duet" in run.perks
 		})

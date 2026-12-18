@@ -40,6 +40,9 @@ var _dash_left := 0.0
 var _dash_dir := Vector2.ZERO
 var _last_clear := Vector2.ZERO
 var _dash_query := PhysicsShapeQueryParameters2D.new()
+var _swing_dir := -1
+var _blade_hit := false
+var _lunge_cd := 0.0
 var _attack_cooldown := 0.0
 var _empty_click_delay := 0.0
 var _swing_visual := 0.0
@@ -73,7 +76,7 @@ func _ready() -> void:
 	z_index = 5
 	_col = CollisionShape2D.new()
 	_col.shape = CircleShape2D.new()
-	_col.shape.radius = 14.0
+	_col.shape.radius = 12.0
 	add_child(_col)
 	_camera = Camera2D.new()
 	_camera.position_smoothing_enabled = true
@@ -181,6 +184,7 @@ func _physics_process(delta: float) -> void:
 		_camera.zoom = Vector2.ONE*(CAMERA_ZOOM+_zoom_pulse)
 	_hit_flash = maxf(0,_hit_flash-delta)
 	_shake_strength = maxf(0,_shake_strength-delta*38.0)
+	_lunge_cd = maxf(0,_lunge_cd-delta)
 	_attack_cooldown = maxf(0,_attack_cooldown-delta)
 	if _empty_click_delay > 0:
 		_empty_click_delay -= delta
@@ -254,12 +258,12 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_pressed("interact") and not _interacting:
 		_interacting = true
 		_perform_interact()
-	if _finish_time<=0 and not _world.surrender and not get_tree().paused:
+	if _attack_cooldown<=0 and _finish_time<=0 and not _world.surrender and not get_tree().paused:
 		var data: Dictionary = LevelData.WEAPONS[weapon_id]
 		if Input.is_action_just_pressed("throw_weapon"):
 			_slash()
 		elif Input.is_action_pressed("attack") and not _pressed:
-			if data.type=="gun" and (ammo<=0 or _attack_cooldown<=0):
+			if data.type=="gun":
 				_perform_attack(data)
 				_pressed = weapon_id!="smg" or ammo<=0
 			elif weapon_id=="bottle":
@@ -306,7 +310,12 @@ func add_shake(amount: float) -> void:
 	_shake_strength = maxf(_shake_strength,amount)
 
 func _slash() -> void:
+	if _attack_cooldown>0:
+		return
 	var blade: Dictionary = LevelData.WEAPONS.katana
+	_attack_cooldown = blade.cooldown
+	_swing_dir *= -1
+	_blade_hit = false
 	_swing_range = blade.range
 	_swing_visual = 0.14
 	AudioSynth.play_sfx("katana")
@@ -314,6 +323,11 @@ func _slash() -> void:
 	_world.emit_noise(global_position,blade.noise)
 
 func _perform_attack(data: Dictionary) -> void:
+	if _attack_cooldown>0:
+		return
+	if data.id=="katana":
+		_slash()
+		return
 	var dir := Vector2.from_angle(rotation)
 	var run := GameState.run
 	_attack_cooldown = float(data.cooldown)*(0.75 if "tempo" in run.perks else 1.0)
@@ -373,7 +387,8 @@ func _perform_melee_hit(data: Dictionary,dir: Vector2) -> void:
 		if gap>=24 and gap<nearest_dist and _in_arc(target.global_position,dir,85,deg_to_rad(28)) and _ray(global_position,target.global_position,SOLID).is_empty():
 			thrust = global_position.direction_to(target.global_position)
 			nearest_dist = gap
-	if not thrust.is_zero_approx() and collision_mask!=1:
+	if not thrust.is_zero_approx() and collision_mask!=1 and _lunge_cd<=0:
+		_lunge_cd = 0.45
 		velocity += thrust*200
 		move_and_collide(thrust*minf(6,nearest_dist-24))
 	var reach := float(data.range)
@@ -413,6 +428,7 @@ func _perform_melee_hit(data: Dictionary,dir: Vector2) -> void:
 			continue
 		if _in_arc(foe.global_position,dir,reach+15,half) and _ray(global_position,foe.global_position,SOLID).is_empty():
 			var impact := global_position.direction_to(foe.global_position)
+			_blade_hit = data.id=="katana"
 			var killed: bool = foe.take_hit(dmg,impact,data.id=="mirror_shard",data.id)
 			contact = true
 			if killed:
@@ -420,7 +436,7 @@ func _perform_melee_hit(data: Dictionary,dir: Vector2) -> void:
 	if contact:
 		AudioSynth.play_sfx("melee_hit")
 		_world.trigger_hitstop(0.036,4.8)
-	elif GameState.run.look=="sport":
+	elif GameState.run.look=="sport" and data.id!="katana":
 		_attack_cooldown += 0.11
 
 func _can_read() -> bool:
@@ -515,7 +531,6 @@ func _try_pickup_weapon() -> bool:
 	wp.queue_free()
 	AudioSynth.play_sfx("pickup")
 	weapon_changed.emit(weapon_id,ammo)
-	_attack_cooldown = minf(_attack_cooldown,0.06)
 	_hint_time = 0
 	return true
 
@@ -651,13 +666,19 @@ func _draw() -> void:
 	if _swing_visual>0.0:
 		var arc := 1.0-_swing_visual/0.14
 		if _swing_range==LevelData.WEAPONS.katana.range:
-			var tip := 1.02-2.04*arc
-			var fade := 1.0-smoothstep(0.58,1.0,arc)
-			for i in 6:
-				var radius := _swing_range+5-i*2.0
-				draw_arc(Vector2.ZERO,radius,tip+i*0.055,tip+1.6-i*0.12,26,Color("BDDEFF",fade*(0.62-i*0.08)),3)
-			draw_arc(Vector2.ZERO,_swing_range+4,tip,tip+1.32,26,Color(Color.WHITE,fade),3.8)
-			draw_arc(Vector2.ZERO,_swing_range+8,tip+0.32,tip+1.94,26,Color("D3ECFF",fade*0.48),2)
+			var tip := Ink.slash_angle(_swing_visual,_swing_dir)
+			var fade := 1.0-smoothstep(0.65,1.0,arc)
+			for layer in 3:
+				var points := PackedVector2Array()
+				var width := [19.0,11.0,4.0][layer] as float
+				var tint: Color = [Color("B9DFFF66"),Color("FF2949BF") if _blade_hit else Color("CAE7FFAA"),Color.WHITE][layer]
+				for j in 17:
+					var f := j/16.0
+					var axis := Vector2.from_angle(tip-_swing_dir*f*minf(1.95,arc*3.25+0.12))
+					var rim := 74.0-8.0*f
+					points.append(axis*rim)
+					points.insert(0,axis*(rim-width*(1.0-f*0.98)))
+				draw_colored_polygon(points,Color(tint,tint.a*fade))
 		else:
 			draw_arc(Vector2.ZERO,_swing_range,-1.0+arc,0.08+arc,14,Color(AIM_FREE,1-arc),5.0)
-	Ink.person(self,"hero",Color(outfit[1]),Color(outfit[2]),"fists" if _finish_time>0 else ("katana" if _swing_visual>0 else weapon_id),_step,velocity.length()/MOVE_SPEED,_recoil,_swing_visual,_hit_flash,0)
+	Ink.person(self,"hero",Color(outfit[1]),Color(outfit[2]),"fists" if _finish_time>0 else ("katana" if _swing_visual>0 else weapon_id),_step,velocity.length()/MOVE_SPEED,_recoil,_swing_visual,_hit_flash,0,_swing_dir)

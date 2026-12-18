@@ -31,7 +31,7 @@ const WEAPONS := {
 	"katana": {
 		"id": "katana", "name": "Катана", "type": "melee",
 		"damage": 2, "knockdown": false, "range": 58.0,
-		"arc_deg": 100.0, "cooldown": 0.0, "noise": 75.0,
+		"arc_deg": 100.0, "cooldown": 0.34, "noise": 75.0,
 		"ammo": -1, "color": Color("FF5492")
 	},
 	"mirror_shard": {
@@ -109,15 +109,15 @@ const WEAPONS := {
 
 const ENEMY_TYPES := {
 	"dog": {
-		"label":"Доберман","hp":1,"speed":315.0,"patrol_speed":110.0,
+		"label":"Доберман","hp":1,"speed": 355.0,"patrol_speed": 138.0,
 		"sight_range":360.0,"sight_fov":130.0,"reaction_time":0.14,
 		"weapon":"fists","body_color":Color("241C26"),"accent_color":Color("FF1837")
 	},
 	"bouncer": {
 		"label": "Вышибала",
 		"hp": 1,
-		"speed": 175.0,
-		"patrol_speed": 85.0,
+		"speed": 220.0,
+		"patrol_speed": 107.0,
 		"sight_range": 360.0,
 		"sight_fov": 115.0,
 		"reaction_time": 0.22,
@@ -128,8 +128,8 @@ const ENEMY_TYPES := {
 	"manager": {
 		"label": "Менеджер",
 		"hp": 1,
-		"speed": 165.0,
-		"patrol_speed": 80.0,
+		"speed": 210.0,
+		"patrol_speed": 100.0,
 		"sight_range": 380.0,
 		"sight_fov": 125.0,
 		"reaction_time": 0.20,
@@ -140,8 +140,8 @@ const ENEMY_TYPES := {
 	"hunter": {
 		"label": "Охотник",
 		"hp": 1,
-		"speed": 245.0,
-		"patrol_speed": 105.0,
+		"speed": 307.0,
+		"patrol_speed": 132.0,
 		"sight_range": 370.0,
 		"sight_fov": 135.0,
 		"reaction_time": 0.18,
@@ -152,8 +152,8 @@ const ENEMY_TYPES := {
 	"heavy": {
 		"label": "Тяжёлый",
 		"hp": 2,
-		"speed": 140.0,
-		"patrol_speed": 70.0,
+		"speed": 180.0,
+		"patrol_speed": 88.0,
 		"sight_range": 380.0,
 		"sight_fov": 110.0,
 		"reaction_time": 0.26,
@@ -162,7 +162,7 @@ const ENEMY_TYPES := {
 		"accent_color": Color("F59E0B")
 	},
 	"sponsor": {
-		"label": "Спонсор", "hp": 1, "speed": 148.0, "patrol_speed": 62.0,
+		"label": "Спонсор", "hp": 1, "speed": 186.0, "patrol_speed": 78.0,
 		"sight_range": 360.0, "sight_fov": 100.0, "reaction_time": 0.24,
 		"weapon": "pistol", "body_color": Color("9A5750"), "accent_color": Color("FFCF78")
 	}
@@ -208,7 +208,107 @@ static func get_levels() -> Array:
 		if i>=2:
 			preload("res://scripts/data/upper_floors.gd").build(s)
 		_defenses(s)
+		_clear_lanes(s)
 	return stages
+
+# Keyed by the original fixture anchor so the mirrored upper floors are
+# resolved before assigning final footprints. Keep wall art out of navigation.
+const CLEAR_LANES := [
+	{
+		Vector2(108,575):Rect2(174,575,95,27),
+		Vector2(43,212):Rect2(116,170,105,35),
+	},
+	{
+		Vector2(1110,720):Rect2(1110,720,160,50),
+		Vector2(70,80):Rect2(91,92,117,33),
+		Vector2(1290,489):Rect2(1238,519,25,111),
+		Vector2(984,520):Rect2(1032,520,110,45),
+		Vector2(510,160):Rect2(416,106,157,30),
+		Vector2(1200,349):Rect2(1184,340,79,26),
+	},
+	{
+		Vector2(1140,90):Rect2(1140,90,200,52),
+		Vector2(573,2778):Rect2(573,2736,182,48),
+		Vector2(1140,680):Rect2(1140,680,180,44),
+		Vector2(598,2184):Rect2(598,2298,170,46),
+		Vector2(991,2241):Rect2(991,2241,154,50),
+		Vector2(214,2174):Rect2(240,2273,125,33),
+		Vector2(1180,2602):Rect2(1060,2602,36,182),
+		Vector2(80,100):Rect2(92,100,160,40),
+		Vector2(959,2592):Rect2(953,2602,42,128),
+		Vector2(259,355):Rect2(235,397,32,78),
+		Vector2(914,2445):Rect2(952,2407,108,38),
+		Vector2(417,63):Rect2(464,90,92,35),
+		Vector2(182,2544):Rect2(224,2544,98,32),
+	},
+	{
+		Vector2(686,201):Rect2(686,201,236,62),
+		Vector2(660,35):Rect2(660,89,288,36),
+		Vector2(1332,612):Rect2(1332,612,96,96),
+		Vector2(641,3306):Rect2(617,3264,182,48),
+		Vector2(134,1005):Rect2(93,1016,165,49),
+		Vector2(628,2712):Rect2(637,2747,125,34),
+		Vector2(35,557):Rect2(89,557,36,216),
+		Vector2(251,2769):Rect2(251,2769,154,50),
+		Vector2(1012,2702):Rect2(986,2801,170,44),
+		Vector2(572,555):Rect2(531,566,81,81),
+		Vector2(572,816):Rect2(572,816,81,81),
+		Vector2(953,555):Rect2(953,555,81,81),
+		Vector2(953,816):Rect2(1007,816,81,81),
+		Vector2(180,3130):Rect2(300,3130,36,182),
+		Vector2(196,621):Rect2(255,562,80,80),
+		Vector2(1325,246):Rect2(1313,200,124,49),
+		Vector2(1540,991):Rect2(1482,1007,36,144),
+		Vector2(600,2998):Rect2(588,3001,48,107),
+		Vector2(374,2973):Rect2(312,2937,108,38),
+		Vector2(1252,598):Rect2(1246,600,22,87),
+		Vector2(1474,598):Rect2(1492,598,22,87),
+		Vector2(1116,3124):Rect2(1074,3124,98,32),
+		Vector2(1082,366):Rect2(1035,319,48,47),
+		Vector2(1082,43):Rect2(1018,107,48,47),
+		Vector2(475,975):Rect2(444,859,47,48),
+		Vector2(475,366):Rect2(539,302,47,47),
+		Vector2(475,43):Rect2(535,147,47,47),
+	},
+	{
+		Vector2(1441,162):Rect2(1441,162,109,83),
+		Vector2(573,2630):Rect2(573,2672,182,48),
+		Vector2(914,2973):Rect2(935,3009,108,38),
+		Vector2(182,2882):Rect2(224,2882,98,32),
+	},
+	{
+		Vector2(761,975):Rect2(761,975,227,48),
+		Vector2(133,1007):Rect2(145,1007,192,48),
+		Vector2(1429,648):Rect2(1429,648,141,36),
+		Vector2(783,453):Rect2(840,420,186,48),
+		Vector2(120,1217):Rect2(97,1130,216,36),
+		Vector2(1416,1217):Rect2(1400,1159,216,36),
+		Vector2(251,3273):Rect2(251,3273,154,50),
+		Vector2(613,3114):Rect2(619,3114,141,54),
+		Vector2(374,3081):Rect2(353,3117,108,38),
+		Vector2(468,435):Rect2(530,399,36,108),
+		Vector2(1246,415):Rect2(1204,391,27,79),
+		Vector2(1116,2958):Rect2(1074,2958,98,32),
+		Vector2(1146,437):Rect2(1100,425,38,38),
+		Vector2(1146,62):Rect2(1161,88,51,51),
+		Vector2(1146,693):Rect2(1146,693,51,50),
+		Vector2(556,1138):Rect2(531,1113,50,51),
+		Vector2(556,62):Rect2(556,92,50,51),
+		Vector2(556,693):Rect2(586,723,37,37),
+	},
+]
+
+static func _clear_lanes(s: Dictionary) -> void:
+	var layout: Dictionary = CLEAR_LANES[s.index]
+	for prop in s.props.duplicate():
+		var at: Vector2 = prop.rect.position
+		if layout.has(at):
+			prop.rect = layout[at]
+			prop.solid = true
+		elif prop.label in ["ЗЕРКАЛО","АРХИВ","ШКАФЧИКИ","ПУЛЬТ","СЕРВЕР","ГРИМЁРКА","ВИНОТЕКА","ЛИФТ","ГАРДЕРОБ","КАШПО"]:
+			prop.solid = false
+		else:
+			s.props.erase(prop)
 
 # Post coordinates are in world pixels. Upstairs uses the local landing plan.
 static func _defenses(s: Dictionary) -> void:
@@ -338,7 +438,7 @@ static func _stage_life(s: Dictionary) -> void:
 			fittings = [["КАШПО",256,52,56,95],["КАШПО",1056,361,65,57],["СЕРВЕР",155,193,42,104],["КОФЕ",1351,500,40,49]]
 			duties = [[0,"papers",443,133,-90],[1,"papers",790,183,-90],[3,"papers",517,704,90],[5,"phone",554,236,163],[6,"drink",956,448,-90],[9,"papers",905,766,90],[11,"phone",610,835,-95],[13,"papers",1224,645,90],[14,"phone",1140,177,-90]]
 		3: # A cloister along the west side of the banquet hall.
-			fittings = [["КАШПО",472,90,52,94],["КАШПО",1010,65,52,78],
+			fittings = [["КАШПО",472,90,52,94],["КАШПО",1010,65,52,36],
 				["КАШПО",1187,467,105,69],["КАШПО",1477,467,91,86],
 				["КАШПО",1187,578,51,121],["КАШПО",1514,587,54,143],
 				["КАШПО",1194,798,106,52],["КАШПО",1530,764,40,76],
@@ -368,13 +468,11 @@ static func _post(role: String,gear: String,x: float,y: float,look_x: float,look
 
 # Each guest has a start and a separate refuge inside the same room.
 static func _crowd(index: int) -> Array:
+	if index>=2:
+		return []
 	return [
 		[[483,377,393,324],[532,147,397,87],[623,656,807,744]],
 		[[527,275,377,266],[565,503,383,546],[738,295,905,278],[769,550,901,769],[665,122,470,65]],
-		[[480,148,390,56],[808,358,802,562],[592,682,396,828]],
-		[[815,681,696,950],[884,670,1090,680],[262,262,395,385],[1307,570,1368,484]],
-		[[666,242,558,339],[795,943,886,833],[1476,337,1332,341]],
-		[]
 	][index]
 
 static func _build_level_01() -> Dictionary:

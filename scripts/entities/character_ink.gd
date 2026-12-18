@@ -120,7 +120,11 @@ static func dog(c: CanvasItem,step: float,speed: float,fallen: bool) -> void:
 	c.draw_rect(Rect2(23,-4,8,8),OUT)
 	c.draw_rect(Rect2(23,-3,5,6),tan)
 
-static func person(c: CanvasItem,kind: String,jacket: Color,edge: Color,gear: String,step: float,speed: float,recoil: float,swing: float,hit: float,wind: float) -> void:
+static func slash_angle(remaining: float,direction: int) -> float:
+	var t := smoothstep(0.0,1.0,1.0-remaining/0.14)
+	return deg_to_rad(lerpf(-80,85,t if direction>0 else 1.0-t))
+
+static func person(c: CanvasItem,kind: String,jacket: Color,edge: Color,gear: String,step: float,speed: float,recoil: float,swing: float,hit: float,wind: float,swing_dir:=1) -> void:
 	var hero := kind=="hero"
 	var leader := kind=="boss"
 	var gun := gear in ["pistol","smg","shotgun"]
@@ -147,15 +151,22 @@ static func person(c: CanvasItem,kind: String,jacket: Color,edge: Color,gear: St
 	var arc := clampf(swing*7.14,0.0,1.0)
 	var turn := 0.0 if gun else (0.85 if wind>0 else -1.03+1.96*arc if arc>0.0 else 0.21)
 	var grip := Vector2(reach,5 if gun else 10).rotated(turn)
+	var cutting := hero and gear=="katana" and swing>0
+	if cutting:
+		turn = slash_angle(swing,swing_dir)
+		grip = Vector2(17,0).rotated(turn)
 	var left := Vector2(reach+4,-2) if gun else Vector2(13-lateral,-11)
 	if hero:
 		_coat(c,torso,edge,stride,true,gear=="katana")
 		if not gun:
 			left += Vector2(3,-1)
-			grip += Vector2(4,1)
+			if not cutting:
+				grip += Vector2(4,1)
 	for side in [-1,1]:
 		var shoulder := Vector2(-1,lateral+(18 if kind=="heavy" else 13)*side)
 		var elbow := Vector2(7-side*stride*3,side*(16 if not gun else 13))
+		if cutting and side>0:
+			elbow = Vector2(9,8).rotated(turn*0.68)
 		var palm := left if side<0 else grip
 		if hero:
 			var cuff := elbow.lerp(shoulder,0.12)+Vector2(0,2*side)
