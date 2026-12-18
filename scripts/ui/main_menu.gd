@@ -490,8 +490,8 @@ func _closet() -> void:
 		buttons["wear_"+id] = Rect2(pos,Vector2(480,115))
 		bar(pos.x,pos.y,480,115,Color("28232B") if active else PANEL)
 		bar(pos.x,pos.y,480,3,BLOOD if active else BORDER)
-		draw_set_transform(pos+Vector2(45,57),0,Vector2(1.20,1.20))
-		Ink.person(self,"hero",Color(row[1]),Color(row[2]),"fists",0,0,0,0,0,0,1,Vector2.ZERO,true)
+		draw_set_transform(pos+Vector2(45,57),1.24,Vector2(1.20,1.20))
+		Ink.person(self,"hero",Color(row[1]),Color(row[2]),"fists",0,0,0,0,0,0)
 		draw_set_transform(Vector2.ZERO)
 		text(row[0],pos.x+87,pos.y+35,19,MILK)
 		var status := "НАДЕТО" if run.look==id else "ВЫБРАТЬ" if id in run.owned else "КУПИТЬ   $%d"%row[3]

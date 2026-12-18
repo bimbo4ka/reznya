@@ -839,7 +839,7 @@ func _draw() -> void:
 	if boss:
 		draw_arc(Vector2.ZERO,27,0,TAU,8,accent,2.0)
 	var busy := duty!="" and state==State.PATROL and _watch_time<=0 and _stagger<=0 and position.distance_squared_to(patrol_points[0])<=400
-	Ink.person(self,"boss" if boss else enemy_type,body,accent,"fists" if busy else weapon_id,_step,velocity.length()/220,_recoil,_swing_visual_timer,_hit_flash,_warn,1,velocity)
+	Ink.person(self,"boss" if boss else enemy_type,body,accent,"fists" if busy else weapon_id,_step,velocity.length()/220,_recoil,_swing_visual_timer,_hit_flash,_warn)
 	if busy:
 		_occupation()
 	if armor or (enemy_type=="heavy" and _hp>1):
