@@ -129,7 +129,10 @@ func _on_pause(open: bool) -> void:
 func _build_level() -> void:
 	_floor_layer = Decor.new()
 	_floor_layer.init(_level_data)
-	PaintCache.new().mount(_map,_floor_layer,_bounds,Vector2(950,525),-4)
+	_floor_layer.mount_city(_map)
+	var floor_cache := PaintCache.new()
+	floor_cache.mount(_map,_floor_layer,_bounds,Vector2(950,525),-4)
+	floor_cache.transparent_bg = true
 	_floor_layer.live.z_index = -3
 	_map.add_child(_floor_layer.live)
 	_floor_layer.wall_caps.z_index = -2
