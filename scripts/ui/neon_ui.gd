@@ -222,10 +222,11 @@ func options() -> void:
 	var entries := [["music","Музыка",str(cfg.music)+"%"],["effects","Звуки",str(cfg.effects)+"%"],
 		["shake","Тряска",str(cfg.shake)+"%"],["lights","Пульсация света","Вкл" if cfg.lights else "Выкл"],
 		["shadows","Тени","Вкл" if cfg.shadows else "Выкл"],["fullscreen","Полный экран","Вкл" if cfg.fullscreen else "Выкл"],
+		["depth_walls","Объём стен","Вкл" if cfg.depth_walls else "Выкл"],
 		["palette","Цвет","Моно" if GameState.run.mono else "Неон"]]
 	for i in entries.size():
 		var e: Array = entries[i]
-		button(e[0],e[1]+"    /    "+e[2],143,178+i*49,396,39,false,MINT,17)
+		button(e[0],e[1]+"    /    "+e[2],143,178+i*43,396,36,false,MINT,17)
 	slab(143,521,396,39,PANEL,8)
 	slab(143,521,4,39,HOT,8)
 	heart(164,531,true,3)

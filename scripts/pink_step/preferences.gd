@@ -13,6 +13,7 @@ var music := 100
 var effects := 100
 var shake := 100
 var lights := true
+var depth_walls := true
 var shadows := true
 var fullscreen := false
 var bound := {}
@@ -30,6 +31,7 @@ func open(path:=FILE) -> void:
 	music = clampi(int(cfg.get_value("view","music",100)),0,100)
 	effects = clampi(int(cfg.get_value("view","effects",100)),0,100)
 	shake = clampi(int(cfg.get_value("view","shake",100)),0,100)
+	depth_walls = cfg.get_value("view","depth_walls",true)
 	shadows = cfg.get_value("view","shadows",true)
 	lights = cfg.get_value("view","lights",true)
 	fullscreen = cfg.get_value("view","fullscreen",false)
@@ -61,7 +63,7 @@ func save() -> void:
 		return
 	var cfg := ConfigFile.new()
 	cfg.set_value("keys","version",2)
-	for key in ["music","effects","shake","shadows","fullscreen","lights"]:
+	for key in ["music","effects","shake","depth_walls","shadows","fullscreen","lights"]:
 		cfg.set_value("view",key,get(key))
 	for id in bound:
 		cfg.set_value("keys",id,bound[id])
@@ -123,6 +125,7 @@ func change(id: String) -> void:
 	match id:
 		"fullscreen": fullscreen = not fullscreen
 		"lights": lights = not lights
+		"depth_walls": depth_walls = not depth_walls
 		"shadows": shadows = not shadows
 		"shake": shake = posmod(shake-50,150)
 		"music": music = posmod(music-20,120)

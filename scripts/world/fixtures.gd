@@ -8,6 +8,20 @@ static func paint(c: Node2D,data: Dictionary,rng: RandomNumberGenerator,pink: Co
 	var w := maxf(r.size.x,r.size.y)
 	var h := minf(r.size.x,r.size.y)
 	var base: Color = data.get("color",Color("594556"))
+	# Front face stays screen-down even for a vertical counter.
+	var front := Vector2(r.position.x,r.end.y-1)
+	var raised: bool = data.label in ["СТОЛ","ЛАВКА","БАНКЕТ","РЕСЕПШН"]
+	var depth := 7 if raised else 10
+	c.draw_rect(Rect2(front+Vector2(4,3),Vector2(r.size.x+3,depth+5)),Color("07050D99"))
+	c.draw_rect(Rect2(front,Vector2(r.size.x,depth)),DARK)
+	c.draw_rect(Rect2(front+Vector2(2,1),Vector2(r.size.x-4,depth-3)),base.darkened(0.52))
+	c.draw_line(front+Vector2(2,1),front+Vector2(r.size.x-2,1),base.lightened(0.08),2)
+	if raised:
+		for x in [4,r.size.x-10]:
+			c.draw_rect(Rect2(front+Vector2(x,4),Vector2(7,8)),DARK)
+			c.draw_rect(Rect2(front+Vector2(x,4),Vector2(2,6)),base)
+	else:
+		c.draw_rect(Rect2(front+Vector2(4,depth-2),Vector2(r.size.x-8,4)),Color("090912"))
 	c.draw_set_transform(r.get_center(),PI*0.5 if vertical else 0.0)
 	c.draw_rect(Rect2(-w/2,-h/2,w,h),DARK)
 	c.draw_rect(Rect2(3-w/2,3-h/2,w-6,h-6),base.darkened(0.25))

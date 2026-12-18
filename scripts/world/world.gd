@@ -59,6 +59,8 @@ var _stop_after_hit := false
 var _hitstop := 0.0
 var _light_time := 0.0
 var _bullets: Array[Dictionary] = []
+var _pages: Array[Dictionary] = []
+var _reactive: Array[Dictionary] = []
 var _flashes: Array[Dictionary] = []
 var _sparks: Array[Dictionary] = []
 var _parts: Array[Dictionary] = []
@@ -130,6 +132,8 @@ func _build_level() -> void:
 	PaintCache.new().mount(_map,_floor_layer,_bounds,Vector2(950,525),-4)
 	_floor_layer.live.z_index = -3
 	_map.add_child(_floor_layer.live)
+	_floor_layer.wall_caps.z_index = -2
+	_map.add_child(_floor_layer.wall_caps)
 	_decal_layer = Decals.new()
 	_decal_layer.field = _map
 	PaintCache.new().mount(_map,_decal_layer,_bounds,Vector2(50,50),-1,true)
@@ -139,6 +143,8 @@ func _build_level() -> void:
 		_obstacle(r,1)
 	for prop in _level_data.props:
 		_create_prop(prop)
+		if prop.label in ["СТОЛ","АРХИВ","РЕСЕПШН","ПУЛЬТ","СЕРВЕР","ЗЕРКАЛО","ГРИМЁРКА"]:
+			_reactive.append({"rect":prop.rect,"paper":prop.label in ["СТОЛ","АРХИВ","РЕСЕПШН"],"ready":0.0})
 	# Doors open on approach and never become obstacles again.
 	var nav_poly := NavigationPolygon.new()
 	nav_poly.agent_radius = 18.0
@@ -456,8 +462,7 @@ func _process(delta: float) -> void:
 		var wave := (0.37+0.28*sin(_dawn*5.3)) if GameState.prefs.lights else 0.18
 		if _grade_active:
 			_grade.set_shader_parameter("emergency",smoothstep(0.4,2.3,_dawn)*wave)
-	if not _exit_active:
-		_light_time += delta
+	_light_time += delta
 	_explosion = maxf(0,_explosion-delta*9.0)
 	_hit_confirm = maxf(0,_hit_confirm-delta*7.7)
 	if _grade_active:
@@ -466,7 +471,15 @@ func _process(delta: float) -> void:
 		_grade.set_shader_parameter("comedown",cold)
 		_grade.set_shader_parameter("origin",_player.get_global_transform_with_canvas().origin/Vector2(1280,720))
 		_grade.set_shader_parameter("impact",_explosion if GameState.prefs.lights else 0)
-	_floor_layer.animate(_light_time,_exit_active,GameState.prefs.lights,_player._camera.get_screen_center_position())
+	_floor_layer.animate(_light_time,_exit_active,GameState.prefs.lights,_player._camera.get_screen_center_position(),_player.position)
+	if _pages or _flashes or _sparks:
+		_fx_layer.queue_redraw()
+	for i in range(_pages.size()-1,-1,-1):
+		var sheet := _pages[i]
+		sheet.u += delta*1.45
+		if sheet.u>=1:
+			_decal_layer.land_page(sheet.end,sheet.spin)
+			_pages.remove_at(i)
 	for list in [_flashes,_sparks]:
 		for i in range(list.size()-1,-1,-1):
 			var fx: Dictionary = list[i]
@@ -476,7 +489,7 @@ func _process(delta: float) -> void:
 			elif fx.has("velocity"):
 				fx.pos += fx.velocity*delta
 				fx.velocity *= exp(-7.0*delta)
-	if _flashes or _sparks or _parts:
+	if _parts:
 		_fx_layer.queue_redraw()
 
 func trigger_hitstop(duration: float,shake:=0.0) -> void:
@@ -679,6 +692,27 @@ func _update_bullets(delta: float) -> void:
 			_bullets.remove_at(i)
 	_fx_layer.queue_redraw()
 
+# Furniture does not stop bullets. Only sample the unobstructed part of the ray.
+func _react_to_round(start: Vector2,end: Vector2) -> void:
+	for prop in _reactive:
+		if prop.ready>_light_time:
+			continue
+		var r: Rect2 = prop.rect
+		# Separating axes of the segment and the rectangle.
+		var normal := (end-start).orthogonal()
+		if not Rect2(start,end-start).abs().intersects(r,true) or absf(normal.dot(r.get_center()-start))>normal.abs().dot(r.size)*0.5:
+			continue
+		var p := Geometry2D.get_closest_point_to_segment(r.get_center(),start,end).clamp(r.position,r.end)
+		prop.ready = _light_time+0.38
+		if not prop.paper:
+			spark(p,end.direction_to(start),9,Color("ADEAFF"))
+		elif _pages.size()<24:
+			for i in 3:
+				var dir := start.direction_to(end).rotated((i-1)*0.82)
+				var target := p+dir*(r.size.length()*0.55+32+i*9)
+				target = _ray(p,target,1|8|32).get("position",target)
+				_pages.append({"start":p,"end":target,"spin":dir.angle()+2.1*i,"u":0.0})
+
 func _advance_bullet(shot: Dictionary,delta: float) -> bool:
 	# Sweep only this physics step. Keep exclusions across ticks for thick glass
 	# and the second target of a piercing shot.
@@ -691,6 +725,7 @@ func _advance_bullet(shot: Dictionary,delta: float) -> bool:
 	query.hit_from_inside = true
 	while true:
 		var hit := space().intersect_ray(query)
+		_react_to_round(start,hit.get("position",next))
 		if hit.is_empty():
 			break
 		var body: Object = hit.collider
@@ -772,6 +807,9 @@ func _update_parts(delta: float) -> void:
 
 func _draw_fx() -> void:
 	var c := _fx_layer
+	for sheet in _pages:
+		var u: float = sheet.u
+		Decals.page(c,sheet.start.lerp(sheet.end,u),sheet.spin*u,42*sin(PI*u))
 	if _memory_left>0:
 		var fade := minf(1.0,minf(MEMORY_TIME-_memory_left,_memory_left)*3.8)
 		Ink.sister_memory(c,_memory_position,_memory_position.angle_to_point(_player.position),fade,_memory_left)
@@ -798,6 +836,9 @@ func _draw_fx() -> void:
 		var a := clampf(t.life/0.083,0.0,1.0)
 		var tint := Color("FFE3A5") if t.hero else Color("FF627B")
 		if a>0.02 and not t.dir.is_zero_approx():
+			if GameState.prefs.lights and a>0.42:
+				for ring in 7:
+					c.draw_circle(t.from,(154-ring*19)*a,Color(tint,0.083*a))
 			c.draw_circle(t.from,30*a,Color(tint,0.17*a))
 			c.draw_circle(t.from,11*a,Color(tint,0.77*a))
 			var v: Vector2 = t.dir*10*a
@@ -805,6 +846,8 @@ func _draw_fx() -> void:
 			c.draw_colored_polygon(PackedVector2Array([pt-v.orthogonal(),pt+v*2.7,pt+v.orthogonal(),pt-v*0.75]),Color("FFFFDF",a))
 	for fragment in _sparks:
 		var p: Vector2 = fragment.pos
+		if GameState.prefs.lights and fragment.life>0.21:
+			c.draw_circle(p,19,Color(fragment.tint,0.09))
 		c.draw_line(p,p-fragment.velocity*0.035,Color(fragment.tint,minf(1,fragment.life*7)),2.6)
 	for part in _parts:
 		c.draw_circle(part.pos,7,Color("140D2494"))

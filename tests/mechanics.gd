@@ -70,6 +70,7 @@ func begin() -> void:
 	await perception()
 	await projectile_dodge()
 	await panes_and_props()
+	await reactive_furniture()
 	await interactions()
 	await last_round()
 	await blade_and_dash()
@@ -475,6 +476,19 @@ func right_click() -> void:
 		Input.parse_input_event(click)
 		Input.flush_buffered_events()
 		await frame(2)
+
+func reactive_furniture() -> void:
+	await reset()
+	var desk := Vector2(173,593)
+	var mirror := Vector2(940,438)
+	world._react_to_round(desk-Vector2(15,0),desk)
+	check(world._pages.size()==3,"paper rises above reception")
+	world._react_to_round(desk,desk+Vector2(9,0))
+	check(world._pages.size()==3,"single burst per crossing")
+	world._react_to_round(mirror-Vector2(6,0),mirror)
+	check(not world._sparks.is_empty(),"mirror sparks")
+	await frame(54)
+	check(world._pages.is_empty(),"pages settle onto decals")
 
 func interactions() -> void:
 	await reset()

@@ -165,6 +165,8 @@ func health_settings() -> void:
 	check(cfg.save(temp)==OK,"temporary legacy settings")
 	var loaded = state.Prefs.new()
 	loaded.open(temp)
+	check(loaded.depth_walls,"wall depth defaults on")
+	loaded.change("depth_walls")
 	check(loaded.music==40 and not ("hearts" in loaded),"legacy settings without capacity")
 	check(loaded.bound.restart==KEY_R,"migrate the old restart default to R")
 	loaded.capture = "restart"
@@ -172,6 +174,7 @@ func health_settings() -> void:
 	loaded.close()
 	loaded = state.Prefs.new()
 	loaded.open(temp)
+	check(not loaded.depth_walls,"wall depth persists")
 	check(loaded.bound.restart==KEY_P,"preserve a new explicit rebind")
 	loaded.capture = "restart"
 	loaded.rebind(KEY_R)
@@ -194,6 +197,10 @@ func pause_hearts() -> void:
 	await shot("pause")
 	await click("options",hud._pause_overlay)
 	check(paused and hud._mode=="settings","settings on pause")
+	var depth: bool = state.prefs.depth_walls
+	await click("depth_walls",hud._pause_overlay)
+	check(state.prefs.depth_walls!=depth,"wall depth toggle in pause")
+	await click("depth_walls",hud._pause_overlay)
 	await pad(JOY_BUTTON_B)
 	await press(KEY_ESCAPE)
 	check(not paused and player.hp==1 and hud._health==1 and hud._capacity==1,"one life after resume")

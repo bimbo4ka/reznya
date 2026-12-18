@@ -381,10 +381,10 @@ static func _build_level_01() -> Dictionary:
 	return {
 		"bounds": Vector2(1200, 940),
 		"palette": {
-			"floor_a": Color("302437"),
-			"floor_b": Color("392D42"),
-			"wall": Color("201629"),
-			"wall_trim": Color("F4A6C1"),
+			"floor_a": Color("33202B"),
+			"floor_b": Color("422931"),
+			"wall": Color("211524"),
+			"wall_trim": Color("DF86A8"),
 			"neon": Color("7CE8D5"),
 			"prop": Color("C48BA3"),
 			"blood": Color("C81D25")
@@ -451,11 +451,11 @@ static func _build_level_02() -> Dictionary:
 	return {
 		"bounds": Vector2(1360, 860),
 		"palette": {
-			"floor_a": Color("12101A"),
-			"floor_b": Color("181424"),
-			"wall": Color("1B1438"),
-			"wall_trim": Color("E0218A"),
-			"neon": Color("E0218A"),
+			"floor_a": Color("161020"),
+			"floor_b": Color("20132B"),
+			"wall": Color("1D1328"),
+			"wall_trim": Color("C72C60"),
+			"neon": Color("C72C60"),
 			"prop": Color("3B1D5E"),
 			"blood": Color("C81D25")
 		},
@@ -481,7 +481,7 @@ static func _build_level_02() -> Dictionary:
 			{"rect":Rect2(1200,349,108,35),"label":"БАР"},
 			{"rect":Rect2(984,520,110,45),"label":"VIP-ДИВАН"},
 			{"rect": Rect2(70, 80, 160, 44), "label": "СКЛАД", "color": Color("4C1D95")},
-			{"rect": Rect2(510, 160, 157, 30), "label": "БАР", "color": Color("E0218A")},
+			{"rect": Rect2(510, 160, 157, 30), "label": "БАР", "color": Color("C72C60")},
 			{"rect": Rect2(982, 56, 144, 46), "label": "VIP-ДИВАН", "color": Color("9D174D")},
 			{"rect": Rect2(1110, 720, 160, 50), "label": "СЕЙФ", "color": Color("312E81")}
 		],
@@ -518,11 +518,11 @@ static func _build_level_03() -> Dictionary:
 	return {
 		"bounds": Vector2(1440, 900),
 		"palette": {
-			"floor_a": Color("2C3540"),
-			"floor_b": Color("252E38"),
+			"floor_a": Color("243140"),
+			"floor_b": Color("1D2833"),
 			"wall": Color("151B22"),
 			"wall_trim": Color("5E81AC"),
-			"neon": Color("38BDF8"),
+			"neon": Color("82CBE3"),
 			"prop": Color("475569"),
 			"blood": Color("C81D25")
 		},
