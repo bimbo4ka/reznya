@@ -89,8 +89,9 @@ func apartment_walk() -> void:
 	check(menu._room.BACKGROUND.get_width()>1280,"original backdrop")
 	check(menu._room._rin.scale.is_equal_approx(Vector2.ONE*1.58),"apartment Rin scale")
 	check(menu._room._rin.texture_filter==CanvasItem.TEXTURE_FILTER_NEAREST,"Rin nearest filter")
-	check(not menu._apartment_blocked(Vector2(620,238)) and not menu._apartment_blocked(Vector2(620,476)),"clear space at both ends of sofa")
-	check(menu._apartment_blocked(Vector2(620,350)),"solid two-seat sofa")
+	check(not menu._apartment_blocked(Vector2(620,212)) and not menu._apartment_blocked(Vector2(620,511)),"clear space at both ends of sofa")
+	check(menu._apartment_blocked(Vector2(620,250)) and menu._apartment_blocked(Vector2(620,470)),"solid three-seat sofa")
+	check(menu._apartment_blocked(Vector2(1020,246)) and not menu._apartment_blocked(Vector2(1020,288)),"clear space at foot of bed")
 	check(menu._apartment_pos==Vector2(726,412),"free spawn beside sofa")
 	for id in menu.ZONES:
 		if menu._available(id):
