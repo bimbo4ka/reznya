@@ -87,8 +87,8 @@ func apartment_walk() -> void:
 	var pixels = menu._room.get_viewport()
 	check(pixels.size==Vector2i(1280,720) and menu._layer.stretch_shrink==1,"native apartment resolution")
 	var sprite: Image = menu._room.RIN.get_image()
-	check(menu._room.BACKGROUND.get_width()>1280 and sprite.get_pixel(0,0).a==0 and sprite.get_pixel(379,424).a>0.95,"original backdrop and transparent sprite")
-	check(is_equal_approx(menu._room._rin.scale.x*730.0,46.0),"Rin shoulder span")
+	check(menu._room.BACKGROUND.get_width()>1280 and sprite.get_pixel(0,0).a==0 and sprite.get_pixelv(sprite.get_size()/2).a>0.95,"original backdrop and transparent sprite")
+	check(is_equal_approx(menu._room._rin.scale.x*1100.0,46.0),"Rin shoulder span")
 	check(menu._apartment_pos==Vector2(726,412),"free spawn beside sofa")
 	for id in menu.ZONES:
 		if menu._available(id):

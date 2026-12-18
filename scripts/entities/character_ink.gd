@@ -42,8 +42,8 @@ static func _wrap(c: CanvasItem,a: Vector2,b: Vector2) -> void:
 	c.draw_line(a,b,SEAM,10)
 	c.draw_circle(b,5,SEAM)
 	c.draw_line(a,b,Color("AAA2A1"),7)
-	c.draw_line(a+across,b+across,GAUZE,5)
-	c.draw_circle(b,3.9,GAUZE)
+	c.draw_line(a+across,b+across,Color("DABBA8"),5)
+	c.draw_circle(b,3.9,Color("DABBA8"))
 	var mid := a.lerp(b,0.42)
 	c.draw_line(mid+across*3,mid-across*3+along*2,Color("6F676B"),1.4)
 	c.draw_line(mid+along*2+across*3,b-across,RED,2.4)
@@ -124,6 +124,24 @@ static func slash_angle(remaining: float,direction: int) -> float:
 	var t := smoothstep(0.0,1.0,1.0-remaining/0.14)
 	return deg_to_rad(lerpf(-80,85,t if direction>0 else 1.0-t))
 
+const RIN := preload("res://assets/story/rin_topdown.png")
+
+static func _rin_body(c: CanvasItem, jacket: Color, stride: float, armed: bool, hit: float) -> void:
+	var size := Vector2(44,44)*(1.0+stride*0.025)
+	var origin := -size/2+Vector2(0,stride)
+	var tint := Color.WHITE if jacket==Color("1E1C24") else Color.WHITE.lerp(jacket,0.33)
+	tint *= Color(1.46,1.46,1.46,1)
+	if hit>0.046:
+		tint = Color(2.2,1.2,1.2)
+	if not armed:
+		c.draw_texture_rect(RIN,Rect2(origin,size),false,tint)
+		return
+	# Keep the head, jacket and scarf. The weapon grip drives both forearms.
+	for band in [Rect2(0,0,0.68,0.27),Rect2(0,0.27,0.74,0.46),Rect2(0,0.73,0.63,0.27)]:
+		var src := Rect2(band.position*RIN.get_size(),band.size*RIN.get_size())
+		var dst := Rect2(origin+band.position*size,band.size*size)
+		c.draw_texture_rect_region(RIN,dst,src,tint)
+
 static func person(c: CanvasItem,kind: String,jacket: Color,edge: Color,gear: String,step: float,speed: float,recoil: float,swing: float,hit: float,wind: float,swing_dir:=1) -> void:
 	var hero := kind=="hero"
 	var leader := kind=="boss"
@@ -157,7 +175,9 @@ static func person(c: CanvasItem,kind: String,jacket: Color,edge: Color,gear: St
 		grip = Vector2(17,0).rotated(turn)
 	var left := Vector2(reach+4,-2) if gun else Vector2(13-lateral,-11)
 	if hero:
-		_coat(c,torso,edge,stride,true,gear=="katana")
+		_rin_body(c,jacket,stride,gear!="fists",hit)
+		if gear=="fists":
+			return
 		if not gun:
 			left += Vector2(3,-1)
 			if not cutting:
@@ -219,7 +239,6 @@ static func person(c: CanvasItem,kind: String,jacket: Color,edge: Color,gear: St
 		c.draw_set_transform(Vector2.ZERO)
 	var head := Vector2(1-kick*0.53,0.5*stride)
 	if hero:
-		_bob(c,head)
 		if wind>0:
 			c.draw_arc(Vector2.ZERO,24,-0.8,0.8,11,Color("FFF2A2"),3.5)
 		return

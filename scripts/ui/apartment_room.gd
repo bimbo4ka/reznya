@@ -2,7 +2,7 @@ extends Node2D
 
 const RIN := preload("res://assets/story/rin_topdown.png")
 # Shoulder span measured across the coat, excluding the sword.
-const RIN_SCALE := 46.0/730.0
+const RIN_SCALE := 46.0/1100.0
 const RunData := preload("res://scripts/pink_step/run.gd")
 const BACKGROUND := preload("res://assets/story/apartment_bg.png")
 const SCREEN := Rect2(0,0,1280,720)
@@ -96,7 +96,7 @@ func advance(delta: float, pos: Vector2, facing: Vector2, motion: Vector2, zone:
 	_rin.rotation = facing.angle()+deg_to_rad(3)*stride
 	_rin.scale = Vector2.ONE*RIN_SCALE*(1.0+stride*0.03)
 	# Compensate for the dark coat losing its fine highlights at gameplay size.
-	_rin.modulate = _tint()*Color(1.75,1.75,1.75,1.0)
+	_rin.modulate = _tint()*Color(1.18,1.18,1.18,1.0)
 	if redraw_actor:
 		_rin.queue_redraw()
 	queue_redraw()
@@ -164,4 +164,4 @@ func _draw_rin() -> void:
 		tint = tint.lerp(Color(RunData.LOOKS[hero_look][1]),0.26)
 	_rin.draw_texture(RIN,-RIN.get_size()*0.5,tint)
 	if injured:
-		_rin.draw_line(Vector2(205,265),Vector2(221,319),Color("741728BB"),19)
+		_rin.draw_line(Vector2(276,331),Vector2(294,376),Color("741728BB"),19)

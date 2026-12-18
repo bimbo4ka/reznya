@@ -61,6 +61,7 @@ func _ready() -> void:
 	cache.world_2d = World2D.new()
 	$Field/Pixels/Floor.texture = cache.get_texture()
 	_rin.rotation = -0.5
+	_rin.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_rin.draw.connect(_draw_rin)
 	_air.draw.connect(_draw_air)
 	_rin.queue_redraw()
