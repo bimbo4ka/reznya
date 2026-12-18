@@ -215,8 +215,9 @@ static func get_levels() -> Array:
 # resolved before assigning final footprints. Keep wall art out of navigation.
 const CLEAR_LANES := [
 	{
-		Vector2(108,575):Rect2(174,575,95,27),
-		Vector2(43,212):Rect2(116,170,105,35),
+		Vector2(108,575):Rect2(170,570,102,58),
+		Vector2(428,568):Rect2(428,568,72,116),
+		Vector2(43,212):Rect2(122,175,110,38),
 	},
 	{
 		Vector2(1110,720):Rect2(1110,720,160,50),
@@ -527,7 +528,7 @@ static func _build_level_01() -> Dictionary:
 			{"rect":Rect2(43,212,105,35),"label":"ЛАВКА"},
 			{"rect":Rect2(282,40,35,108),"label":"ШКАФЧИКИ"},
 			{"rect":Rect2(409,597,43,103),"label":"КОЛОНКИ"},
-			{"rect":Rect2(477,709,72,40),"label":"ПУЛЬТ"},
+			{"rect":Rect2(428,568,72,116),"label":"ПУЛЬТ"},
 			{"rect":Rect2(895,335,96,40),"label":"ЛАВКА"},
 			{"rect":Rect2(1130,589,34,64),"label":"СЕЙФ"},
 			{"rect":Rect2(882,431,116,15),"label":"ЗЕРКАЛО"},
@@ -549,7 +550,7 @@ static func _build_level_01() -> Dictionary:
 			_post("manager","pistol",664,90,560,270),
 			_post("bouncer","mic_stand",455,102,455,40),
 			_post("bouncer","mic_stand",438,398,352,390),
-			_post("hunter","mirror_shard",453,619,352,560),
+			_post("hunter","mirror_shard",455,719,352,560),
 			_post("bouncer","bottle",623,710,576,669),
 			_post("bouncer","pistol",795,664,636,492),
 			_post("manager","pistol",755,255,352,240),

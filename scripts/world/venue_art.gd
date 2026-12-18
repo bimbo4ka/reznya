@@ -75,6 +75,38 @@ func animate(t: float,done: bool,lights: bool,center: Vector2,hero: Vector2) -> 
 		street.tick(t,view)
 	light_time = t
 
+# Interior crops exclude the painted walls. Physics and live doors use level coordinates.
+const STUDIO_CROPS := {
+	"ТАМБУР": Rect2(318,781,165,96),
+	"РЕСЕПШН": Rect2(264,507,311,222),
+	"ПАРКЕТ": Rect2(614,59,448,409),
+	"ГРИМЁРКА": Rect2(1106,60,299,201),
+	"КАБИНЕТ": Rect2(1200,580,202,148),
+	"РАЗДЕВАЛКА": Rect2(264,60,309,216),
+	"ОЖИДАНИЕ": Rect2(265,321,312,146),
+	"ЗВУК": Rect2(614,509,188,219),
+	"МАЛЫЙ ЗАЛ": Rect2(840,509,219,218),
+	"РАСТЯЖКА": Rect2(1107,445,298,91),
+}
+
+var studio_atlas: Texture2D
+
+func _studio() -> void:
+	studio_atlas = load("res://assets/pink_step/studio.png")
+	draw_rect(Rect2(0,0,data.bounds.x,data.safe.position.y),Color("35202a"))
+	for room in data.rooms:
+		var r: Rect2 = room[0]
+		var corridor := Rect2(1106,309,296,87) if r.size.x>r.size.y else Rect2(1106,551,55,178)
+		draw_texture_rect_region(studio_atlas,r,STUDIO_CROPS.get(room[1],corridor))
+	for wall in data.walls:
+		_shadow(wall)
+	_exit()
+	for wall in data.walls:
+		if wall not in data.courts:
+			_wall(wall)
+	for court in data.courts:
+		_light_well(court)
+
 func _draw() -> void:
 	rng.seed = 7307+chapter*43
 	var lower: Vector2 = data.get("lower_bounds",data.bounds)
@@ -85,6 +117,9 @@ func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO,lower),data.palette.floor_a)
 	if data.has("upstairs"):
 		draw_rect(data.upstairs,data.palette.floor_b)
+	if chapter==1:
+		_studio()
+		return
 	for room in data.rooms:
 		_room(room)
 	_brand()
@@ -220,6 +255,14 @@ func _caps() -> void:
 
 func _top(canvas: CanvasItem,r: Rect2) -> void:
 	canvas.draw_rect(r,CAP)
+	if chapter==1:
+		var horizontal := r.size.x>r.size.y
+		var axis := Vector2.RIGHT if horizontal else Vector2.DOWN
+		var across := Vector2.DOWN if horizontal else Vector2.RIGHT
+		var span := r.size.dot(axis)
+		var thickness := r.size.dot(across)
+		for i in range(3,int(span)-3,22):
+			canvas.draw_rect(Rect2(r.position+axis*i+across*3,axis*minf(20,span-i-2)+across*(thickness-6)),Color("432336") if i%4==3 else Color("362032"))
 	canvas.draw_rect(r.grow(-0.75),TRIM,false,1.5)
 
 func _wall(r: Rect2) -> void:
