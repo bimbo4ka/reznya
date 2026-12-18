@@ -87,20 +87,22 @@ func apartment_walk() -> void:
 	var pixels = menu._room.get_viewport()
 	check(pixels.size==Vector2i(1280,720) and menu._layer.stretch_shrink==1,"native apartment resolution")
 	check(menu._room.BACKGROUND.get_width()>1280,"original backdrop")
-	check(menu._room._rin.scale.is_equal_approx(Vector2.ONE*1.38),"apartment Rin scale")
+	check(menu._room._rin.scale.is_equal_approx(Vector2.ONE*1.58),"apartment Rin scale")
 	check(menu._room._rin.texture_filter==CanvasItem.TEXTURE_FILTER_NEAREST,"Rin nearest filter")
+	check(not menu._apartment_blocked(Vector2(620,238)) and not menu._apartment_blocked(Vector2(620,476)),"clear space at both ends of sofa")
+	check(menu._apartment_blocked(Vector2(620,350)),"solid two-seat sofa")
 	check(menu._apartment_pos==Vector2(726,412),"free spawn beside sofa")
 	for id in menu.ZONES:
 		if menu._available(id):
 			check(menu._hit(menu._zone_rect(id).get_center())==id,"click "+id)
-	for p in [Vector2(726,247),Vector2(936,247)]:
+	for p in [Vector2(726,241),Vector2(936,241)]:
 		walk_to(p)
 	check(audio._muted_room and menu._interact_apartment()=="","quiet room without action")
 	await wait_frames()
 	await shot("sister")
 	await press(KEY_E)
 	await is_page("home")
-	walk_to(Vector2(726,247))
+	walk_to(Vector2(726,241))
 	check(not audio._muted_room,"restore apartment ambience")
 	walk_to(Vector2(726,506))
 	walk_to(Vector2(698,506))

@@ -1,7 +1,7 @@
 extends Node2D
 
 const Ink := preload("res://scripts/entities/character_ink.gd")
-const RIN_SCALE := 1.38
+const RIN_SCALE := 1.58
 const RunData := preload("res://scripts/pink_step/run.gd")
 const BACKGROUND := preload("res://assets/story/apartment_bg.png")
 const SCREEN := Rect2(0,0,1280,720)
@@ -16,23 +16,23 @@ const PARTITION_COLLISIONS := [
 	Rect2(803,346,279,29)
 ]
 const FURNITURE_COLLISIONS := [
-	Rect2(212,34,278,130), # kitchenette
-	Rect2(523,34,178,132), Rect2(590,162,52,47), Rect2(706,92,52,73),
-	Rect2(212,382,64,142), Rect2(444,296,65,144), Rect2(574,225,99,253),
-	Rect2(530,549,97,115), Rect2(647,538,117,132),
-	Rect2(847,72,103,63), Rect2(878,135,44,45), Rect2(985,61,97,255),
-	Rect2(827,276,51,50), Rect2(888,285,30,35),
-	Rect2(878,377,72,114), Rect2(991,420,53,107), Rect2(1045,484,30,38),
-	Rect2(880,585,194,79)
+	Rect2(234,34,172,115), Rect2(426,48,46,102),
+	Rect2(546,50,134,110), Rect2(594,147,36,35), Rect2(700,97,40,52),
+	Rect2(232,395,44,109), Rect2(443,301,59,121), Rect2(576,274,79,169),
+	Rect2(536,567,74,90), Rect2(655,541,88,118),
+	Rect2(863,88,74,60), Rect2(885,132,31,29), Rect2(995,78,64,201),
+	Rect2(837,264,36,49), Rect2(891,286,22,27),
+	Rect2(890,435,46,47), Rect2(994,428,39,73), Rect2(1036,477,17,24),
+	Rect2(896,594,141,59)
 ]
 const OBJECTS := {
-	"pills":Rect2(366,63,55,64), "journal":Rect2(531,68,108,76),
-	"phone":Rect2(644,65,56,53), "closet":Rect2(645,526,122,142),
-	"play":Rect2(391,581,94,93), "flush":Rect2(878,422,72,69)
+	"pills":Rect2(366,79,40,48), "journal":Rect2(581,95,60,41),
+	"phone":Rect2(642,76,39,39), "closet":Rect2(653,539,92,122),
+	"play":Rect2(397,587,76,86), "flush":Rect2(889,435,48,49)
 }
 const ZONES := {
-	"pills":Vector2(382,194), "journal":Vector2(542,198),
-	"phone":Vector2(688,198), "closet":Vector2(698,510),
+	"pills":Vector2(385,184), "journal":Vector2(560,195),
+	"phone":Vector2(678,195), "closet":Vector2(698,505),
 	"play":Vector2(439,594), "flush":Vector2(914,516)
 }
 var destination := 1
@@ -118,7 +118,7 @@ func _draw() -> void:
 	if GameState.prefs.lights:
 		_lighting()
 	if bottle_empty:
-		draw_rect(Rect2(404,106,12,18),Color("150F1AB8"))
+		draw_rect(Rect2(394,107,10,17),Color("150F1AB8"))
 	if injured:
 		draw_rect(Rect2(880,500,18,6),Color("481428"))
 		draw_rect(Rect2(886,498,8,10),Color("671B2D"))
@@ -137,7 +137,7 @@ func _draw() -> void:
 
 func _lighting() -> void:
 	var tv := 0.15+0.055*sin(_time*16)+0.04*sin(_time*39)
-	draw_rect(Rect2(266,406,8,56),Color("C2F6FF",tv*2))
+	draw_rect(Rect2(266,407,8,50),Color("C2F6FF",tv*2))
 	_glow(Vector2(291,437),95,Color("88D9FF"),tv)
 	_glow(Vector2(96,58),73,MINT,0.15+sin(_time*3)*0.04)
 	var lamp := Vector2(615,65)
