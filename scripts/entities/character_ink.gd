@@ -130,6 +130,74 @@ static func slash_angle(remaining: float,direction: int) -> float:
 	var t := smoothstep(0.0,1.0,1.0-remaining/0.14)
 	return deg_to_rad(lerpf(-80,85,t if direction>0 else 1.0-t))
 
+# Pixel layers authored facing down, stored facing +X like the weapon rig.
+const CROWN := [
+	".......00...0.......",
+	".....0011000100.....",
+	"...00122321122100...",
+	"..0123343211233210..",
+	".012445432112344210.",
+	".023654321212345320.",
+	"01254321223211234210",
+	"02342112334321123210",
+	"01321123443212112210",
+	"01211235532122111210",
+	"02112344321123211210",
+	"02112332111223212110",
+	"01112221111222212110",
+	"01011217711212111010",
+	"00.01117771121011000",
+	"0..011108711100100.0",
+	"...010..01010..0....",
+	"....0....0.0........"]
+const SLEEVE := [
+	"...0000.",
+	"..012210",
+	".0143210",
+	"01333210",
+	"02422110",
+	"01311210",
+	"01123210",
+	"01232110",
+	"00111100",
+	".087880.",
+	".097770.",
+	".087970.",
+	"..078870",
+	"..098770",
+	"...08800",
+	"....00.."]
+static var _crown: Texture2D
+static var _sleeve: Texture2D
+static var _other_sleeve: Texture2D
+
+static func _pixels(rows: Array) -> Texture2D:
+	var colors := [SEAM,Color("14111f"),Color("211d30"),Color("353048"),Color("504863"),Color("746887"),Color("99889b"),Color("efc4bb"),Color("b8787c"),Color("8e2639")]
+	var image := Image.create(rows.size(),rows[0].length(),false,Image.FORMAT_RGBA8)
+	for y in rows.size():
+		for x in rows[y].length():
+			var index: String = rows[y][x]
+			if index!=".":
+				image.set_pixel(y,image.get_height()-1-x,colors[int(index)])
+	return ImageTexture.create_from_image(image)
+
+static func _hair(c: CanvasItem, at: Vector2) -> void:
+	if not _crown:
+		_crown = _pixels(CROWN)
+	c.draw_texture_rect(_crown,Rect2(at-Vector2(14,15),Vector2(28,30)),false)
+
+static func _resting_rin(c: CanvasItem, coat: Color, edge: Color, stride: float) -> void:
+	if not _sleeve:
+		_sleeve = _pixels(SLEEVE)
+		var mirrored := _sleeve.get_image()
+		mirrored.flip_y()
+		_other_sleeve = ImageTexture.create_from_image(mirrored)
+	_coat(c,coat,edge,stride,true,false)
+	for side: int in [-1,1]:
+		var origin := Vector2(-9+stride*side*4,side*16-6)
+		c.draw_texture_rect(_sleeve if side>0 else _other_sleeve,Rect2(origin,Vector2(28,12)),false,coat.lightened(0.87))
+	_hair(c,Vector2(2,roundf(stride)))
+
 static func person(c: CanvasItem,kind: String,jacket: Color,edge: Color,gear: String,step: float,speed: float,recoil: float,swing: float,hit: float,wind: float,swing_dir:=1) -> void:
 	var hero := kind=="hero"
 	var leader := kind=="boss"
@@ -160,6 +228,9 @@ static func person(c: CanvasItem,kind: String,jacket: Color,edge: Color,gear: St
 		c.draw_rect(Rect2(leg+Vector2(1,-3),Vector2(6,6)),Color("605B63") if hero else Color("5E5367"))
 		if hero:
 			c.draw_line(leg+Vector2(4,-3),leg+Vector2(5,3),GAUZE,1.8)
+	if hero and gear=="fists":
+		_resting_rin(c,torso,edge,stride)
+		return
 	var lateral := 3*stride
 	var reach := 18.0-kick if gun else 12.0+5.0*float(swing>0)
 	var arc := clampf(swing*7.14,0.0,1.0)
@@ -238,7 +309,7 @@ static func person(c: CanvasItem,kind: String,jacket: Color,edge: Color,gear: St
 		c.draw_set_transform(Vector2.ZERO)
 	var head := Vector2(1-kick*0.53,0.5*stride)
 	if hero:
-		_bob(c,head)
+		_hair(c,head)
 		if wind>0:
 			c.draw_arc(Vector2.ZERO,24,-0.8,0.8,11,Color("FFF2A2"),3.5)
 		return

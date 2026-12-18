@@ -60,7 +60,7 @@ func _tint() -> Color:
 	var p := hero_position
 	if p.x>790 and p.y<356:
 		return Color(0.66,0.74,0.88)
-	var base := Color(0.84,0.80,0.86)
+	var base := Color(0.98,0.94,1.0)
 	if not GameState.prefs.lights:
 		return base
 	var amber := 1.0-smoothstep(125,245,p.distance_to(Vector2(615,70)))
@@ -83,16 +83,16 @@ func advance(delta: float, pos: Vector2, facing: Vector2, motion: Vector2, zone:
 	_time += delta
 	if not _dirty and tick==int(_time*24) and pos==hero_position and facing==hero_facing and motion==hero_motion and zone==interaction_zone:
 		return
-	var redraw_actor := _dirty or motion!=Vector2.ZERO or hero_motion!=motion
+	var redraw_actor := _dirty or tick/6!=int(_time*24)/6 or motion!=Vector2.ZERO or hero_motion!=motion
 	_dirty = false
+	_step += pos.distance_to(hero_position)*0.056
 	hero_position = pos
 	hero_facing = facing
 	hero_motion = motion
-	_step += delta*motion.length()*14
 	interaction_zone = zone
-	var stride := sin(_step) if motion.length_squared()>0.01 else 0.0
-	_rin.position = pos+facing.orthogonal()*stride*0.85
-	_rin.rotation = facing.angle()+deg_to_rad(3)*stride
+	var stride := sin(_step) if motion.length_squared()>0.01 else roundf(sin(_time*2.4))
+	_rin.position = pos.round()+Vector2(0,stride)
+	_rin.rotation = snappedf(facing.angle(),PI/4)
 	_rin.modulate = _tint()
 	if redraw_actor:
 		_rin.queue_redraw()

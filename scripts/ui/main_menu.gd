@@ -340,7 +340,7 @@ func _menu() -> void:
 
 
 func _flat() -> void:
-	slab(16,12,242,22,Color("100D20ED"))
+	slab(16,12,296,22,Color("100D20ED"))
 	text("КВАРТИРА РИН   //   ДО ГЛАВЫ %02d"%destination,24,28,14,MINT,-1,PIXEL)
 	if _apartment_message_time>0:
 		slab(522,3,544,28,Color("100D20E8")); text(_apartment_message,794,22,13,PINK,0,FACE,516)
