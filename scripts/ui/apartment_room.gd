@@ -2,7 +2,7 @@ extends Node2D
 
 const RIN := preload("res://assets/story/rin_topdown.png")
 # Shoulder span measured across the coat, excluding the sword.
-const RIN_SCALE := 46.0/1100.0
+const RIN_SCALE := 62.0/1100.0
 const RunData := preload("res://scripts/pink_step/run.gd")
 const BACKGROUND := preload("res://assets/story/apartment_bg.png")
 const SCREEN := Rect2(0,0,1280,720)
@@ -22,7 +22,7 @@ const FURNITURE_COLLISIONS := [
 	Rect2(212,382,64,142), Rect2(444,296,65,144), Rect2(574,225,99,253),
 	Rect2(530,549,97,115), Rect2(647,538,117,132),
 	Rect2(847,72,103,63), Rect2(878,135,44,45), Rect2(985,61,97,255),
-	Rect2(827,258,51,68), Rect2(888,285,30,35),
+	Rect2(827,276,51,50), Rect2(888,285,30,35),
 	Rect2(878,377,72,114), Rect2(991,420,53,107), Rect2(1045,484,30,38),
 	Rect2(880,585,194,79)
 ]
@@ -32,8 +32,8 @@ const OBJECTS := {
 	"play":Rect2(391,581,94,93), "flush":Rect2(878,422,72,69)
 }
 const ZONES := {
-	"pills":Vector2(382,186), "journal":Vector2(542,198),
-	"phone":Vector2(688,198), "closet":Vector2(698,520),
+	"pills":Vector2(382,194), "journal":Vector2(542,198),
+	"phone":Vector2(688,198), "closet":Vector2(698,510),
 	"play":Vector2(439,594), "flush":Vector2(914,516)
 }
 var destination := 1
@@ -140,7 +140,7 @@ func _draw() -> void:
 
 	var foot := _rin.position+Vector2(2,4)
 	for i in 6:
-		draw_circle(foot,14+i*2,Color(0.02,0.01,0.04,0.103))
+		draw_circle(foot,19+i*2.7,Color(0.02,0.01,0.04,0.103))
 
 func _lighting() -> void:
 	var tv := 0.15+0.055*sin(_time*16)+0.04*sin(_time*39)

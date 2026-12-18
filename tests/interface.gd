@@ -88,23 +88,23 @@ func apartment_walk() -> void:
 	check(pixels.size==Vector2i(1280,720) and menu._layer.stretch_shrink==1,"native apartment resolution")
 	var sprite: Image = menu._room.RIN.get_image()
 	check(menu._room.BACKGROUND.get_width()>1280 and sprite.get_pixel(0,0).a==0 and sprite.get_pixelv(sprite.get_size()/2).a>0.95,"original backdrop and transparent sprite")
-	check(is_equal_approx(menu._room._rin.scale.x*1100.0,46.0),"Rin shoulder span")
+	check(is_equal_approx(menu._room._rin.scale.x*1100.0,62.0),"Rin shoulder span")
 	check(menu._apartment_pos==Vector2(726,412),"free spawn beside sofa")
 	for id in menu.ZONES:
 		if menu._available(id):
 			check(menu._hit(menu._zone_rect(id).get_center())==id,"click "+id)
-	for p in [Vector2(726,240),Vector2(838,240)]:
+	for p in [Vector2(726,247),Vector2(936,247)]:
 		walk_to(p)
 	check(audio._muted_room and menu._interact_apartment()=="","quiet room without action")
 	await wait_frames()
 	await shot("sister")
 	await press(KEY_E)
 	await is_page("home")
-	walk_to(Vector2(726,240))
+	walk_to(Vector2(726,247))
 	check(not audio._muted_room,"restore apartment ambience")
-	walk_to(Vector2(726,514))
-	walk_to(Vector2(698,514))
-	walk_to(Vector2(698,520))
+	walk_to(Vector2(726,506))
+	walk_to(Vector2(698,506))
+	walk_to(Vector2(698,510))
 	check(menu._apartment_zone=="closet","wardrobe approach")
 	await press(KEY_E)
 	await is_page("closet")
@@ -121,7 +121,7 @@ func apartment_walk() -> void:
 	await click("journal")
 	await is_page("journal")
 	await press(KEY_ESCAPE)
-	for p in [Vector2(540,465),Vector2(394,465),Vector2(394,253),Vector2(540,253),Vector2(540,518),Vector2(570,518)]:
+	for p in [Vector2(540,475),Vector2(394,475),Vector2(394,253),Vector2(540,253),Vector2(540,518),Vector2(570,518)]:
 		walk_to(p)
 	check(menu._apartment_blocked(Vector2(572,600)) and menu._hit(Vector2(572,600))=="" and menu._apartment_zone=="","solid decorative cabinet")
 	walk_to(Vector2(439,518))
@@ -271,7 +271,7 @@ func delivery_choices() -> void:
 	await press(KEY_ESCAPE)
 	await press(KEY_ESCAPE)
 	menu = current_scene
-	for p in [Vector2(726,511),Vector2(383,511),Vector2(383,186)]:
+	for p in [Vector2(726,511),Vector2(383,511),Vector2(383,194)]:
 		walk_to(p)
 	check(menu._apartment_zone=="pills" and "последнюю дозу" in menu._home_prompt(),"last dose at the bedside")
 	await wait_frames()
@@ -328,7 +328,7 @@ func delivery_choices() -> void:
 	menu = current_scene
 	state.prefs.capture = "interact"
 	state.prefs.rebind(KEY_Z)
-	for p in [Vector2(726,511),Vector2(383,511),Vector2(383,186)]:
+	for p in [Vector2(726,511),Vector2(383,511),Vector2(383,194)]:
 		walk_to(p)
 	check("[Z]" in menu._home_prompt(),"bedside prompt follows the selected key")
 	await press(KEY_E)
