@@ -83,9 +83,18 @@ func enter(number: int, look: String, failures:=0, lost:=false, empty:=false) ->
 	hero_look = look
 	_dirty = true
 
+const NightStreet := preload("res://scripts/world/night_street.gd")
+const STREET_VIEW := Rect2(-BOUNDS.position,Vector2(1280,720))
+var _street: NightStreet
+var _street_tick := -1
+
 func _mount_background() -> void:
+	_street = NightStreet.new(BOUNDS.size,false)
+	_street.mount_city(self)
+	_street.city.position = BOUNDS.position
 	_background_viewport = SubViewport.new()
 	_background_viewport.disable_3d = true
+	_background_viewport.transparent_bg = true
 	_background_viewport.size = Vector2i(1280,720)
 	_background_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_background_viewport.gui_disable_input = true
@@ -98,6 +107,9 @@ func _mount_background() -> void:
 	_background_viewport.add_child(_background_node)
 	var backdrop := Sprite2D.new()
 	backdrop.centered = false
+	var ink := CanvasItemMaterial.new()
+	ink.blend_mode = CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA
+	backdrop.material = ink
 	backdrop.texture = _background_viewport.get_texture()
 	backdrop.z_index = -2
 	add_child(backdrop)
@@ -111,7 +123,13 @@ func advance(delta: float, pos: Vector2, facing: Vector2, motion: Vector2, zone:
 	room_time += delta
 	var phone := int(room_time*3.0)
 	var marker := -1 if zone.is_empty() else int(room_time*20.0)
-	var effects_changed := _dirty or zone!=interaction_zone or marker!=_marker_tick or phone!=_phone_tick
+	var tick := int(room_time*24)
+	var weather_changed := tick!=_street_tick
+	if weather_changed:
+		_street_tick = tick
+		_street.tick(room_time,STREET_VIEW)
+		_street.roofs.position = ((BOUNDS.get_center()-pos)*0.042).limit_length(13).round() if GameState.prefs.depth_walls else Vector2.ZERO
+	var effects_changed := weather_changed or _dirty or zone!=interaction_zone or marker!=_marker_tick or phone!=_phone_tick
 	if effects_changed:
 		_marker_tick = marker
 		_phone_tick = phone
@@ -135,8 +153,7 @@ func _draw() -> void:
 			_draw_rin()
 		return
 	_rng.seed = 7307
-	_draw_rooftops()
-	_draw_street()
+	_curb()
 	_draw_floors()
 	_draw_furniture()
 	_sister_room()
@@ -145,39 +162,6 @@ func _draw() -> void:
 	_sister_frame()
 	_night_light()
 	_draw_progression()
-
-func _draw_rooftops() -> void:
-	draw_rect(Rect2(-1200,-1200,3680,2600),Color("080610"))
-	for x in range(-980,2380,198):
-		for y in range(-820,1220,179):
-			var area := Rect2(x,y,_rng.randf_range(115,178),_rng.randf_range(123,157))
-			if BOUNDS.encloses(area): continue
-			draw_rect(area,Color("111022") if _rng.randf()<0.6 else Color("0E0A1A"))
-			draw_rect(area.grow(-5),Color("171328"),false,4)
-			for i in 7:
-				draw_rect(Rect2(area.position+Vector2(9+i*14,1),Vector2(10,5)),Color(MINT if i%2 else PINK,_rng.randf_range(0.025,0.12)))
-			if _rng.randf()>0.59:
-				var vent: Vector2 = area.get_center()
-				draw_rect(Rect2(vent-Vector2(38,38),Vector2(76,76)),Color("1B172A"))
-				draw_circle(vent,31,Color("080610"))
-				for k in 6:
-					var v := Vector2.from_angle(k*TAU/6)
-					draw_line(vent+v*6,vent+v*26+v.orthogonal()*6,Color("292441"),10)
-				draw_circle(vent,6,Color("484059"))
-			else:
-				for i in 6: draw_rect(Rect2(area.position+Vector2(21,25+i*12),Vector2(area.size.x-47,6)),Color("1A162C"))
-	for i in 18:
-		var from := Vector2(78*i-375,-240)
-		draw_line(from,Vector2(1940,i*58-132),Color("151024"),3)
-
-func _draw_street() -> void:
-	# Lit landing, wet pavement, neon puddles and the compact coupe below the apartment.
-	draw_rect(Rect2(0,564,1280,74),Color("292632"))
-	draw_rect(Rect2(0,564,1280,3),Color("857281",0.55))
-	draw_rect(Rect2(0,638,1280,82),Color("11121A"))
-	draw_line(Vector2(0,642),Vector2(1280,642),Color("0B0B12"),3)
-	for i in 9: draw_rect(Rect2(35+i*165,682,68,2),Color("C2A67C",0.22))
-	_curb()
 
 func _draw_floors() -> void:
 	draw_rect(Rect2(308,114,644,432),Color("302437"))
@@ -401,6 +385,11 @@ func _draw_progression() -> void:
 			draw_rect(Rect2(550+i*28,103,25,3),tint)
 
 func _draw_effects() -> void:
+	_effects.draw_set_transform(BOUNDS.position)
+	_street.rain(_effects,Rect2(Vector2.ZERO,BOUNDS.size).grow(18))
+	_effects.draw_set_transform(Vector2.ZERO)
+	# Keep passing headlights behind the title subdued.
+	_effects.draw_rect(Rect2(12,21,266,31),Color("0A0919CD"))
 	if restless and GameState.prefs.lights:
 		var intensity := 0.035 if _phone_tick%11 in [1,3,8] else 0.13
 		for i in 5:
@@ -620,13 +609,6 @@ func _phone() -> void:
 	draw_set_transform(Vector2.ZERO)
 
 func _curb() -> void:
-	for x in range(0,1280,52):
-		draw_rect(Rect2(x,586,50,48),Color("40354B"),false,2)
-	for x in [146,432,644,962,1124]:
-		var color := MINT if x>700 or x==432 else PINK
-		_pool(Vector2(x,620),104,Color(color,0.2))
-		for i in 26:
-			draw_rect(Rect2(x+_rng.randi_range(-40,40),_rng.randi_range(586,714),_rng.randi_range(4,38),2),Color(color,_rng.randf_range(0.06,0.34)))
 	for i in 5:
 		draw_rect(Rect2(594-i*4,568+i*10,100+i*8,10),Color("493447"))
 		draw_rect(Rect2(594-i*4,568+i*10,100+i*8,2),Color("B37775"))
@@ -634,7 +616,7 @@ func _curb() -> void:
 		_pool(Vector2(x,596),62,Color("FFA34B",0.58))
 		draw_circle(Vector2(x,596),5,Color("FFDB93"))
 	# Coupe, viewed from the roof.
-	draw_set_transform(Vector2(862,634),0)
+	draw_set_transform(Vector2(962,665),0,Vector2(0.64,0.64))
 	var body := PackedVector2Array([Vector2(-82,-22),Vector2(-70,-28),Vector2(54,-28),Vector2(80,-20),Vector2(84,0),Vector2(80,20),Vector2(54,28),Vector2(-70,28),Vector2(-82,22)])
 	draw_polyline(body,Color("100E20"),8)
 	draw_colored_polygon(body,Color("B51C56"))
