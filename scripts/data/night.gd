@@ -2,6 +2,14 @@ extends RefCounted
 
 # Plans for the second side are authored on a 36-pixel grid. Split a wall
 # around each opening so doors, glass, artwork and navigation share one plan.
+# Final watch positions after the upstairs roster has been assembled.
+# Each entry is [roster slot, x, y, facing in degrees].
+const WATCH_POSTS := [
+	[[3,1484,980,155],[6,132,940,35],[17,782,2960,-128],[20,444,2928,-155]],
+	[[16,566,3064,55],[21,1012,2984,65]],
+	[[7,268,912,130],[19,846,3188,145],[23,380,3092,115]]
+]
+
 const CELL := 36.0
 const BORDER := 12.0
 var data: Dictionary

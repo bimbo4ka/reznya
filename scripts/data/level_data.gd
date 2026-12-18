@@ -317,8 +317,9 @@ static func _defenses(s: Dictionary) -> void:
 	match s.index:
 		0:
 			cover = [Rect2(474,163,42,45),Rect2(538,336,44,44)]
-			posts = [[1,"manager","pistol",628,119,352,240],[2,"bouncer","mic_stand",572,205,352,390],
-				[7,"manager","pistol",701,289,352,240],[11,"hunter","mic_stand",918,198,852,268]]
+			posts = []
+			s.glass_walls.append(Rect2(564,168,158,12))
+			s.walls.append(Rect2(658,327,104,16))
 		1:
 			cover = [Rect2(462,322,40,44)]
 			posts = [[3,"hunter","mirror_shard",432,290,438,222],[8,"manager","pistol",605,527,470,602],
@@ -356,6 +357,23 @@ static func _defenses(s: Dictionary) -> void:
 		s.walls.append(block)
 	for p in posts:
 		s.enemies[p[0]] = _post(p[1],p[2],p[3],p[4],p[5],p[6])
+
+	# Resolve after the floor split so these slots refer to the playable roster.
+	if s.index==0:
+		return
+	var sentries: Array
+	if s.index==1:
+		sentries = [[1,280,463,-145],[2,240,144,0],[11,900,540,-134],
+			[14,1228,686,90],[15,1036,240,-61],[16,1204,136,172]]
+	elif s.index==2:
+		sentries = [[7,580,240,-158],[14,548,2368,-48],[17,1016,2472,-66]]
+	else:
+		sentries = Night.WATCH_POSTS[s.index-3]
+	for post in sentries:
+		var unit: Dictionary = s.enemies[post[0]]
+		unit.pos = Vector2(post[1],post[2])
+		unit.patrol = [unit.pos]
+		unit.facing = deg_to_rad(post[3])
 
 # Non-walkable light wells cut sightlines. Use one solid footprint so
 # pathfinding and projectiles never treat the roof as a room.
@@ -430,7 +448,7 @@ static func _stage_life(s: Dictionary) -> void:
 	match s.index:
 		0: # Backstage passage behind the dressing mirrors.
 			fittings = [["КОФЕ",1120,336,38,52],["КАШПО",51,312,40,39],["VIP-ДИВАН",36,364,42,104]]
-			duties = [[0,"papers",175,539,90],[14,"papers",1081,676,90]]
+			duties = [[0,"papers",175,539,90],[14,"papers",1148,729,-116]]
 		1: # Coat check queue and staff lane.
 			fittings = [["КАШПО",40,433,46,46],["КАШПО",1260,125,52,65],["VIP-ДИВАН",1290,489,34,152],["КОФЕ",147,221,38,56]]
 			duties = [[0,"drink",194,312,-129],[2,"phone",242,167,0],[4,"phone",836,380,55],[6,"drink",596,124,90],[8,"drink",551,460,-72],[9,"mix",615,744,-90],[12,"drink",1227,308,90],[14,"phone",1204,686,90]]
@@ -471,8 +489,8 @@ static func _crowd(index: int) -> Array:
 	if index>=2:
 		return []
 	return [
-		[[483,377,393,324],[532,147,397,87],[623,656,807,744]],
-		[[527,275,377,266],[565,503,383,546],[738,295,905,278],[769,550,901,769],[665,122,470,65]],
+		[[499,310,462,295],[532,76,397,87],[704,723,741,740]],
+		[[527,275,377,266],[555,484,390,511],[842,446,905,410],[769,550,854,769],[665,122,470,65]],
 	][index]
 
 static func _build_level_01() -> Dictionary:
@@ -490,7 +508,7 @@ static func _build_level_01() -> Dictionary:
 		"player_spawn": Vector2(160, 864),
 		"exit_rect": Rect2(76, 816, 86, 88),
 		"safe": Rect2(64,788,192,128), "last_group": 2, "boss_hp": 2,
-		"reserve_posts": [Vector2(636,170),Vector2(800,157),Vector2(667,615),Vector2(792,635),Vector2(1140,300),Vector2(890,150),Vector2(1050,345)],
+		"reserve_posts": [Vector2(1112,334),Vector2(265,378),Vector2(85,139),Vector2(245,105),Vector2(575,84),Vector2(800,157),Vector2(667,615),Vector2(792,635),Vector2(1140,300),Vector2(890,150),Vector2(1116,360)],
 		"rooms": [[Rect2(64,788,192,128),"ТАМБУР",0],
 			[Rect2(24,504,316,260),"РЕСЕПШН",1],[Rect2(364,24,476,456),"ПАРКЕТ",2],
 			[Rect2(864,24,312,236),"ГРИМЁРКА",3],[Rect2(980,576,196,188),"КАБИНЕТ",1],
@@ -528,20 +546,20 @@ static func _build_level_01() -> Dictionary:
 		"note_pos": [Vector2(1110, 678),Vector2(1050, 130)],
 		"enemies": [
 			_post("bouncer","mic_stand",175,539,160,745),
-			_post("bouncer","bottle",667,92,452,310),
-			_post("bouncer","mic_stand",805,133,501,380),
-			_post("bouncer","mic_stand",618,351,413,360),
-			_post("hunter","mirror_shard",678,158,678,620),
-			_post("bouncer","bottle",634,703,510,535),
-			_post("bouncer","pistol",771,716,758,541),
-			_post("bouncer","bottle",784,388,700,368),
-			_post("hunter","mirror_shard",655,443,477,147),
-			_post("bouncer","bottle",987,226,1090,290),
-			_post("bouncer","pistol",1101,185,964,191),
-			_post("hunter","mic_stand",920,212,986,269),
-			_post("bouncer","mic_stand",930,485,720,425),
-			_post("hunter","bottle",1014,615,979,640),
-			_post("manager","pistol",1081,676,1081,740)
+			_post("manager","pistol",664,90,560,270),
+			_post("bouncer","mic_stand",455,102,455,40),
+			_post("bouncer","mic_stand",438,398,352,390),
+			_post("hunter","mirror_shard",453,619,352,560),
+			_post("bouncer","bottle",623,710,576,669),
+			_post("bouncer","pistol",795,664,636,492),
+			_post("manager","pistol",755,255,352,240),
+			_post("hunter","mirror_shard",621,426,454,492),
+			_post("bouncer","bottle",1010,217,1065,272),
+			_post("bouncer","pistol",1134,91,852,268),
+			_post("hunter","mic_stand",902,80,1000,60),
+			_post("bouncer","mic_stand",910,466,852,509),
+			_post("hunter","bottle",1004,601,968,646),
+			_post("manager","pistol",1148,729,1066,564)
 		]
 	}
 

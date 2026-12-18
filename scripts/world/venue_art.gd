@@ -289,6 +289,8 @@ func _room(room: Array) -> void:
 		draw_rect(r.grow(-3.0-k*6.0),Color("0905120F"),false,7)
 	if pattern!=0 and room[1] not in ["ПАРКЕТ","ГАЛЕРЕЯ","ТАНЦПОЛ","БАНКЕТ","ВОКАЛ","КАБИНЕТ"]:
 		var at := r.get_center()+Vector2(65 if room[1]=="РАСТЯЖКА" else 0,r.size.y*0.31)
+		if room[1]=="РАЗДЕВАЛКА":
+			at = r.position+Vector2(134,111)
 		_name(room[1],at,14,Color(CREAM,0.32))
 
 func _service_lane(r: Rect2) -> void:

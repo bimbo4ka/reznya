@@ -75,6 +75,7 @@ func begin() -> void:
 	await last_round()
 	await blade_and_dash()
 	await crowd_and_posts()
+	await return_to_posts()
 	await squad_behavior()
 	await tactical_roles()
 	await hidden_passages()
@@ -681,6 +682,32 @@ func crowd_and_posts() -> void:
 	for e in world._enemies.slice(1,world._total_enemies-world._level_data.last_group):
 		e._die(Vector2.RIGHT)
 	check(world._final_open and not world._boss.sleeping and world._boss.visible and world._boss.collision_layer==4,"manager appears after wave")
+
+func return_to_posts() -> void:
+	for chapter in [0,1]:
+		await reset(chapter)
+		hero.set_physics_process(false)
+		hero.position = Vector2(-500,-500)
+		world.begin_combat()
+		for unit in world._enemies:
+			unit.set_physics_process(true)
+		if chapter==0:
+			world._enemies[0]._die(Vector2.RIGHT)
+		else:
+			world.emit_noise(Vector2(525,394),580)
+		var responders := []
+		for unit in world._enemies:
+			if unit.state==unit.State.INVESTIGATE:
+				for other in responders:
+					check(unit._slot.distance_to(other._slot)>=56,"separate search positions")
+				responders.append(unit)
+		check(responders.size()==(2 if chapter==0 else 3),"local investigation")
+		await frame(136)
+		for unit in responders:
+			check(unit.position.distance_to(unit.patrol_points[0])>18,"left post to search")
+		await frame(740)
+		for unit in responders:
+			check(unit.state==unit.State.PATROL and unit.position.distance_to(unit.patrol_points[0])<=18,"returned to post")
 
 func squad_behavior() -> void:
 	await reset()

@@ -35,6 +35,8 @@ var _yield_cooldown := 0.0
 var _sidestep := 0.0
 var _retreat_cooldown := 0.0
 var _side := 1.0
+var _slot := Vector2.INF
+var _slot_time := 0.0
 var _target_pos := Vector2.ZERO
 var _state_timer := 0.0
 var _reaction_timer := 0.0
@@ -119,6 +121,7 @@ func _physics_process(delta: float) -> void:
 	if sleeping or not _world or not GameState.run.entered or not is_instance_valid(_player) or _player.is_dead:
 		return
 	_move_pending = false
+	_slot_time = maxf(0,_slot_time-delta)
 	_yield_time = maxf(0,_yield_time-delta)
 	_retreat_cooldown = maxf(0,_retreat_cooldown-delta)
 	_yield_cooldown = maxf(0,_yield_cooldown-delta)
@@ -157,6 +160,8 @@ func _physics_process(delta: float) -> void:
 			panic()
 		if state!=State.ATTACK:
 			state = State.ATTACK
+			_slot = Vector2.INF
+			_slot_time = 0
 			_watch_time = 0
 			_sidestep = 0
 			if not _called:
@@ -206,18 +211,21 @@ func watch(pos: Vector2,duration: float) -> void:
 
 func _process_patrol(delta: float) -> void:
 	_look_t += delta
+	if patrol_points.size()==1 and position.distance_to(patrol_points[0])>18:
+		_watch_time = 0
+		_target_pos = patrol_points[0]
+		if _nav_agent.target_position!=_target_pos or _nav_agent.is_navigation_finished():
+			_nav_agent.target_position = _target_pos
+		_move_along_nav(_stats.patrol_speed,delta)
+		return
 	if _watch_time>0:
 		_watch_time -= delta
 		velocity = Vector2.ZERO
 		rotation = lerp_angle(rotation,_watch_angle,1-exp(-delta*6))
 		return
 	if patrol_points.size()<=1:
-		if position.distance_to(patrol_points[0])>20:
-			_target(patrol_points[0])
-			_move_along_nav(_stats.patrol_speed,delta)
-			return
 		velocity = Vector2.ZERO
-		var glance := sin(_look_t)*0.6
+		var glance := sin(_look_t)*0.45
 		if duty!="":
 			glance = sin(_look_t*1.3)*0.09 + maxf(0,sin(_look_t*0.84)-0.74)*3.3
 		rotation = lerp_angle(rotation,_base_angle+glance,1-exp(-delta*6))
@@ -251,14 +259,50 @@ func _avoids(path: PackedVector2Array,door: Vector2) -> bool:
 			return false
 	return path.size()>1
 
+# Reserve a destination, not just the space under the actor's feet.
+func _occupied(p: Vector2) -> bool:
+	for ally in _world._enemies:
+		if ally==self or ally.sleeping or ally.state in [State.DEAD,State.DOWNED]:
+			continue
+		if ally.position.distance_squared_to(p)<56*56:
+			return true
+		if ally.state in [State.INVESTIGATE,State.SEARCH,State.ATTACK] and ally._slot.distance_squared_to(p)<56*56:
+			return true
+	return false
+
+func _spread(center: Vector2, gun: bool) -> Vector2:
+	if not gun and not _occupied(center):
+		return center
+	var map := _nav_agent.get_navigation_map()
+	if NavigationServer2D.map_get_iteration_id(map)==0:
+		return center
+	var axis := center.direction_to(position)
+	if axis.is_zero_approx():
+		axis = Vector2.RIGHT
+	var side := 1 if get_index()%2 else -1
+	for angle in [0,55,-55,100,-100,145,-145,180]:
+		var ray := axis.rotated(deg_to_rad(angle*side))
+		for distance in ([240,212,275] if gun else [96,80,110]):
+			var p := center+ray*float(distance)
+			if _occupied(p) or NavigationServer2D.map_get_closest_point(map,p).distance_to(p)>3:
+				continue
+			if _world._ray(p,center,1|8|64).is_empty():
+				return p
+	return position if _occupied(center) else center
+
 func _plan_entry() -> void:
+	_slot = Vector2.INF
 	var door = _world.alert_door(_target_pos)
-	if door and _planned==door.get_frame_center() and _via.is_finite():
-		return
 	_guard = Vector2.INF
 	_via = Vector2.INF
 	_planned = Vector2.INF
 	if not door:
+		var gun := weapon_id in ["pistol","smg","shotgun"]
+		_slot = _spread(_target_pos,gun)
+		if gun and _slot!=_target_pos:
+			_guard = _slot
+			_planned = _target_pos
+		_nav_agent.target_position = _slot
 		return
 	_planned = door.get_frame_center()
 	var map := _nav_agent.get_navigation_map()
@@ -271,14 +315,18 @@ func _plan_entry() -> void:
 			axis = Vector2.RIGHT
 		for angle in [0.0,0.32,-0.32,0.64,-0.64,1.0,-1.0]:
 			var ray := axis.rotated(angle)
-			for distance in [232,205,265]:
+			for distance in [232,212,265]:
 				var p := _planned+ray*float(distance)
 				if NavigationServer2D.map_get_closest_point(map,p).distance_to(p)>5:
 					continue
-				if _clear_contact(p) and _world._ray(p,_planned+ray*24,1|8|64).is_empty():
+				if not _occupied(p) and _clear_contact(p) and _world._ray(p,_planned+ray*24,1|8|64).is_empty():
 					_guard = p
+					_slot = p
+					_nav_agent.target_position = p
 					return
 		return
+	_slot = _spread(_target_pos,false)
+	_nav_agent.target_position = _slot
 	if enemy_type!="hunter":
 		return
 	for ally in _world._enemies:
@@ -325,8 +373,9 @@ func _process_search(delta: float) -> void:
 			_move_along_nav(_stats.speed,delta)
 			return
 		_via = Vector2.INF
-		_target(_target_pos)
-	if _scan_time==0 and _state_timer>0 and global_position.distance_to(_target_pos)>24.0 and not _nav_agent.is_navigation_finished():
+		_target(_slot if _slot.is_finite() else _target_pos)
+	var destination := _slot if _slot.is_finite() else _target_pos
+	if _scan_time==0 and _state_timer>0 and global_position.distance_to(destination)>16.0 and not _nav_agent.is_navigation_finished():
 		_move_along_nav(_stats.speed*(0.94 if state==State.SEARCH else 0.74),delta)
 		return
 	velocity = Vector2.ZERO
@@ -336,6 +385,8 @@ func _process_search(delta: float) -> void:
 	rotation = _scan_angle+sin(_scan_time*TAU/3.0)*0.95
 	if _scan_time>=3.0:
 		_guard = Vector2.INF
+		_slot = Vector2.INF
+		_watch_time = 0
 		state = State.PATROL
 
 func _target(p: Vector2) -> void:
@@ -417,10 +468,17 @@ func _process_attack(delta: float) -> void:
 		preferred = 380
 	if (dist>preferred or blocked) and not (panicked and _state_timer>0):
 		var goal := _player.global_position
-		if not gun and dist>90 and dist<320:
+		if gun or dist>90:
+			if _slot_time<=0 or not _slot.is_finite():
+				_slot = _spread(goal,gun)
+				_slot_time = 0.24
+			goal = _slot
+		else:
+			_slot = Vector2.INF
+		if not gun and goal==_player.global_position and dist>90 and dist<320:
 			var wide := enemy_type=="hunter" and (blocked or _ally_ahead(axis,dist))
 			var flank := axis.orthogonal()*(1 if get_index()%2 else -1)*(78 if wide else 34)
-			if _clear_contact(goal+flank):
+			if not _occupied(goal+flank) and _clear_contact(goal+flank):
 				goal += flank
 		_target(goal)
 		var speed := float(_stats.speed)*(0.76 if gun else 1.0)

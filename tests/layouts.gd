@@ -72,10 +72,20 @@ func verify(s: Dictionary) -> void:
 	for post in s.get("reserve_posts",[]):
 		points.append([post,16,"reserve post"])
 	for guest in s.civilians:
+		for door in s.doors:
+			var end: Vector2 = door.pos+(Vector2.DOWN if door.vertical else Vector2.RIGHT)*door.length
+			for point in [guest.pos,guest.refuge]:
+				if Geometry2D.get_closest_point_to_segment(point,door.pos,end).distance_to(point)<90:
+					print("FAIL ",s.code," civilian near door ",point)
+					issues += 1
 		points.append([guest.pos,16,"guest"])
 		points.append([guest.refuge,19,"refuge"])
 	var who := 0
 	for e in s.enemies:
+		for other in s.enemies.slice(0,who):
+			if e.pos.distance_to(other.pos)<160:
+				print("FAIL ",s.code," posts ",e.pos,other.pos)
+				issues += 1
 		if s.safe.has_point(e.pos):
 			print("FAIL ",s.code," enemy inside safe zone")
 			issues += 1

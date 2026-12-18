@@ -585,13 +585,9 @@ func dispatch_noise(pos: Vector2,radius: float) -> void:
 	var watching := 0
 	for e in candidates:
 		if sent<3:
-			# Test hearing against the sound itself, then offset only the destination.
+			# Test hearing against the sound itself, the guard reserves a separate search position.
 			e.hear_noise(pos,radius)
 			if e.state==e.State.INVESTIGATE and e._target_pos==pos:
-				var offset := Vector2.from_angle(sent*TAU/3)*31
-				if _ray(pos,pos+offset,1|8|32|64).is_empty():
-					e._target_pos = pos+offset
-					e._target(e._target_pos)
 				sent += 1
 		elif e.state==e.State.PATROL and e.can_watch_noise(pos,radius):
 			e.watch(pos,2.8)
@@ -620,12 +616,10 @@ func _studio_response(source: Vector2) -> void:
 	for i in wave.size():
 		var unit = wave[i]
 		if i<2:
-			unit.investigate(source+Vector2(0,-29 if i==0 else 29))
+			unit.investigate(source)
 			unit._ai_boot_delay = 0.32 if i==0 else 0.76
 		else:
-			var room: Rect2 = _level_data.rooms[3][0]
-			var door = _doors[3] if room.has_point(unit.position) else _doors[0 if unit.position.y<400 else 1]
-			unit.watch(door.get_frame_center(),4.0)
+			unit.watch(unit.position+Vector2.from_angle(unit._base_angle)*100,4.0)
 
 func spawn_blood(pos: Vector2,dir: Vector2,amount:=18,pool_r:=16.0) -> void:
 	_decal_layer.add_blood_splatter(pos,dir,amount,pool_r)
@@ -862,7 +856,7 @@ func _reserve(guard: CharacterBody2D) -> void:
 	# Rin can slip past reception and trigger the alarm from the studio.
 	if run.chapter==1 and not _final_open and guard.position.distance_to(_player.position)<240:
 		for post: Vector2 in _level_data.reserve_posts:
-			if post.distance_to(_player.position)>=240 and not _enemies.any(func(e): return e.position.distance_to(post)<36):
+			if post.distance_to(_player.position)>=240 and not _enemies.any(func(e): return e!=guard and e.position.distance_to(post)<120):
 				guard.position = post
 				guard.patrol_points[0] = post
 				break
@@ -946,7 +940,7 @@ func _on_enemy_died(enemy: Node2D) -> void:
 	_hud.set_enemies_remaining(_alive_enemies,_total_enemies)
 	if run.chapter==1 and enemy==_enemies[0]:
 		AudioSynth.play_sfx("alert")
-		_hud.show_curator_toast("Тревога! Охрана бежит из зала и гримёрки.",2.6)
+		_hud.show_curator_toast("Тревога! Двое идут проверить ресепшен.",2.6)
 		warn_crowd(enemy.position,2400.0)
 		_studio_response(enemy.position)
 	var found_code := enemy==_boss and _stash!=null and not _stash.unlocked
