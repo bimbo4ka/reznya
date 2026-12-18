@@ -15,26 +15,30 @@ const PARTITION_COLLISIONS := [
 	Rect2(777,34,26,184), Rect2(777,304,26,126), Rect2(777,512,26,152),
 	Rect2(803,346,279,29)
 ]
-# Stretch only the wardrobe patch, leaving the safe and aisle untouched.
+# Source rectangles are in backdrop texels; destinations use room coordinates.
+const KITCHEN_SOURCE := Rect2(300,54,326,154)
+const KITCHEN := Rect2(220,40,274,130)
+const BATH_SOURCE := Rect2(1168,773,191,85)
+const BATH := Rect2(864,580,176,78)
 const CLOSET_SOURCE := Rect2(849,699,130,171)
 const CLOSET := Rect2(622,536,144,132)
 const FURNITURE_COLLISIONS := [
-	Rect2(234,34,172,115), Rect2(426,48,46,102),
+	Rect2(224,40,190,120), Rect2(436,47,51,114),
 	Rect2(546,50,134,110), Rect2(594,147,36,35), Rect2(700,97,40,52),
 	Rect2(232,395,44,109), Rect2(443,301,59,121), Rect2(574,242,81,237),
 	Rect2(536,567,74,90), CLOSET,
 	Rect2(863,88,74,60), Rect2(885,132,31,29), Rect2(995,78,64,179),
 	Rect2(837,264,36,49), Rect2(891,286,22,27),
 	Rect2(890,435,46,47), Rect2(994,428,39,73), Rect2(1036,477,17,24),
-	Rect2(896,594,141,59)
+	Rect2(865,581,174,73)
 ]
 const OBJECTS := {
-	"pills":Rect2(366,79,40,48), "journal":Rect2(581,95,60,41),
+	"pills":Rect2(370,82,44,54), "journal":Rect2(581,95,60,41),
 	"phone":Rect2(642,76,39,39), "closet":CLOSET,
 	"play":Rect2(397,587,76,86), "flush":Rect2(889,435,48,49)
 }
 const ZONES := {
-	"pills":Vector2(385,184), "journal":Vector2(560,195),
+	"pills":Vector2(392,194), "journal":Vector2(560,195),
 	"phone":Vector2(678,195), "closet":Vector2(698,505),
 	"play":Vector2(439,594), "flush":Vector2(914,516)
 }
@@ -114,6 +118,8 @@ func _glow(p: Vector2,r: float,c: Color,strength: float) -> void:
 
 func _draw() -> void:
 	draw_texture_rect(BACKGROUND,SCREEN,false)
+	draw_texture_rect_region(BACKGROUND,KITCHEN,KITCHEN_SOURCE)
+	draw_texture_rect_region(BACKGROUND,BATH,BATH_SOURCE)
 	draw_texture_rect_region(BACKGROUND,CLOSET,CLOSET_SOURCE)
 	for i in 61:
 		var p := Vector2(6+fposmod(i*149-_time*86,181),fposmod(i*317+_time*430,741)-21).snapped(GRID)
@@ -122,7 +128,7 @@ func _draw() -> void:
 	if GameState.prefs.lights:
 		_lighting()
 	if bottle_empty:
-		draw_rect(Rect2(394,107,10,17),Color("150F1AB8"))
+		draw_rect(Rect2(398,113,12,18),Color("150F1AB8"))
 	if injured:
 		draw_rect(Rect2(880,500,18,6),Color("481428"))
 		draw_rect(Rect2(886,498,8,10),Color("671B2D"))

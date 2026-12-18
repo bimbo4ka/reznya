@@ -92,6 +92,8 @@ func apartment_walk() -> void:
 	check(not menu._apartment_blocked(Vector2(620,212)) and not menu._apartment_blocked(Vector2(620,511)),"clear space at both ends of sofa")
 	check(menu._apartment_blocked(Vector2(620,250)) and menu._apartment_blocked(Vector2(620,470)),"solid three-seat sofa")
 	check(menu._apartment_blocked(Vector2(1020,246)) and not menu._apartment_blocked(Vector2(1020,288)),"clear space at foot of bed")
+	check(menu._apartment_blocked(Vector2(458,175)) and not menu._apartment_blocked(Vector2(516,120)),"fridge edge and desk aisle")
+	check(menu._apartment_blocked(Vector2(868,620)) and not menu._apartment_blocked(Vector2(914,540)),"bathtub edge and sink aisle")
 	check(menu._apartment_pos==Vector2(726,412),"free spawn beside sofa")
 	for id in menu.ZONES:
 		if menu._available(id):
