@@ -574,7 +574,10 @@ func blade_and_dash() -> void:
 	hero.ammo = 3
 	hero._attack_cooldown = 0.4
 	await right_click()
-	check(hero.weapon_id=="pistol" and hero.ammo==3 and hero._blade_cd>0 and hero._swing_range==58,"RMB swings while gun recovers")
+	check(hero.weapon_id=="pistol" and hero.ammo==3 and hero._swing_visual>0 and hero._swing_range==58,"RMB swings while gun recovers")
+	hero._swing_visual = 0.02
+	await right_click()
+	check(hero._swing_visual>0.02 and hero.ammo==3,"second click restarts slash immediately")
 	hero.position = Lane
 	world._obstacle(Rect2(Lane+Vector2(45,-25),Vector2(95,50)),64)
 	var pane = add_glass(Lane+Vector2(32,0))

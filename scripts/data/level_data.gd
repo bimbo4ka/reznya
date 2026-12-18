@@ -31,7 +31,7 @@ const WEAPONS := {
 	"katana": {
 		"id": "katana", "name": "Катана", "type": "melee",
 		"damage": 2, "knockdown": false, "range": 58.0,
-		"arc_deg": 100.0, "cooldown": 0.26, "noise": 75.0,
+		"arc_deg": 100.0, "cooldown": 0.0, "noise": 75.0,
 		"ammo": -1, "color": Color("FF5492")
 	},
 	"mirror_shard": {

@@ -32,7 +32,6 @@ var _strikes := 0
 var _guard_time := 0.0
 var _col: CollisionShape2D
 var _pending_clue: Node2D
-var _blade_cd := 0.0
 const DASH_SPEED := 760.0
 const DASH_EXTENSION := 0.32
 const BODY_MASK := 1|4|8|32|64
@@ -175,7 +174,6 @@ func _dash_step(delta: float) -> void:
 	queue_redraw()
 
 func _physics_process(delta: float) -> void:
-	_blade_cd = maxf(0,_blade_cd-delta)
 	_dash_cd = maxf(0,_dash_cd-delta)
 	_guard_time = maxf(0,_guard_time-delta)
 	if _zoom_pulse>0:
@@ -267,7 +265,7 @@ func _physics_process(delta: float) -> void:
 			elif weapon_id=="bottle":
 				_pressed = true
 				_throw_current_weapon()
-			elif data.type!="gun" and _blade_cd<=0:
+			elif data.type!="gun":
 				_pressed = true
 				_slash()
 	_update_laser()
@@ -308,10 +306,7 @@ func add_shake(amount: float) -> void:
 	_shake_strength = maxf(_shake_strength,amount)
 
 func _slash() -> void:
-	if _blade_cd>0:
-		return
 	var blade: Dictionary = LevelData.WEAPONS.katana
-	_blade_cd = blade.cooldown
 	_swing_range = blade.range
 	_swing_visual = 0.14
 	AudioSynth.play_sfx("katana")

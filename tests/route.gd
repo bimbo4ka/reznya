@@ -565,7 +565,7 @@ func drive() -> void:
 				step = Vector2.ZERO
 		elif gear.type=="gun" and dist>70:
 			action = "attack"
-		elif hero._blade_cd<=0 and dist<70:
+		elif dist<70:
 			action = "throw_weapon"
 		if not gun and dist>40 and direct(here,pos) and level_goal!=gun_item_position(gun_item):
 			step = facing
