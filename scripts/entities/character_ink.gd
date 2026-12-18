@@ -42,12 +42,12 @@ static func _wrap(c: CanvasItem,a: Vector2,b: Vector2) -> void:
 	c.draw_line(a,b,SEAM,10)
 	c.draw_circle(b,5,SEAM)
 	c.draw_line(a,b,Color("AAA2A1"),7)
-	c.draw_line(a+across,b+across,Color("DABBA8"),5)
-	c.draw_circle(b,3.9,Color("DABBA8"))
+	c.draw_line(a+across,b+across,Color("BFA69B"),5)
+	c.draw_circle(b,3.9,Color("BFA69B"))
 	var mid := a.lerp(b,0.42)
 	c.draw_line(mid+across*3,mid-across*3+along*2,Color("6F676B"),1.4)
-	c.draw_line(mid+along*2+across*3,b-across,RED,2.4)
-	c.draw_circle(a+across,1.9,RED)
+	c.draw_line(mid+along*2+across*3,b-across,Color("883545"),2)
+	c.draw_circle(a+across,1.9,Color("883545"))
 
 static func _coat(c: CanvasItem,tint: Color,edge: Color,stride: float,sheathed: bool,drawn: bool) -> void:
 	var hem := Vector2(-19+absf(stride)*2,stride*3)
@@ -87,14 +87,20 @@ static func segment(c: CanvasItem,a: Vector2,b: Vector2,col: Color,w: float) -> 
 	c.draw_circle(b,w*0.48,col)
 
 static func katana(c: CanvasItem) -> void:
-	var blade := PackedVector2Array([Vector2(8,0),Vector2(34,-1),Vector2(49,-4),Vector2(58,-8)])
-	c.draw_polyline(blade,OUT,8)
-	c.draw_polyline(blade,MINT,5)
-	c.draw_polyline(PackedVector2Array([Vector2(9,1),Vector2(36,0),Vector2(51,-3),Vector2(59,-9)]),WHITE,2)
-	segment(c,Vector2(-12,0),Vector2(7,0),Color("42233E"),5)
-	for x in [-11,-6,-1,4]:
-		c.draw_line(Vector2(x,-2),Vector2(x+2,2),BERRY,2)
-	segment(c,Vector2(8,-6),Vector2(8,6),Color("FFC25E"),3)
+	# Foreshortened guard stance, full extension during the cut.
+	var tip := Vector2(56,-6)
+	var edge := PackedVector2Array([Vector2(7,0),Vector2(35,0),Vector2(49,-2),tip])
+	c.draw_polyline(edge,Color("14101E"),6)
+	c.draw_polyline(edge,Color("77929F"),4)
+	c.draw_polyline(PackedVector2Array([Vector2(8,1),Vector2(35,1),Vector2(49,-1),tip]),Color("D4E5DF"),2)
+	c.draw_line(Vector2(-11,0),Vector2(7,0),OUT,7)
+	for x in [-10,-6,3]:
+		c.draw_line(Vector2(x,-2),Vector2(x+2,2),Color("853F49"),2)
+	c.draw_line(Vector2(7,-5),Vector2(7,5),OUT,5)
+	c.draw_line(Vector2(7,-5),Vector2(7,5),Color("B68859"),2)
+	# Fingers overlap the binding, not the guard.
+	c.draw_rect(Rect2(-4,-3,7,6),Color("93736D"))
+	c.draw_rect(Rect2(-3,-3,5,3),Color("D2B7A0"))
 
 static func dog(c: CanvasItem,step: float,speed: float,fallen: bool) -> void:
 	var coat := Color("231925")
@@ -177,6 +183,9 @@ static func person(c: CanvasItem,kind: String,jacket: Color,edge: Color,gear: St
 	var turn := 0.0 if gun else (0.85 if wind>0 else -1.03+1.96*arc if arc>0.0 else 0.21)
 	var grip := Vector2(reach,5 if gun else 10).rotated(turn)
 	var cutting := hero and gear=="katana" and swing>0
+	if hero and gear=="katana" and not cutting:
+		turn = -0.46+stride*0.06
+		grip = Vector2(15-stride,12+stride)
 	if cutting:
 		turn = slash_angle(swing,swing_dir)
 		grip = Vector2(17,0).rotated(turn)
@@ -187,7 +196,7 @@ static func person(c: CanvasItem,kind: String,jacket: Color,edge: Color,gear: St
 			return
 		if not gun:
 			left += Vector2(3,-1)
-			if not cutting:
+			if gear!="katana":
 				grip += Vector2(4,1)
 	for side in [-1,1]:
 		var shoulder := Vector2(-1,lateral+(18 if kind=="heavy" else 13)*side)
@@ -223,6 +232,8 @@ static func person(c: CanvasItem,kind: String,jacket: Color,edge: Color,gear: St
 		c.draw_set_transform(grip,turn)
 		match gear:
 			"katana":
+				if hero and not cutting:
+					c.draw_set_transform(grip,turn,Vector2(0.78,1))
 				katana(c)
 			"mirror_shard":
 				c.draw_colored_polygon(PackedVector2Array([Vector2(-2,-4),Vector2(23,-10),Vector2(7,3)]),OUT)

@@ -682,4 +682,9 @@ func _draw() -> void:
 				draw_colored_polygon(points,Color(tint,tint.a*fade))
 		else:
 			draw_arc(Vector2.ZERO,_swing_range,-1.0+arc,0.08+arc,14,Color(AIM_FREE,1-arc),5.0)
-	Ink.person(self,"hero",Color(outfit[1]),Color(outfit[2]),"fists" if _finish_time>0 else ("katana" if _swing_visual>0 else weapon_id),_step,velocity.length()/MOVE_SPEED,_recoil,_swing_visual,_hit_flash,0,_swing_dir)
+	var held := weapon_id
+	if _finish_time>0:
+		held = "fists"
+	elif _swing_visual>0 or held=="fists":
+		held = "katana"
+	Ink.person(self,"hero",Color(outfit[1]),Color(outfit[2]),held,_step,velocity.length()/MOVE_SPEED,_recoil,_swing_visual,_hit_flash,0,_swing_dir)
