@@ -84,7 +84,9 @@ func walk_to(p: Vector2) -> void:
 
 func apartment_walk() -> void:
 	var menu = current_scene
-	check(menu._room.get_viewport().size==Vector2i(1280,720),"native apartment viewport")
+	var pixels = menu._room.get_viewport()
+	check(pixels.size==Vector2i(640,360) and pixels.size_2d_override==Vector2i(1280,720) and pixels.size_2d_override_stretch,"apartment pixel grid")
+	check(menu._room.BACKGROUND.get_size()==Vector2(640,360) and menu._room._rin.scale==Vector2(1.45,1.45),"background and Rin scale")
 	check(menu._apartment_pos==Vector2(726,412),"free spawn beside sofa")
 	for id in menu.ZONES:
 		if menu._available(id):

@@ -111,7 +111,7 @@ func _open(id: String) -> void:
 	if page=="home":
 		if _blockers.is_empty():
 			for rect in ApartmentRoom.EXTERIOR_COLLISIONS + ApartmentRoom.PARTITION_COLLISIONS + ApartmentRoom.FURNITURE_COLLISIONS:
-				_blockers.append(rect.grow(13))
+				_blockers.append(rect.grow(16))
 		_sync_bedside()
 		AudioSynth.play_music("apartment")
 	else:
@@ -366,6 +366,8 @@ func _home_prompt() -> String:
 		return "["+GameState.prefs.label("interact")+"] "+_zone_label(_apartment_zone)+_zone_detail(_apartment_zone)
 	if run.lost_wager:
 		return "Ставка сгорела. [04] не любит промахов. Придётся отыграться."
+	if run.fail_streak==2:
+		return "Лампа опять мигает. Надо сменить повязку."
 	if run.fail_streak>=3:
 		return "Опять не выдержала. Руки дрожат, но отступать некуда."
 	var basics := "WASD / СТИК — ХОДИТЬ     ·     1–4 — БЫСТРЫЙ ВЫБОР"

@@ -171,8 +171,10 @@ func _traffic() -> void:
 			traffic.draw_set_transform(Vector2.ZERO)
 
 func rain(live: Node2D,shelter: Rect2,porch:=Rect2()) -> void:
-	var slope := Vector2(-0.25,1)
+	var step := Vector2(-2,8)
 	for i in 145:
 		var p := view.position+Vector2(fposmod(i*251-light_time*105-view.position.x,1320),fposmod(i*173+light_time*420-view.position.y,808))
 		if not shelter.has_point(p) and not porch.has_point(p):
-			live.draw_line(p,p+slope*(7+i%12),Color("AACFE537"),1.4)
+			var start := p.snapped(Vector2(2,2))
+			for j in 1+i%3:
+				live.draw_rect(Rect2(start+step*j,Vector2(2,8)),Color("AACFE537"))

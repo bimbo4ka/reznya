@@ -17,8 +17,8 @@ const PARTITION_COLLISIONS := [
 const FURNITURE_COLLISIONS := [
 	Rect2(212,34,278,130), # kitchenette
 	Rect2(523,34,178,132), Rect2(590,162,52,47), Rect2(706,92,52,73),
-	Rect2(212,382,64,142), Rect2(440,296,73,144), Rect2(570,225,107,257),
-	Rect2(530,549,97,115), Rect2(647,535,117,135),
+	Rect2(212,382,64,142), Rect2(444,296,65,144), Rect2(574,225,99,253),
+	Rect2(530,549,97,115), Rect2(647,538,117,132),
 	Rect2(847,72,103,63), Rect2(878,135,44,45), Rect2(985,61,97,255),
 	Rect2(827,258,51,68), Rect2(888,285,30,35),
 	Rect2(878,377,72,114), Rect2(991,420,53,107), Rect2(1045,484,30,38),
@@ -46,6 +46,27 @@ var bottle_empty := false
 var _step := 0.0
 var _time := 0.0
 var _dirty := true
+var _rin := Node2D.new()
+const GRID := Vector2(2,2)
+
+func _ready() -> void:
+	add_child(_rin)
+	_rin.scale = Vector2(1.45,1.45)
+	_rin.draw.connect(_draw_rin)
+
+func _tint() -> Color:
+	var p := hero_position
+	if p.x>790 and p.y<356:
+		return Color(0.64,0.72,0.88)
+	var base := Color(0.80,0.76,0.84)
+	if not GameState.prefs.lights:
+		return base
+	var amber := 1.0-smoothstep(125,245,p.distance_to(Vector2(615,70)))
+	var tint := base.lerp(Color(1.0,0.88,0.72),amber)
+	var lateral := p.y-0.44*(p.x-220)
+	var neon := Color("78EBEB").lerp(Color("FF85BC"),smoothstep(257,313,lateral))
+	var beam := smoothstep(160,220,lateral)*(1.0-smoothstep(365,430,lateral))
+	return tint.lerp(neon,beam*0.52*(1.0-smoothstep(270,500,p.x)))
 
 func enter(number: int, look: String, failures:=0, lost:=false, empty:=false) -> void:
 	destination = number
@@ -60,47 +81,60 @@ func advance(delta: float, pos: Vector2, facing: Vector2, motion: Vector2, zone:
 	_time += delta
 	if not _dirty and tick==int(_time*24) and pos==hero_position and facing==hero_facing and motion==hero_motion and zone==interaction_zone:
 		return
+	var redraw_actor := _dirty or motion!=Vector2.ZERO or hero_motion!=motion
 	_dirty = false
 	hero_position = pos
 	hero_facing = facing
 	hero_motion = motion
 	_step += delta*motion.length()*14
 	interaction_zone = zone
+	_rin.position = pos.snapped(GRID)
+	_rin.rotation = facing.angle()
+	_rin.modulate = _tint()
+	if redraw_actor:
+		_rin.queue_redraw()
 	queue_redraw()
 	(get_viewport() as SubViewport).render_target_update_mode = SubViewport.UPDATE_ONCE
 
+# Hard stepped bands, measured in whole viewport pixels.
 func _glow(p: Vector2,r: float,c: Color,strength: float) -> void:
-	for i in range(1,13):
-		draw_circle(p,r*i/12.0,Color(c,strength*(13-i)/78.0))
+	var center := p.snapped(GRID)
+	for scale_factor in [1.0,0.66,0.35]:
+		var radius := snappedf(r*scale_factor,4)
+		var band := Color(c,strength*0.32)
+		for y in range(-int(radius),int(radius),4):
+			var half := snappedf(radius-0.48*absf(y+2),2)
+			draw_rect(Rect2(center+Vector2(-half,y),Vector2(half*2,4)),band)
 
 func _draw() -> void:
 	draw_texture_rect(BACKGROUND,SCREEN,false)
 	for i in 61:
-		var p := Vector2(6+fposmod(i*149-_time*86,181),fposmod(i*317+_time*430,741)-21)
-		draw_line(p,p+Vector2(-0.2,1)*(9+i%12),Color("B6DFFF47"),1)
+		var p := Vector2(6+fposmod(i*149-_time*86,181),fposmod(i*317+_time*430,741)-21).snapped(GRID)
+		for j in 2+i%3:
+			draw_rect(Rect2(p+Vector2(-2,6)*j,Vector2(2,6)),Color("B6DFFF47"))
 	if GameState.prefs.lights:
 		_lighting()
 	if bottle_empty:
-		draw_rect(Rect2(404,105,11,19),Color("150F1AB8"))
+		draw_rect(Rect2(404,106,12,18),Color("150F1AB8"))
 	if injured:
-		draw_polyline(PackedVector2Array([Vector2(875,495),Vector2(890,501),Vector2(885,506),Vector2(901,510)]),Color("C6B9AA"),6)
-		draw_circle(Vector2(889,501),4,Color("81253A"))
-		draw_circle(Vector2(879,509),2,Color("8F2334"))
-	if restless:
-		for p in [Vector2(535,215),Vector2(566,234),Vector2(651,218)]:
-			draw_circle(p+Vector2(2,3),7,Color("11091B99"))
-			draw_circle(p,6,Color("BBAE9C"))
-			draw_line(p-Vector2(3,3),p+Vector2(2,1),Color("77636B"),2)
+		draw_rect(Rect2(880,500,18,6),Color("481428"))
+		draw_rect(Rect2(886,498,8,10),Color("671B2D"))
+		draw_rect(Rect2(892,504,10,4),Color("772437"))
+		draw_rect(Rect2(876,496,4,4),Color("581424"))
+		draw_rect(Rect2(904,510,2,2),Color("481428"))
 	if OBJECTS.has(interaction_zone):
 		var r: Rect2 = OBJECTS[interaction_zone]
-		var pulse := sin(_time*4)
-		draw_rect(r.grow(3+pulse),Color(MINT,0.64+pulse*0.2),false,1.5)
-		draw_rect(r.grow(5+pulse),Color(MINT,0.17),false,3)
-	_draw_rin()
+		var at := r.position.snapped(GRID)-GRID*2
+		var size := r.size.snapped(GRID)+GRID*4
+		var ink := Color(MINT,0.64+0.22*sin(_time*4))
+		for y in [0,size.y-2]:
+			draw_rect(Rect2(at+Vector2(0,y),Vector2(size.x,2)),ink)
+		for x in [0,size.x-2]:
+			draw_rect(Rect2(at+Vector2(x,2),Vector2(2,size.y-4)),ink)
 
 func _lighting() -> void:
 	var tv := 0.15+0.055*sin(_time*16)+0.04*sin(_time*39)
-	draw_rect(Rect2(266,406,7,56),Color("C2F6FF",tv*2))
+	draw_rect(Rect2(266,406,8,56),Color("C2F6FF",tv*2))
 	_glow(Vector2(291,437),95,Color("88D9FF"),tv)
 	_glow(Vector2(96,58),73,MINT,0.15+sin(_time*3)*0.04)
 	var lamp := Vector2(615,65)
@@ -116,10 +150,7 @@ func _lighting() -> void:
 
 func _draw_rin() -> void:
 	var palette: Array = RunData.LOOKS[hero_look]
-	draw_set_transform(hero_position,hero_facing.angle())
-	Ink.person(self,"hero",Color(palette[1]),Color(palette[2]),"fists",_step,hero_motion.length(),0,0,0,0)
+	Ink.person(_rin,"hero",Color(palette[1]),Color(palette[2]),"fists",_step,hero_motion.length(),0,0,0,0)
 	if injured:
-		# The base sprite already wears gauze. Only deepen the stain after a loss.
-		draw_line(Vector2(10,16),Vector2(14,13),Ink.RED,3)
-		draw_circle(Vector2(11,15),1.6,Color("801422"))
-	draw_set_transform(Vector2.ZERO)
+		_rin.draw_rect(Rect2(10,12,4,6),Color("A69AA0"))
+		_rin.draw_rect(Rect2(10,14,4,2),Ink.RED)
