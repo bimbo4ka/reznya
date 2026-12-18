@@ -85,46 +85,47 @@ func walk_to(p: Vector2) -> void:
 func apartment_walk() -> void:
 	var menu = current_scene
 	check(menu._room.get_viewport().size==Vector2i(1280,720),"native apartment viewport")
-	for p in [Vector2(644,254),Vector2(862,254)]:
+	check(menu._apartment_pos==Vector2(726,412),"free spawn beside sofa")
+	for id in menu.ZONES:
+		if menu._available(id):
+			check(menu._hit(menu._zone_rect(id).get_center())==id,"click "+id)
+	for p in [Vector2(726,240),Vector2(838,240)]:
 		walk_to(p)
 	check(audio._muted_room and menu._interact_apartment()=="","quiet room without action")
 	await wait_frames()
 	await shot("sister")
 	await press(KEY_E)
 	await is_page("home")
-	walk_to(Vector2(644,254))
+	walk_to(Vector2(726,240))
 	check(not audio._muted_room,"restore apartment ambience")
-	walk_to(Vector2(644,420))
-	walk_to(Vector2(400,420))
+	walk_to(Vector2(726,514))
+	walk_to(Vector2(698,514))
+	walk_to(Vector2(698,520))
 	check(menu._apartment_zone=="closet","wardrobe approach")
 	await press(KEY_E)
 	await is_page("closet")
 	await press(KEY_ESCAPE)
-	walk_to(Vector2(644,420))
-	walk_to(Vector2(644,246))
-	walk_to(Vector2(574,246))
-	check(menu._apartment_zone=="journal","desk approach")
-	await click("journal")
-	await is_page("journal")
-	await press(KEY_ESCAPE)
-	walk_to(Vector2(677,246))
+	walk_to(Vector2(698,198))
+	walk_to(Vector2(688,198))
 	check(menu._apartment_zone=="phone","phone approach")
 	await click("phone")
 	await is_page("phone")
 	await press(KEY_ESCAPE)
-	walk_to(Vector2(718,246))
-	walk_to(Vector2(718,440))
-	walk_to(Vector2(792,440))
-	walk_to(Vector2(792,445))
-	walk_to(Vector2(842,445))
-	walk_to(Vector2(692,445))
-	walk_to(Vector2(692,466))
-	walk_to(Vector2(556,466))
-	check(menu._apartment_blocked(Vector2(556,525)) and menu._hit(Vector2(556,525))=="" and menu._apartment_zone=="","solid decorative cabinet")
-	walk_to(Vector2(644,466))
-	walk_to(Vector2(644,543))
-	check(menu._apartment_zone=="play" and menu._hit(Vector2(644,582))=="play","exit approach")
-	walk_to(Vector2(644,396))
+	for p in [Vector2(701,198),Vector2(701,511),Vector2(540,511),Vector2(540,198)]:
+		walk_to(p)
+	check(menu._apartment_zone=="journal","desk approach")
+	await click("journal")
+	await is_page("journal")
+	await press(KEY_ESCAPE)
+	for p in [Vector2(540,465),Vector2(394,465),Vector2(394,253),Vector2(540,253),Vector2(540,518),Vector2(570,518)]:
+		walk_to(p)
+	check(menu._apartment_blocked(Vector2(572,600)) and menu._hit(Vector2(572,600))=="" and menu._apartment_zone=="","solid decorative cabinet")
+	walk_to(Vector2(439,518))
+	walk_to(Vector2(439,594))
+	check(menu._apartment_zone=="play" and menu._hit(Vector2(439,620))=="play","exit approach")
+	walk_to(Vector2(439,511))
+	walk_to(Vector2(726,511))
+	walk_to(Vector2(726,412))
 
 func failure_traces() -> void:
 	# Exercise the real death signal and reload the temporary test profile.
@@ -140,8 +141,8 @@ func failure_traces() -> void:
 		state.go_to_main_menu("home")
 		await wait_frames(8)
 		var menu = current_scene
-		check(menu.run.fail_streak==attempt and menu._room.injured and menu._room._background_node.injured,"visible bandage after reload")
-		check(menu._room.restless==(attempt>=2) and menu._room._background_node.restless==(attempt>=2),"clutter from second loss")
+		check(menu.run.fail_streak==attempt and menu._room.injured,"visible bandage after reload")
+		check(menu._room.restless==(attempt>=2),"clutter from second loss")
 		check((menu._home_prompt()=="Опять не выдержала. Руки дрожат, но отступать некуда.")==(attempt==3),"thought from third loss")
 		await shot("loss-"+str(attempt))
 	var home = current_scene
@@ -155,7 +156,7 @@ func failure_traces() -> void:
 	home.run.lost_wager = false
 	home._open("home")
 	await wait_frames()
-	check(not home._room.injured and not home._room.restless and not home._room._background_node.injured and not home._room._background_node.restless,"clear cached traces without changing chapter")
+	check(not home._room.injured and not home._room.restless,"clear cached traces without changing chapter")
 
 func health_settings() -> void:
 	var temp := profile+".settings"
@@ -233,7 +234,7 @@ func delivery_choices() -> void:
 	await shot("thread")
 	await pad(JOY_BUTTON_B)
 	await press(KEY_ESCAPE)
-	for p in [Vector2(644,440),Vector2(792,440),Vector2(792,449),Vector2(910,449)]:
+	for p in [Vector2(726,460),Vector2(844,460),Vector2(844,516),Vector2(914,516)]:
 		walk_to(p)
 	check(menu._interact_apartment()=="flush" and "Смыть" in menu._home_prompt(),"sink interaction")
 	await wait_frames()
@@ -241,7 +242,7 @@ func delivery_choices() -> void:
 	await pad(JOY_BUTTON_A)
 	check(state.run.pills_flushed and not state.run.pills_taken and not audio._withdrawal.playing,"controller flushes and silences loop")
 	check(not menu._apartment_zone and "flush" not in menu.buttons and "pills" not in menu.buttons,"no second choice")
-	check(menu._room.bottle_empty and menu._room._background_node.bottle_empty,"cached empty bottle")
+	check(menu._room.bottle_empty,"cached empty bottle")
 	await shot("flushed")
 	await press(KEY_4)
 	check(current_scene.name=="World" and state.run.pills_flushed and not state.run.entered,"carry sink choice through the corridor")
@@ -266,7 +267,7 @@ func delivery_choices() -> void:
 	await press(KEY_ESCAPE)
 	await press(KEY_ESCAPE)
 	menu = current_scene
-	for p in [Vector2(718,396),Vector2(718,246),Vector2(750,246)]:
+	for p in [Vector2(726,511),Vector2(383,511),Vector2(383,186)]:
 		walk_to(p)
 	check(menu._apartment_zone=="pills" and "последнюю дозу" in menu._home_prompt(),"last dose at the bedside")
 	await wait_frames()
@@ -323,7 +324,7 @@ func delivery_choices() -> void:
 	menu = current_scene
 	state.prefs.capture = "interact"
 	state.prefs.rebind(KEY_Z)
-	for p in [Vector2(718,396),Vector2(718,246),Vector2(750,246)]:
+	for p in [Vector2(726,511),Vector2(383,511),Vector2(383,186)]:
 		walk_to(p)
 	check("[Z]" in menu._home_prompt(),"bedside prompt follows the selected key")
 	await press(KEY_E)

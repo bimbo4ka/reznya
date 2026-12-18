@@ -28,6 +28,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 stretch = true
+stretch_shrink = 1
 
 [node name="Pixels" type="SubViewport" parent="ApartmentLayer"]
 disable_3d = true

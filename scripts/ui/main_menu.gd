@@ -18,7 +18,7 @@ var _journal_cleared := -1
 var run: Run
 var destination := 1
 var intro_delay := 2
-var _apartment_pos := Vector2(644,396)
+var _apartment_pos := ApartmentRoom.START
 var _apartment_zone := ""
 var _apartment_message := ""
 var _apartment_message_time := 0.0
@@ -27,10 +27,7 @@ var _apartment_message_time := 0.0
 @onready var _grade: ShaderMaterial = $ApartmentLayer.material
 var _mono := false
 var _blockers: Array[Rect2] = []
-const ZONES := {
-	"closet":Vector2(402,433),"phone":Vector2(673,219),"journal":Vector2(570,229),
-	"play":Vector2(644,543),"pills":Vector2(750,246),"flush":Vector2(910,449)
-}
+const ZONES := ApartmentRoom.ZONES
 var _in_sister_room := false
 var _apartment_facing := Vector2.DOWN
 var _apartment_motion := Vector2.ZERO
@@ -160,7 +157,7 @@ func _decide(flush: bool) -> void:
 	changed()
 
 func _sync_sister_room() -> void:
-	var inside := page=="home" and ApartmentRoom.SISTER.has_point(_apartment_pos)
+	var inside := page=="home" and _apartment_pos.x>792 and _apartment_pos.y<356
 	if inside!=_in_sister_room:
 		_in_sister_room = inside
 		AudioSynth.set_muffled(inside)
@@ -343,23 +340,24 @@ func _menu() -> void:
 
 
 func _flat() -> void:
-	text("КВАРТИРА РИН   //   ДО ГЛАВЫ %02d"%destination,248,42,16,MINT,-1,PIXEL)
+	slab(16,12,242,22,Color("100D20ED"))
+	text("КВАРТИРА РИН   //   ДО ГЛАВЫ %02d"%destination,24,28,14,MINT,-1,PIXEL)
 	if _apartment_message_time>0:
-		slab(522,16,544,38,Color("100D20E8")); text(_apartment_message,794,41,13,PINK,0,FACE,516)
+		slab(522,3,544,28,Color("100D20E8")); text(_apartment_message,794,22,13,PINK,0,FACE,516)
 	for id in ZONES:
 		if _available(id):
 			buttons[id] = _zone_rect(id)
 	# HUD stays outside the centered apartment viewport.
-	slab(1082,18,184,144,Color("100D20F2")); bar(1082,18,184,2,MINT)
+	slab(1088,18,180,144,Color("100D20F2")); bar(1088,18,180,2,MINT)
 	text("$%d"%run.wallet,1098,46,18,GOLD)
 	text("ОБРАЗ · "+Run.LOOKS[run.look][0],1098,71,11,MINT,-1,FACE,152)
 	text("ЗАКАЗ · "+Run.JOBS[run.job][0],1098,94,11,PINK,-1,FACE,152)
 	text("ПАРИ · "+("$300 → $600" if run.wager_armed else "ВЫКЛ"),1098,117,11,GOLD,-1,FACE,152)
 	text(Campaign.title(destination),1098,146,11,MILK,-1,FACE,152)
-	slab(240,645,800,44,Color("100D20E8"))
-	text(_home_prompt(),258,674,13,MINT if _in_sister_room else GOLD if _apartment_zone!="" else MUTED,-1,FACE,765)
-	button("chapters","ГЛАВЫ  [TAB]",1082,624,184,34,false,PINK,12)
-	button("menu","МЕНЮ  [ESC]",1082,670,184,34,false,MINT,12)
+	slab(240,678,800,34,Color("100D20E8"))
+	text(_home_prompt(),258,701,13,MINT if _in_sister_room else GOLD if _apartment_zone!="" else MUTED,-1,FACE,765)
+	button("chapters","ГЛАВЫ  [TAB]",1088,624,180,34,false,PINK,12)
+	button("menu","МЕНЮ  [ESC]",1088,670,180,34,false,MINT,12)
 
 func _home_prompt() -> String:
 	if _in_sister_room:
@@ -375,7 +373,7 @@ func _home_prompt() -> String:
 		return basics+"     ·     Ясная голова."
 	if run.pills_taken:
 		return basics+"     ·     Лекарство принято."
-	return basics+("     ·     Капсулы у пакета или раковина в ванной" if destination==6 else "     ·     Лекарство у пакета")
+	return basics+("     ·     Капсулы на кухне или раковина в ванной" if destination==6 else "     ·     Лекарство на кухне")
 
 func _move_apartment(delta: float) -> void:
 	var motion := Input.get_vector("move_left","move_right","move_up","move_down")
@@ -414,7 +412,7 @@ func _update_zone() -> void:
 	_phone_was_near = _apartment_zone=="phone"
 
 func _apartment_blocked(p: Vector2) -> bool:
-	if not ApartmentRoom.BOUNDS.grow(-32).has_point(p): return true
+	if not ApartmentRoom.SCREEN.has_point(p): return true
 	for obstacle in _blockers:
 		if obstacle.has_point(p): return true
 	return false
