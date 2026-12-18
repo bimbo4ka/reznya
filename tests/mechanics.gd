@@ -227,8 +227,14 @@ func combat_impacts() -> void:
 
 func door_physics() -> void:
 	await reset()
+	var art = world._floor_layer
+	check(art.wall_tops.z_index>hero.z_index and art.wall_caps.z_index>hero.z_index,"flat and raised walls cover Rin")
+	hero.position = Vector2(94,820)
+	var hit = hero.move_and_collide(Vector2.UP*50)
+	check(hit!=null and hero.position.y>=800 and hero.position.y<801,"Pink Step left entrance wall")
 	var d = world._doors[2]
 	var c: Vector2 = d.get_center_global()
+	check(d.z_index>hero.z_index,"closed leaf covers Rin")
 	check(c.is_equal_approx(d.position+Vector2(40,0)),"true middle")
 	var e = world._enemies[0]
 	e.position = c+Vector2.UP*51
@@ -240,6 +246,7 @@ func door_physics() -> void:
 	Input.action_press("move_up")
 	await frame(25)
 	Input.action_release("move_up")
+	check(d.z_index<hero.z_index,"opened leaf clears Rin")
 	check(d._is_open and state.run.entered and e.state==e.State.DOWNED and e.velocity.y<0,"approach opens and knocks down")
 	check(outside.state!=outside.State.DOWNED,"no knockdown outside radius")
 	hero.position = c+Vector2.DOWN*90

@@ -135,7 +135,9 @@ func _build_level() -> void:
 	floor_cache.transparent_bg = true
 	_floor_layer.live.z_index = -3
 	_map.add_child(_floor_layer.live)
-	_floor_layer.wall_caps.z_index = -2
+	_floor_layer.wall_tops.z_index = 7
+	_map.add_child(_floor_layer.wall_tops)
+	_floor_layer.wall_caps.z_index = 8
 	_map.add_child(_floor_layer.wall_caps)
 	_decal_layer = Decals.new()
 	_decal_layer.field = _map
@@ -173,7 +175,7 @@ func _build_level() -> void:
 		var d: Dictionary = _level_data.doors[i]
 		var door := DOOR_SCENE.instantiate()
 		door.position = d.pos
-		door.z_index = 2
+		door.z_index = 7
 		door.locked = i in _level_data.gates
 		door.setup(d.vertical,d.length,_palette.wall_trim,self)
 		_map.add_child(door)

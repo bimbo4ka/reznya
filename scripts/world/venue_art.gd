@@ -13,6 +13,7 @@ var edge: Color
 var chapter: int
 var rng := RandomNumberGenerator.new()
 var stairs_open := false
+var wall_tops := Node2D.new()
 var wall_caps := Node2D.new()
 var hero_at := Vector2.ZERO
 var cam_center := Vector2.INF
@@ -43,6 +44,7 @@ func init(level: Dictionary) -> void:
 func _ready() -> void:
 	shadows = GameState.prefs.shadows
 	live.draw.connect(_lights)
+	wall_tops.draw.connect(_wall_tops)
 	wall_caps.draw.connect(_caps)
 	queue_redraw()
 
@@ -190,6 +192,12 @@ func _window(r: Rect2) -> void:
 				draw_colored_polygon(PackedVector2Array([a,a+w*0.72,b+w*0.72,b]),Color(tint,strength*(1.0-j/14.0)))
 		_pool(self,p+beam*0.24,109,Color(tint,strength*0.65))
 
+func _wall_tops() -> void:
+	# Cover the physical footprint even when perspective is off or displaced.
+	for r: Rect2 in data.walls:
+		if r not in data.courts:
+			_top(wall_tops,r)
+
 func _caps() -> void:
 	var visible_area := Rect2(cam_center-Vector2(660,404),Vector2(1320,808)).grow(180)
 	for r: Rect2 in data.walls:
@@ -222,7 +230,6 @@ func _wall(r: Rect2) -> void:
 		draw_rect(Rect2(foot+Vector2(x,4),Vector2(7,1)),Color("A68E9855"))
 	draw_line(foot+Vector2(0,8),foot+Vector2(r.size.x,8),TRIM,1.5)
 	draw_rect(Rect2(foot+Vector2(1,10),Vector2(r.size.x,4)),Color("07050D94"))
-	_top(self,r)
 
 func _room(room: Array) -> void:
 	var r: Rect2 = room[0]

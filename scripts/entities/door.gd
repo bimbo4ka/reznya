@@ -95,6 +95,7 @@ func kick_open(push_dir: Vector2, is_player_kick: bool=true) -> void:
 	var leaf := Vector2.from_angle(_base_angle)
 	var swing := 1.0 if leaf.cross(push_dir)>=0 else -1.0
 	_is_open = true
+	z_index = 2 # The open leaf no longer blocks the player.
 	_target_angle = _base_angle+swing*PI*0.5
 	_swing_timer = 0.18
 	_body.set_deferred("collision_layer",0)
