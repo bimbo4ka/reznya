@@ -111,7 +111,7 @@ func _open(id: String) -> void:
 	if page=="home":
 		if _blockers.is_empty():
 			for rect in ApartmentRoom.EXTERIOR_COLLISIONS + ApartmentRoom.PARTITION_COLLISIONS + ApartmentRoom.FURNITURE_COLLISIONS:
-				_blockers.append(rect.grow(24))
+				_blockers.append(rect.grow(15))
 		_sync_bedside()
 		AudioSynth.play_music("apartment")
 	else:

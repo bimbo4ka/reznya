@@ -69,7 +69,7 @@ func setup(world_ref: Node) -> void:
 	_world = world_ref
 
 func _ready() -> void:
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_to_group("player")
 	collision_layer = 2
 	collision_mask = BODY_MASK

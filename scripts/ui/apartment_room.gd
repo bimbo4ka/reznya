@@ -1,8 +1,7 @@
 extends Node2D
 
-const RIN := preload("res://assets/story/rin_topdown.png")
-# Shoulder span measured across the coat, excluding the sword.
-const RIN_SCALE := 62.0/1100.0
+const Ink := preload("res://scripts/entities/character_ink.gd")
+const RIN_SCALE := 1.38
 const RunData := preload("res://scripts/pink_step/run.gd")
 const BACKGROUND := preload("res://assets/story/apartment_bg.png")
 const SCREEN := Rect2(0,0,1280,720)
@@ -53,19 +52,19 @@ const GRID := Vector2.ONE
 
 func _ready() -> void:
 	add_child(_rin)
-	_rin.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_rin.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_rin.scale = Vector2.ONE*RIN_SCALE
 	_rin.draw.connect(_draw_rin)
 
 func _tint() -> Color:
 	var p := hero_position
 	if p.x>790 and p.y<356:
-		return Color(0.64,0.72,0.88)
-	var base := Color(0.80,0.76,0.84)
+		return Color(0.66,0.74,0.88)
+	var base := Color(0.84,0.80,0.86)
 	if not GameState.prefs.lights:
 		return base
 	var amber := 1.0-smoothstep(125,245,p.distance_to(Vector2(615,70)))
-	var tint := base.lerp(Color(1.0,0.88,0.72),amber)
+	var tint := base.lerp(Color(0.98,0.88,0.76),amber)
 	var lateral := p.y-0.44*(p.x-220)
 	var neon := Color("78EBEB").lerp(Color("FF85BC"),smoothstep(257,313,lateral))
 	var beam := smoothstep(160,220,lateral)*(1.0-smoothstep(365,430,lateral))
@@ -84,7 +83,7 @@ func advance(delta: float, pos: Vector2, facing: Vector2, motion: Vector2, zone:
 	_time += delta
 	if not _dirty and tick==int(_time*24) and pos==hero_position and facing==hero_facing and motion==hero_motion and zone==interaction_zone:
 		return
-	var redraw_actor := _dirty
+	var redraw_actor := _dirty or motion!=Vector2.ZERO or hero_motion!=motion
 	_dirty = false
 	hero_position = pos
 	hero_facing = facing
@@ -94,9 +93,7 @@ func advance(delta: float, pos: Vector2, facing: Vector2, motion: Vector2, zone:
 	var stride := sin(_step) if motion.length_squared()>0.01 else 0.0
 	_rin.position = pos+facing.orthogonal()*stride*0.85
 	_rin.rotation = facing.angle()+deg_to_rad(3)*stride
-	_rin.scale = Vector2.ONE*RIN_SCALE*(1.0+stride*0.03)
-	# Compensate for the dark coat losing its fine highlights at gameplay size.
-	_rin.modulate = _tint()*Color(1.18,1.18,1.18,1.0)
+	_rin.modulate = _tint()
 	if redraw_actor:
 		_rin.queue_redraw()
 	queue_redraw()
@@ -138,11 +135,6 @@ func _draw() -> void:
 		for x in [0,size.x-2]:
 			draw_rect(Rect2(at+Vector2(x,2),Vector2(2,size.y-4)),ink)
 
-	if GameState.prefs.shadows:
-		draw_set_transform(_rin.position+Vector2(2,4),_rin.rotation,_rin.scale)
-		draw_texture(RIN,-RIN.get_size()*0.5,Color(0,0,0,0.24))
-		draw_set_transform(Vector2.ZERO)
-
 func _lighting() -> void:
 	var tv := 0.15+0.055*sin(_time*16)+0.04*sin(_time*39)
 	draw_rect(Rect2(266,406,8,56),Color("C2F6FF",tv*2))
@@ -160,9 +152,7 @@ func _lighting() -> void:
 
 
 func _draw_rin() -> void:
-	var tint := Color.WHITE
-	if hero_look!="daily":
-		tint = tint.lerp(Color(RunData.LOOKS[hero_look][1]),0.26)
-	_rin.draw_texture(RIN,-RIN.get_size()*0.5,tint)
+	var look: Array = RunData.LOOKS[hero_look]
+	Ink.person(_rin,"hero",Color(look[1]),Color(look[2]),"fists",_step,hero_motion.length(),0,0,0,0)
 	if injured:
-		_rin.draw_line(Vector2(276,331),Vector2(294,376),Color("741728BB"),19)
+		_rin.draw_line(Vector2(10,14),Vector2(14,16),Ink.RED,3)

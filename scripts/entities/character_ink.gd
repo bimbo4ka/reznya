@@ -6,9 +6,9 @@ const BERRY := Color("F82F72")
 const SKIN := Color("FFAD89")
 const MINT := Color("76E9D7")
 const FONT := preload("res://assets/pink_step/russoone.ttf")
-const HAIR := Color("141218")
-const GAUZE := Color("ECE7E1")
-const RED := Color("C81D25")
+const HAIR := Color("181520")
+const GAUZE := Color("C9C0BA")
+const RED := Color("A61224")
 const SEAM := Color("08070C")
 const RIM := Color("9D999E")
 
@@ -33,7 +33,7 @@ static func _bob(c: CanvasItem,p: Vector2) -> void:
 	c.draw_line(p+Vector2(-8,6),p+Vector2(0,9),Color("56515B"),2)
 	c.draw_line(p+Vector2(-5,2),p+Vector2(4,1),Color("302E38"),2)
 	c.draw_line(p+Vector2(8,1),p+Vector2(5,8),SEAM,6)
-	c.draw_line(p+Vector2(8,1),p+Vector2(5,8),GAUZE,4)
+	c.draw_line(p+Vector2(8,1),p+Vector2(5,8),Color("CFC7C2"),4)
 	c.draw_line(p+Vector2(7,2),p+Vector2(7,4),Color("C6BDB9"),1.2)
 
 static func _wrap(c: CanvasItem,a: Vector2,b: Vector2) -> void:
@@ -42,19 +42,19 @@ static func _wrap(c: CanvasItem,a: Vector2,b: Vector2) -> void:
 	c.draw_line(a,b,SEAM,10)
 	c.draw_circle(b,5,SEAM)
 	c.draw_line(a,b,Color("AAA2A1"),7)
-	c.draw_line(a+across,b+across,Color("BFA69B"),5)
-	c.draw_circle(b,3.9,Color("BFA69B"))
+	c.draw_line(a+across,b+across,GAUZE,5)
+	c.draw_circle(b,3.9,GAUZE)
 	var mid := a.lerp(b,0.42)
 	c.draw_line(mid+across*3,mid-across*3+along*2,Color("6F676B"),1.4)
-	c.draw_line(mid+along*2+across*3,b-across,Color("883545"),2)
-	c.draw_circle(a+across,1.9,Color("883545"))
+	c.draw_line(mid+along*2+across*3,b-across,RED,2)
+	c.draw_circle(a+across,1.9,RED)
 
 static func _coat(c: CanvasItem,tint: Color,edge: Color,stride: float,sheathed: bool,drawn: bool) -> void:
 	var hem := Vector2(-19+absf(stride)*2,stride*3)
 	var coat := PackedVector2Array([hem+Vector2(-2,-12),Vector2(-10,-15),
 		Vector2(2,-17),Vector2(8,-11),Vector2(8,12),Vector2(3,17),Vector2(-11,15),
 		hem+Vector2(-2,12),hem+Vector2(0,2),hem+Vector2(4,0),hem+Vector2(0,-2)])
-	c.draw_polyline(coat,SEAM,3)
+	c.draw_polyline(coat,OUT,3)
 	c.draw_colored_polygon(coat,tint)
 	var piping := tint.lightened(0.35)
 	for s in [-1,1]:
@@ -130,27 +130,6 @@ static func slash_angle(remaining: float,direction: int) -> float:
 	var t := smoothstep(0.0,1.0,1.0-remaining/0.14)
 	return deg_to_rad(lerpf(-80,85,t if direction>0 else 1.0-t))
 
-const RIN := preload("res://assets/story/rin_topdown.png")
-
-static func _rin_body(c: CanvasItem, jacket: Color, stride: float, armed: bool, hit: float) -> void:
-	var size := Vector2(44,44)*(1.0+stride*0.025)
-	var origin := -size/2+Vector2(0,stride)
-	var tint := Color.WHITE if jacket==Color("1E1C24") else Color.WHITE.lerp(jacket,0.33)
-	tint *= Color(1.46,1.46,1.46,1)
-	if hit>0.046:
-		tint = Color(2.2,1.2,1.2)
-	_rin_texture(c,origin,size,armed,tint)
-
-static func _rin_texture(c: CanvasItem, origin: Vector2, size: Vector2, armed: bool, tint: Color) -> void:
-	if not armed:
-		c.draw_texture_rect(RIN,Rect2(origin,size),false,tint)
-		return
-	# Keep the head, jacket and scarf. The weapon grip drives both forearms.
-	for band in [Rect2(0,0,0.68,0.27),Rect2(0,0.27,0.74,0.46),Rect2(0,0.73,0.63,0.27)]:
-		var src := Rect2(band.position*RIN.get_size(),band.size*RIN.get_size())
-		var dst := Rect2(origin+band.position*size,band.size*size)
-		c.draw_texture_rect_region(RIN,dst,src,tint)
-
 static func person(c: CanvasItem,kind: String,jacket: Color,edge: Color,gear: String,step: float,speed: float,recoil: float,swing: float,hit: float,wind: float,swing_dir:=1) -> void:
 	var hero := kind=="hero"
 	var leader := kind=="boss"
@@ -159,12 +138,16 @@ static func person(c: CanvasItem,kind: String,jacket: Color,edge: Color,gear: St
 	var stride := clampf(speed,0,1)*sin(step)
 	var shade := Color("110A1EAB")
 	var kick := recoil*5
-	var torso := WHITE if hit>0.046 else jacket
+	var torso := Color("221F2A") if hero and jacket==Color("1E1C24") else jacket
+	if hit>0.046:
+		torso = Color("B37579") if hero else WHITE
 	var hand := SKIN if leader else Color("AA6C52")
 	if GameState.prefs.shadows and hero:
-		var size := Vector2(44,44)*(1.0+stride*0.025)
 		var offset := Vector2(2,3).rotated(-angle)
-		_rin_texture(c,offset-size/2+Vector2(0,stride),size,gear!="fists",Color(0,0,0,0.24))
+		for side in [-1,1]:
+			var foot := offset+Vector2(12*stride*side-3,7*side)
+			for radius in [10,13,16]:
+				c.draw_circle(foot,radius,Color(0.02,0.01,0.04,0.065))
 	elif GameState.prefs.shadows:
 		var drop := Vector2(5,7).rotated(-angle)
 		c.draw_circle(drop,18,shade)
@@ -191,9 +174,7 @@ static func person(c: CanvasItem,kind: String,jacket: Color,edge: Color,gear: St
 		grip = Vector2(17,0).rotated(turn)
 	var left := Vector2(reach+4,-2) if gun else Vector2(13-lateral,-11)
 	if hero:
-		_rin_body(c,jacket,stride,gear!="fists",hit)
-		if gear=="fists":
-			return
+		_coat(c,torso,edge,stride,true,gear=="katana")
 		if not gun:
 			left += Vector2(3,-1)
 			if gear!="katana":
@@ -257,6 +238,7 @@ static func person(c: CanvasItem,kind: String,jacket: Color,edge: Color,gear: St
 		c.draw_set_transform(Vector2.ZERO)
 	var head := Vector2(1-kick*0.53,0.5*stride)
 	if hero:
+		_bob(c,head)
 		if wind>0:
 			c.draw_arc(Vector2.ZERO,24,-0.8,0.8,11,Color("FFF2A2"),3.5)
 		return
