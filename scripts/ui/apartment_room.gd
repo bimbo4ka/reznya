@@ -15,11 +15,14 @@ const PARTITION_COLLISIONS := [
 	Rect2(777,34,26,184), Rect2(777,304,26,126), Rect2(777,512,26,152),
 	Rect2(803,346,279,29)
 ]
+# Stretch only the wardrobe patch, leaving the safe and aisle untouched.
+const CLOSET_SOURCE := Rect2(849,699,130,171)
+const CLOSET := Rect2(622,536,144,132)
 const FURNITURE_COLLISIONS := [
 	Rect2(234,34,172,115), Rect2(426,48,46,102),
 	Rect2(546,50,134,110), Rect2(594,147,36,35), Rect2(700,97,40,52),
 	Rect2(232,395,44,109), Rect2(443,301,59,121), Rect2(574,242,81,237),
-	Rect2(536,567,74,90), Rect2(655,541,88,118),
+	Rect2(536,567,74,90), CLOSET,
 	Rect2(863,88,74,60), Rect2(885,132,31,29), Rect2(995,78,64,179),
 	Rect2(837,264,36,49), Rect2(891,286,22,27),
 	Rect2(890,435,46,47), Rect2(994,428,39,73), Rect2(1036,477,17,24),
@@ -27,7 +30,7 @@ const FURNITURE_COLLISIONS := [
 ]
 const OBJECTS := {
 	"pills":Rect2(366,79,40,48), "journal":Rect2(581,95,60,41),
-	"phone":Rect2(642,76,39,39), "closet":Rect2(653,539,92,122),
+	"phone":Rect2(642,76,39,39), "closet":CLOSET,
 	"play":Rect2(397,587,76,86), "flush":Rect2(889,435,48,49)
 }
 const ZONES := {
@@ -111,6 +114,7 @@ func _glow(p: Vector2,r: float,c: Color,strength: float) -> void:
 
 func _draw() -> void:
 	draw_texture_rect(BACKGROUND,SCREEN,false)
+	draw_texture_rect_region(BACKGROUND,CLOSET,CLOSET_SOURCE)
 	for i in 61:
 		var p := Vector2(6+fposmod(i*149-_time*86,181),fposmod(i*317+_time*430,741)-21).snapped(GRID)
 		for j in 2+i%3:

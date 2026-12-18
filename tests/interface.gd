@@ -109,6 +109,8 @@ func apartment_walk() -> void:
 	walk_to(Vector2(698,506))
 	walk_to(Vector2(698,510))
 	check(menu._apartment_zone=="closet","wardrobe approach")
+	for edge in [Vector2(628,610),Vector2(760,610)]:
+		check(menu._apartment_blocked(edge) and menu._hit(edge)=="closet","wardrobe doors")
 	await press(KEY_E)
 	await is_page("closet")
 	await press(KEY_ESCAPE)
