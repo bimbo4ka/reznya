@@ -69,6 +69,8 @@ func setup(world_ref: Node) -> void:
 	_world = world_ref
 
 func _ready() -> void:
+	_clip.shader = CLIP_SHADER
+	material = _clip
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_to_group("player")
 	collision_layer = 2
@@ -651,7 +653,38 @@ func die(hit_dir: Vector2) -> void:
 	player_died.emit()
 	queue_redraw()
 
+const CLIP_SHADER := preload("res://assets/pink_step/player_occlusion.gdshader")
+var _clip := ShaderMaterial.new()
+var _blockers := PackedVector4Array()
+
+func _add_blocker(rect: Rect2) -> void:
+	if _blockers.size()<32:
+		_blockers.append(Vector4(rect.position.x,rect.position.y,rect.end.x,rect.end.y))
+
+func _clip_walls() -> void:
+	if not _world:
+		return
+	# All weapon poses and dash trails fit inside this local area.
+	var area := Rect2(position-Vector2(82,82),Vector2(164,164))
+	_blockers.clear()
+	for wall: Rect2 in _world._level_data.walls:
+		if area.intersects(wall):
+			_add_blocker(wall)
+	for door in _world._doors:
+		if door._is_open:
+			continue
+		var size := Vector2(12,door.length) if door.vertical else Vector2(door.length,12)
+		var leaf := Rect2(door.get_frame_center()-size*0.5,size)
+		if area.intersects(leaf):
+			_add_blocker(leaf)
+	_clip.set_shader_parameter("origin",global_position)
+	_clip.set_shader_parameter("count",_blockers.size())
+	if not _blockers.is_empty():
+		_blockers.resize(32)
+		_clip.set_shader_parameter("blockers",_blockers)
+
 func _draw() -> void:
+	_clip_walls()
 	if collision_mask==1:
 		for i in range(-1,2):
 			var start := Vector2(0,i*8)
