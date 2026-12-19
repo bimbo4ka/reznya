@@ -111,7 +111,7 @@ func _open(id: String) -> void:
 	if page=="home":
 		if _blockers.is_empty():
 			for rect in ApartmentRoom.EXTERIOR_COLLISIONS + ApartmentRoom.PARTITION_COLLISIONS + ApartmentRoom.FURNITURE_COLLISIONS:
-				_blockers.append(rect.grow(21))
+				_blockers.append(rect.grow(18))
 		_sync_bedside()
 		AudioSynth.play_music("apartment")
 	else:
@@ -354,8 +354,8 @@ func _flat() -> void:
 	text("ЗАКАЗ · "+Run.JOBS[run.job][0],1098,94,11,PINK,-1,FACE,152)
 	text("ПАРИ · "+("$300 → $600" if run.wager_armed else "ВЫКЛ"),1098,117,11,GOLD,-1,FACE,152)
 	text(Campaign.title(destination),1098,146,11,MILK,-1,FACE,152)
-	slab(240,678,800,34,Color("100D20E8"))
-	text(_home_prompt(),258,701,13,MINT if _in_sister_room else GOLD if _apartment_zone!="" else MUTED,-1,FACE,765)
+	slab(240,693,800,26,Color("100D20E8"))
+	text(_home_prompt(),258,711,13,MINT if _in_sister_room else GOLD if _apartment_zone!="" else MUTED,-1,FACE,765)
 	button("chapters","ГЛАВЫ  [TAB]",1088,624,180,34,false,PINK,12)
 	button("menu","МЕНЮ  [ESC]",1088,670,180,34,false,MINT,12)
 
@@ -382,11 +382,10 @@ func _move_apartment(delta: float) -> void:
 	_apartment_motion = Vector2.ZERO
 	if motion.length_squared()<=0.01:
 		return
-	_apartment_facing = motion
 	var start := _apartment_pos
-	var travel := motion.normalized()*250.0*delta
+	var travel := motion*250.0*delta
 	# Split long frames so the player cannot cross a wall in a single step.
-	var steps := maxi(1,ceili(travel.length()/12.0))
+	var steps := maxi(1,ceili(travel.length()/3.0))
 	var step := travel/steps
 	for i in steps:
 		if step.x!=0 and not _apartment_blocked(_apartment_pos+Vector2(step.x,0)):
@@ -395,7 +394,8 @@ func _move_apartment(delta: float) -> void:
 			_apartment_pos.y += step.y
 	if start==_apartment_pos:
 		return
-	_apartment_motion = motion
+	_apartment_motion = (_apartment_pos-start)/maxf(delta*250.0,0.001)
+	_apartment_facing = _apartment_motion.normalized()
 	_sync_sister_room()
 	_update_zone()
 

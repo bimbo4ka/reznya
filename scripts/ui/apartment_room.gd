@@ -15,25 +15,19 @@ const PARTITION_COLLISIONS := [
 	Rect2(777,34,26,184), Rect2(777,304,26,126), Rect2(777,512,26,152),
 	Rect2(803,346,279,29)
 ]
-# Source rectangles are in backdrop texels; destinations use room coordinates.
-const KITCHEN_SOURCE := Rect2(300,54,326,154)
-const KITCHEN := Rect2(220,40,274,130)
-const BATH_SOURCE := Rect2(1168,773,191,85)
-const BATH := Rect2(864,580,176,78)
-const CLOSET_SOURCE := Rect2(838,744,160,130)
-const CLOSET := Rect2(624,564,142,103)
+const CLOSET := Rect2(625,598,134,65)
 const FURNITURE_COLLISIONS := [
-	Rect2(224,40,190,120), Rect2(432,80,55,80),
+	Rect2(234,77,188,68), Rect2(438,80,53,65),
 	Rect2(546,50,134,110), Rect2(594,147,36,35), Rect2(700,97,40,52),
-	Rect2(232,395,44,109), Rect2(443,301,59,121), Rect2(574,242,81,237),
-	Rect2(505,564,118,100), CLOSET,
+	Rect2(232,395,44,109), Rect2(443,301,59,121), Rect2(578,242,78,228),
+	Rect2(507,598,106,65), Rect2(626,542,131,42), CLOSET,
 	Rect2(863,88,74,60), Rect2(885,132,31,29), Rect2(995,78,64,179),
 	Rect2(837,264,36,49), Rect2(891,286,22,27),
 	Rect2(890,435,46,47), Rect2(994,428,39,73), Rect2(1036,477,17,24),
-	Rect2(865,581,174,73)
+	Rect2(866,588,173,77)
 ]
 const OBJECTS := {
-	"pills":Rect2(370,82,44,54), "journal":Rect2(581,95,60,41),
+	"pills":Rect2(382,89,42,50), "journal":Rect2(581,95,60,41),
 	"phone":Rect2(642,76,39,39), "closet":CLOSET,
 	"play":Rect2(394,618,82,64), "flush":Rect2(889,435,48,49)
 }
@@ -88,18 +82,22 @@ func enter(number: int, look: String, failures:=0, lost:=false, empty:=false) ->
 func advance(delta: float, pos: Vector2, facing: Vector2, motion: Vector2, zone: String) -> void:
 	var tick := int(_time*24)
 	_time += delta
-	if not _dirty and tick==int(_time*24) and pos==hero_position and facing==hero_facing and motion==hero_motion and zone==interaction_zone:
+	var target_angle := facing.angle()
+	var turning := absf(angle_difference(_rin.rotation,target_angle))>0.001
+	if not _dirty and not turning and tick==int(_time*24) and pos==hero_position and motion==hero_motion and zone==interaction_zone:
 		return
-	var redraw_actor := _dirty or tick/6!=int(_time*24)/6 or motion!=Vector2.ZERO or hero_motion!=motion
+	var redraw_actor := _dirty or motion!=Vector2.ZERO or hero_motion!=motion
+	if _dirty:
+		_rin.rotation = target_angle
+	else:
+		_rin.rotation = rotate_toward(_rin.rotation,target_angle,delta*15.0)
 	_dirty = false
 	_step += pos.distance_to(hero_position)*0.056
 	hero_position = pos
 	hero_facing = facing
 	hero_motion = motion
 	interaction_zone = zone
-	var stride := sin(_step) if motion.length_squared()>0.01 else roundf(sin(_time*2.4))
-	_rin.position = pos.round()+Vector2(0,stride)
-	_rin.rotation = snappedf(facing.angle(),PI/4)
+	_rin.position = pos
 	_rin.modulate = _tint()
 	if redraw_actor:
 		_rin.queue_redraw()
@@ -118,9 +116,10 @@ func _glow(p: Vector2,r: float,c: Color,strength: float) -> void:
 
 func _draw() -> void:
 	draw_texture_rect(BACKGROUND,SCREEN,false)
-	draw_texture_rect_region(BACKGROUND,KITCHEN,KITCHEN_SOURCE)
-	draw_texture_rect_region(BACKGROUND,BATH,BATH_SOURCE)
-	draw_texture_rect_region(BACKGROUND,CLOSET,CLOSET_SOURCE)
+	# The supplied still includes Rin. Continue the boards from above her
+	# before drawing the moving actor on its own canvas.
+	var ratio := SCREEN.size/BACKGROUND.get_size()
+	draw_texture_rect_region(BACKGROUND,Rect2(Vector2(1096,572)*ratio,Vector2(141,128)*ratio),Rect2(1096,444,141,128))
 	for i in 61:
 		var p := Vector2(6+fposmod(i*149-_time*86,181),fposmod(i*317+_time*430,741)-21).snapped(GRID)
 		for j in 2+i%3:
@@ -128,7 +127,7 @@ func _draw() -> void:
 	if GameState.prefs.lights:
 		_lighting()
 	if bottle_empty:
-		draw_rect(Rect2(398,113,12,18),Color("150F1AB8"))
+		draw_rect(Rect2(405,119,12,18),Color("150F1AB8"))
 	if injured:
 		draw_rect(Rect2(880,500,18,6),Color("481428"))
 		draw_rect(Rect2(886,498,8,10),Color("671B2D"))
@@ -147,7 +146,7 @@ func _draw() -> void:
 
 func _lighting() -> void:
 	var tv := 0.15+0.055*sin(_time*16)+0.04*sin(_time*39)
-	draw_rect(Rect2(266,407,8,50),Color("C2F6FF",tv*2))
+	draw_rect(Rect2(270,410,8,50),Color("C2F6FF",tv*2))
 	_glow(Vector2(291,437),95,Color("88D9FF"),tv)
 	_glow(Vector2(96,58),73,MINT,0.15+sin(_time*3)*0.04)
 	var lamp := Vector2(615,65)

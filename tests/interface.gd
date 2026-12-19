@@ -87,15 +87,27 @@ func apartment_walk() -> void:
 	var pixels = menu._room.get_viewport()
 	check(pixels.size==Vector2i(1280,720) and menu._layer.stretch_shrink==1,"native apartment resolution")
 	check(pixels.get_camera_2d().get_screen_center_position()==Vector2(640,360) and pixels.get_camera_2d().zoom==Vector2.ONE,"fixed overhead apartment")
-	check(menu._room.BACKGROUND.get_width()>1280,"original backdrop")
+	check(menu._room.BACKGROUND.get_size()==Vector2(2046,1129),"approved apartment artwork")
 	check(menu._room._rin.scale.is_equal_approx(Vector2.ONE*1.58),"apartment Rin scale")
 	check(menu._room._rin.texture_filter==CanvasItem.TEXTURE_FILTER_NEAREST,"Rin nearest filter")
 	check(not menu._apartment_blocked(Vector2(620,212)) and not menu._apartment_blocked(Vector2(620,511)),"clear space at both ends of sofa")
 	check(menu._apartment_blocked(Vector2(620,250)) and menu._apartment_blocked(Vector2(620,470)),"solid three-seat sofa")
 	check(menu._apartment_blocked(Vector2(1020,246)) and not menu._apartment_blocked(Vector2(1020,288)),"clear space at foot of bed")
-	check(menu._apartment_blocked(Vector2(458,175)) and not menu._apartment_blocked(Vector2(516,120)),"fridge edge and desk aisle")
+	check(menu._apartment_blocked(Vector2(458,154)) and not menu._apartment_blocked(Vector2(516,120)),"fridge edge and desk aisle")
 	check(menu._apartment_blocked(Vector2(868,620)) and not menu._apartment_blocked(Vector2(914,540)),"bathtub edge and sink aisle")
 	check(menu._apartment_pos==Vector2(726,412),"free spawn beside sofa")
+	var origin: Vector2 = menu._apartment_pos
+	Input.action_press("move_up",0.75)
+	menu._move_apartment(0.08)
+	Input.action_release("move_up")
+	var distance := origin.distance_to(menu._apartment_pos)
+	check(distance>0 and distance<20,"partial stick walks below full speed")
+	var room = menu._room
+	var previous: float = room._rin.rotation
+	room.advance(1.0/60,menu._apartment_pos,Vector2.UP,Vector2.UP,"")
+	var turn := absf(angle_difference(previous,room._rin.rotation))
+	check(turn>0 and turn<=0.251,"bounded apartment turn per frame")
+	walk_to(origin)
 	for id in menu.ZONES:
 		if menu._available(id):
 			check(menu._hit(menu._zone_rect(id).get_center())==id,"click "+id)
@@ -112,7 +124,7 @@ func apartment_walk() -> void:
 	walk_to(Vector2(698,506))
 	walk_to(Vector2(698,510))
 	check(menu._apartment_zone=="closet","wardrobe approach")
-	for edge in [Vector2(628,610),Vector2(760,610)]:
+	for edge in [Vector2(628,610),Vector2(756,610)]:
 		check(menu._apartment_blocked(edge) and menu._hit(edge)=="closet","wardrobe doors")
 	await press(KEY_E)
 	await is_page("closet")
