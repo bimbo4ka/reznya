@@ -382,10 +382,11 @@ func _move_apartment(delta: float) -> void:
 	_apartment_motion = Vector2.ZERO
 	if motion.length_squared()<=0.01:
 		return
+	_apartment_facing = motion
 	var start := _apartment_pos
-	var travel := motion*250.0*delta
+	var travel := motion.normalized()*250.0*delta
 	# Split long frames so the player cannot cross a wall in a single step.
-	var steps := maxi(1,ceili(travel.length()/3.0))
+	var steps := maxi(1,ceili(travel.length()/12.0))
 	var step := travel/steps
 	for i in steps:
 		if step.x!=0 and not _apartment_blocked(_apartment_pos+Vector2(step.x,0)):
@@ -394,8 +395,7 @@ func _move_apartment(delta: float) -> void:
 			_apartment_pos.y += step.y
 	if start==_apartment_pos:
 		return
-	_apartment_motion = (_apartment_pos-start)/maxf(delta*250.0,0.001)
-	_apartment_facing = _apartment_motion.normalized()
+	_apartment_motion = motion
 	_sync_sister_room()
 	_update_zone()
 

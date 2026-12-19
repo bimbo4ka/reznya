@@ -82,22 +82,18 @@ func enter(number: int, look: String, failures:=0, lost:=false, empty:=false) ->
 func advance(delta: float, pos: Vector2, facing: Vector2, motion: Vector2, zone: String) -> void:
 	var tick := int(_time*24)
 	_time += delta
-	var target_angle := facing.angle()
-	var turning := absf(angle_difference(_rin.rotation,target_angle))>0.001
-	if not _dirty and not turning and tick==int(_time*24) and pos==hero_position and motion==hero_motion and zone==interaction_zone:
+	if not _dirty and tick==int(_time*24) and pos==hero_position and facing==hero_facing and motion==hero_motion and zone==interaction_zone:
 		return
-	var redraw_actor := _dirty or motion!=Vector2.ZERO or hero_motion!=motion
-	if _dirty:
-		_rin.rotation = target_angle
-	else:
-		_rin.rotation = rotate_toward(_rin.rotation,target_angle,delta*15.0)
+	var redraw_actor := _dirty or tick/6!=int(_time*24)/6 or motion!=Vector2.ZERO or hero_motion!=motion
 	_dirty = false
 	_step += pos.distance_to(hero_position)*0.056
 	hero_position = pos
 	hero_facing = facing
 	hero_motion = motion
 	interaction_zone = zone
-	_rin.position = pos
+	var stride := sin(_step) if motion.length_squared()>0.01 else roundf(sin(_time*2.4))
+	_rin.position = pos.round()+Vector2(0,stride)
+	_rin.rotation = snappedf(facing.angle(),PI/4)
 	_rin.modulate = _tint()
 	if redraw_actor:
 		_rin.queue_redraw()

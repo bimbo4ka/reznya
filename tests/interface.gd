@@ -101,12 +101,11 @@ func apartment_walk() -> void:
 	menu._move_apartment(0.08)
 	Input.action_release("move_up")
 	var distance := origin.distance_to(menu._apartment_pos)
-	check(distance>0 and distance<20,"partial stick walks below full speed")
+	check(is_equal_approx(distance,20.0),"original apartment walking speed")
 	var room = menu._room
-	var previous: float = room._rin.rotation
 	room.advance(1.0/60,menu._apartment_pos,Vector2.UP,Vector2.UP,"")
-	var turn := absf(angle_difference(previous,room._rin.rotation))
-	check(turn>0 and turn<=0.251,"bounded apartment turn per frame")
+	check(is_equal_approx(room._rin.rotation,Vector2.UP.angle()),"original immediate turn")
+	check(is_equal_approx(room._rin.position.y,menu._apartment_pos.round().y+sin(room._step)),"original stride")
 	walk_to(origin)
 	for id in menu.ZONES:
 		if menu._available(id):
