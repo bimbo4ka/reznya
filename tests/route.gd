@@ -539,9 +539,6 @@ func drive() -> void:
 			if not hero._interacting:
 				Input.action_press("interact")
 			return
-	# After a failed rush, try the lower entrance to the studio.
-	if state.run.chapter==1 and attempts%4>=2 and here.x<350 and level_goal.x>355 and here.y>365 and not visible:
-		level_goal = Vector2(410,560)
 	var intended := walk_to(level_goal)
 	var step := intended
 	var facing := intended

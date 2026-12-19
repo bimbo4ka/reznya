@@ -208,17 +208,14 @@ static func get_levels() -> Array:
 		if i>=2:
 			preload("res://scripts/data/upper_floors.gd").build(s)
 		_defenses(s)
-		_clear_lanes(s)
+		if i!=0:
+			_clear_lanes(s)
 	return stages
 
 # Keyed by the original fixture anchor so the mirrored upper floors are
 # resolved before assigning final footprints. Keep wall art out of navigation.
 const CLEAR_LANES := [
-	{
-		Vector2(108,575):Rect2(170,570,102,58),
-		Vector2(428,568):Rect2(428,568,72,116),
-		Vector2(43,212):Rect2(122,175,110,38),
-	},
+	{},
 	{
 		Vector2(1110,720):Rect2(1110,720,160,50),
 		Vector2(70,80):Rect2(91,92,117,33),
@@ -317,10 +314,8 @@ static func _defenses(s: Dictionary) -> void:
 	var cover: Array
 	match s.index:
 		0:
-			cover = [Rect2(474,163,42,45),Rect2(538,336,44,44)]
+			cover = [Rect2(916,688,44,44),Rect2(1370,688,44,44)]
 			posts = []
-			s.glass_walls.append(Rect2(564,168,158,12))
-			s.walls.append(Rect2(658,327,104,16))
 		1:
 			cover = [Rect2(462,322,40,44)]
 			posts = [[3,"hunter","mirror_shard",432,290,438,222],[8,"manager","pistol",605,527,470,602],
@@ -380,7 +375,7 @@ static func _defenses(s: Dictionary) -> void:
 # pathfinding and projectiles never treat the roof as a room.
 static func _light_wells(s: Dictionary) -> void:
 	var footprints := [
-		[Rect2(24,606,82,158)],
+		[],
 		[Rect2(964,271,135,118)],
 		[Rect2(24,580,164,188)],
 		[Rect2(1164,932,102,125)],
@@ -401,20 +396,7 @@ static func _h(s: Dictionary,y: int,left: int,right: int,gaps: Array) -> void:
 static func _partitions(s: Dictionary) -> void:
 	match s.index:
 		0:
-			# The desk sees the entrance. Cut through the lockers or the small studio.
-			_v(s,352,24,764,[[200,280,"door"],[346,434,""],[520,600,"door"]])
-			_h(s,776,0,1200,[[120,200,"door"]])
-			_v(s,852,24,400,[[226,310,"door"],[323,387,""]])
-			_v(s,852,400,764,[[466,550,""],[628,714,"door"]])
-			_h(s,412,864,1176,[[1010,1100,""]])
-			# Short return path from the small studio to the stretching room.
-			_v(s,968,552,764,[[604,688,"gate"]])
-			_h(s,564,980,1176,[[1024,1108,"gate"]])
-			_h(s,292,24,340,[[102,202,""],[242,324,"door"]])
-			_h(s,492,364,840,[[409,499,"door"],[584,684,""],[723,820,"glass"]])
-			_v(s,576,504,764,[[623,715,"door"]])
-			_h(s,492,24,340,[[61,192,"glass"],[232,322,""]])
-			_h(s,272,864,1176,[[864,970,""],[1020,1110,"door"]])
+			_studio_walls(s)
 		1:
 			# Split-level club. The bar feeds the north suite, the green room the south.
 			_h(s,512,24,320,[[144,224,"door"]])
@@ -447,9 +429,9 @@ static func _stage_life(s: Dictionary) -> void:
 	var fittings: Array
 	var duties: Array
 	match s.index:
-		0: # Backstage passage behind the dressing mirrors.
-			fittings = [["КОФЕ",1120,336,38,52],["КАШПО",51,312,40,39],["VIP-ДИВАН",36,364,42,104]]
-			duties = [[0,"papers",175,539,90],[14,"papers",1148,729,-116]]
+		0:
+			fittings = []
+			duties = [[0,"papers",480,1256,90],[14,"papers",1904,1488,-135]]
 		1: # Coat check queue and staff lane.
 			fittings = [["КАШПО",40,433,46,46],["КАШПО",1260,125,52,65],["VIP-ДИВАН",1290,489,34,152],["КОФЕ",147,221,38,56]]
 			duties = [[0,"drink",194,312,-129],[2,"phone",242,167,0],[4,"phone",836,380,55],[6,"drink",596,124,90],[8,"drink",551,460,-72],[9,"mix",615,744,-90],[12,"drink",1227,308,90],[14,"phone",1204,686,90]]
@@ -490,13 +472,51 @@ static func _crowd(index: int) -> Array:
 	if index>=2:
 		return []
 	return [
-		[[499,310,462,295],[532,76,397,87],[704,723,741,740]],
+		[[1080,620,840,560],[1350,634,1490,564],[1040,786,852,840]],
 		[[527,275,377,266],[555,484,390,511],[842,446,905,410],[769,550,854,769],[665,122,470,65]],
 	][index]
 
+# Wall centres on the source painting. Keep the same wall thickness as other venues.
+const STUDIO_SCALE := 1.6
+
+static func _studio_walls(s: Dictionary) -> void:
+	var vertical := [
+		[478,305,576,[[433,483,"door"]]],
+		[384,478,682,[[566,618,"door"]]],
+		[108,196,422],[396,36,422],[697,36,242],[1000,36,242],
+		[1042,218,696,[[570,626,"door"]]], [1336,218,442],[1364,442,696],
+		[80,478,682],[138,422,478],[134,682,762],[110,762,966],
+		[394,750,966],[478,576,750],[766,576,750],
+		[970,305,576,[[355,424,"glass"]]],
+		[862,652,736],[988,736,812],[560,750,822],
+		[560,822,1020],[912,822,1020],
+		[1016,812,966,[[828,878,"gate"]]], [1210,812,966],
+		[134,966,1066],[274,966,1066],
+	]
+	var horizontal := [
+		[966,110,394,[[179,229,"door"]]],
+		[1066,134,274],[36,396,1000],[196,108,396],
+		[242,396,1042,[[530,588,"door"],[815,872,"door"]]],
+		[218,1000,1336],[422,108,396,[[238,296,"door"]]],
+		[478,80,384],[682,80,384],[762,110,394,[[228,284,"door"]]],
+		[305,478,970],[576,478,970,[[598,652,"door"],[786,842,"door"]]],
+		[442,1042,1364,[[1146,1202,"door"]]], [696,1042,1364],
+		[750,394,766,[[600,654,"door"]]],
+		[652,862,1042],[736,862,988],
+		[822,560,912,[[704,756,"door"]]], [812,988,1210],
+		[882,912,1016],[966,1016,1210],[1020,560,912],
+	]
+	for upright in [true,false]:
+		for segment in (vertical if upright else horizontal):
+			var axis := Vector2.RIGHT if upright else Vector2.DOWN
+			var start := roundf(segment[1]*STUDIO_SCALE)
+			var end := roundf(segment[2]*STUDIO_SCALE)
+			var ports: Array = segment[3] if segment.size()>3 else []
+			Night.cut(s,upright,axis*roundf(segment[0]*STUDIO_SCALE),start,end,ports,STUDIO_SCALE)
+
 static func _build_level_01() -> Dictionary:
 	return {
-		"bounds": Vector2(1200, 940),
+		"bounds": Vector2(2256,1728),
 		"palette": {
 			"floor_a": Color("24222A"),
 			"floor_b": Color("2D1F24"),
@@ -506,61 +526,58 @@ static func _build_level_01() -> Dictionary:
 			"prop": Color("C48BA3"),
 			"blood": Color("C81D25")
 		},
-		"player_spawn": Vector2(160, 864),
-		"exit_rect": Rect2(76, 816, 86, 88),
-		"safe": Rect2(64,788,192,128), "last_group": 2, "boss_hp": 2,
-		"reserve_posts": [Vector2(1112,334),Vector2(265,378),Vector2(85,139),Vector2(245,105),Vector2(575,84),Vector2(800,157),Vector2(667,615),Vector2(792,635),Vector2(1140,300),Vector2(890,150),Vector2(1116,360)],
-		"rooms": [[Rect2(64,788,192,128),"ТАМБУР",0],
-			[Rect2(24,504,316,260),"РЕСЕПШН",1],[Rect2(364,24,476,456),"ПАРКЕТ",2],
-			[Rect2(864,24,312,236),"ГРИМЁРКА",3],[Rect2(980,576,196,188),"КАБИНЕТ",1],
-			[Rect2(24,24,316,256),"РАЗДЕВАЛКА",5],[Rect2(24,304,316,176),"ОЖИДАНИЕ",3],
-			[Rect2(364,504,200,260),"ЗВУК",1],[Rect2(588,504,252,260),"МАЛЫЙ ЗАЛ",2],
-			[Rect2(864,284,312,116),"",0],
-			[Rect2(864,424,312,128),"РАСТЯЖКА",2],[Rect2(864,552,92,212),"",0]],
-		"panels": [Vector2(154,388),Vector2(775,137)],
-		"tapes": [Vector2(67,164),Vector2(682,563),Vector2(1147,470)],
-		"walls": [Rect2(0,0,1200,24),Rect2(0,24,24,740),Rect2(1176,24,24,740),
-			Rect2(40,788,24,128),Rect2(256,788,24,128),Rect2(40,916,240,24)],
-		"glass_walls": [],"shortcuts": [],"gates": [],"doors": [],
+		"player_spawn": Vector2(326,1630),
+		"exit_rect": Rect2(243,1572,88,96),
+		"safe": Rect2(226,1558,200,136), "last_group": 2, "boss_hp": 2,
+		"reserve_posts": [Vector2(350,550),Vector2(1290,168),Vector2(1502,256),Vector2(1920,571),Vector2(678,492),Vector2(1470,830),Vector2(988,1400)],
+		"rooms": [
+			[Rect2(185,326,437,337),"МАЛЫЙ ЗАЛ",2],
+			[Rect2(646,70,457,305),"ДУШЕВАЯ",5],
+			[Rect2(1127,70,461,305),"ХОРЕОГРАФИЯ",2],
+			[Rect2(1679,361,447,334),"ОТДЫХ",3],
+			[Rect2(140,777,462,302),"РАЗДЕВАЛКА",5],
+			[Rect2(777,500,763,410),"ПАРКЕТ",2],
+			[Rect2(1679,719,491,383),"ГРИМЁРКА",3],
+			[Rect2(188,1231,430,303),"РЕСЕПШН",1],
+			[Rect2(777,934,437,254),"ЗВУК",1],
+			[Rect2(908,1327,539,293),"РАСТЯЖКА",2],
+			[Rect2(1638,1311,282,221),"КАБИНЕТ",1]],
+		"panels": [Vector2(850,1080),Vector2(1450,620)],
+		"tapes": [Vector2(525,898),Vector2(1240,250),Vector2(1280,1570)],
+		"walls": [],"glass_walls": [],"shortcuts": [],"gates": [],"doors": [],
 		"props": [
-			{"rect":Rect2(42,64,134,40),"label":"ШКАФЧИКИ"},
-			{"rect":Rect2(51,533,40,60),"label":"КОФЕ"},
-			{"rect":Rect2(43,212,105,35),"label":"ЛАВКА"},
-			{"rect":Rect2(282,40,35,108),"label":"ШКАФЧИКИ"},
-			{"rect":Rect2(409,597,43,103),"label":"КОЛОНКИ"},
-			{"rect":Rect2(428,568,72,116),"label":"ПУЛЬТ"},
-			{"rect":Rect2(895,335,96,40),"label":"ЛАВКА"},
-			{"rect":Rect2(1130,589,34,64),"label":"СЕЙФ"},
-			{"rect":Rect2(882,431,116,15),"label":"ЗЕРКАЛО"},
-			{"rect": Rect2(108, 575, 129, 36), "label": "РЕСЕПШН", "color": Color("F4A6C1")},
-			{"rect": Rect2(400, 40, 380, 16), "label": "ЗЕРКАЛО", "color": Color("7CE8D5")},
-			{"rect": Rect2(960, 60, 170, 36), "label": "ГРИМЁРКА", "color": Color("F4A6C1")},
-			{"rect": Rect2(1032, 709, 116, 41), "label": "СТОЛ", "color": Color("8A5A70")}
+			{"rect":Rect2(360,1296,158,58),"label":"РЕСЕПШН","solid":true},
+			{"rect":Rect2(888,1018,212,103),"label":"ПУЛЬТ","solid":true},
+			{"rect":Rect2(230,855,276,40),"label":"ЛАВКА","solid":true},
+			{"rect":Rect2(230,980,276,34),"label":"ЛАВКА","solid":true},
+			{"rect":Rect2(1720,748,200,44),"label":"ЗЕРКАЛО","solid":false},
+			{"rect":Rect2(1730,1390,112,54),"label":"СТОЛ","solid":true},
+			{"rect":Rect2(1830,449,172,78),"label":"VIP-ДИВАН","solid":true},
 		],
 		"weapons": [
-			{"id": "pistol", "pos": Vector2(193, 836)},
-			{"id":"pistol","pos":Vector2(248,128)},
-			{"id": "mirror_shard", "pos": Vector2(460, 110)},
-			{"id": "bottle", "pos": Vector2(930, 140)},
-			{"id": "pistol", "pos": Vector2(720, 680)}
+			{"id":"pistol","pos":Vector2(360,1602)},
+			{"id":"pistol","pos":Vector2(536,947)},
+			{"id":"mirror_shard","pos":Vector2(839,625)},
+			{"id":"bottle","pos":Vector2(1776,909)},
+			{"id":"pistol","pos":Vector2(1160,1120)}
 		],
-		"note_pos": [Vector2(1110, 678),Vector2(1050, 130)],
+		"note_pos": [Vector2(1868,1418),Vector2(1870,830)],
 		"enemies": [
-			_post("bouncer","mic_stand",175,539,160,745),
-			_post("manager","pistol",664,90,560,270),
-			_post("bouncer","mic_stand",455,102,455,40),
-			_post("bouncer","mic_stand",438,398,352,390),
-			_post("hunter","mirror_shard",455,719,352,560),
-			_post("bouncer","bottle",623,710,576,669),
-			_post("bouncer","pistol",795,664,636,492),
-			_post("manager","pistol",755,255,352,240),
-			_post("hunter","mirror_shard",621,426,454,492),
-			_post("bouncer","bottle",1010,217,1065,272),
-			_post("bouncer","pistol",1134,91,852,268),
-			_post("hunter","mic_stand",902,80,1000,60),
-			_post("bouncer","mic_stand",910,466,852,509),
-			_post("hunter","bottle",1004,601,968,646),
-			_post("manager","pistol",1148,729,1066,564)
+			_post("bouncer","mic_stand",480,1256,326,1546),
+			_post("manager","pistol",1340,550,775,730),
+			_post("bouncer","mic_stand",464,448,426,670),
+			_post("bouncer","mic_stand",314,1148,410,1219),
+			_post("hunter","mirror_shard",640,1140,690,1180),
+			_post("bouncer","bottle",828,1095,1000,1050),
+			_post("bouncer","pistol",1370,1360,1170,1300),
+			_post("manager","pistol",1488,814,1290,940),
+			_post("hunter","mirror_shard",1008,816,765,740),
+			_post("bouncer","bottle",1890,1036,1666,953),
+			_post("bouncer","pistol",2010,610,1880,704),
+			_post("hunter","mic_stand",1420,308,1350,374),
+			_post("bouncer","mic_stand",760,214,896,380),
+			_post("hunter","bottle",1680,1338,1630,1360),
+			_post("manager","pistol",1904,1488,1640,1360)
 		]
 	}
 

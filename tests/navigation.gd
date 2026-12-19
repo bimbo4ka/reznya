@@ -29,6 +29,19 @@ func test() -> void:
 			failures += 1
 			print("FAIL ",i+1," navigation region did not synchronize")
 		var points: Array = [data.exit_rect.get_center()]
+		if i==0:
+			var rooms := {}
+			for room in data.rooms:
+				rooms[room[1]] = true
+				var center: Vector2 = room[0].get_center()
+				var reachable := NavigationServer2D.map_get_closest_point(map,center)
+				if not room[0].has_point(reachable):
+					failures += 1
+					print("FAIL studio room has no walkable floor ",room[1])
+				points.append(reachable)
+			if rooms.size()!=11:
+				failures += 1
+				print("FAIL expected 11 studio rooms")
 		points.append_array(data.get("reserve_posts",[]))
 		for guest in data.civilians:
 			points.append_array([guest.pos,guest.refuge])

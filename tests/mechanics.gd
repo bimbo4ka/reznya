@@ -93,12 +93,15 @@ func tactical_roles() -> void:
 	var guard = world._enemies[2]
 	for unit in [shooter,hunter,guard]:
 		world._reserve(unit)
-	var entrance := Vector2(352,240)
+	var entrance: Vector2 = world._doors[0].get_frame_center()
 	guard.position = entrance+Vector2(40,0)
 	shooter.position = entrance+Vector2(262,0)
 	shooter.investigate(entrance)
 	check(shooter._guard.distance_to(entrance)>=200 and shooter._guard.distance_to(entrance)<=270,"gunner covers entrance")
-	hunter.position = Vector2(547,240)
+	# The two south entrances are connected through the sound booth.
+	entrance = Vector2(1302,922)
+	guard.position = entrance+Vector2.UP*40
+	hunter.position = entrance+Vector2(-180,-90)
 	hunter.investigate(entrance)
 	check(hunter._via.is_finite() and hunter._via!=entrance,"hunter bypasses occupied entrance")
 	await reset(1)
@@ -225,14 +228,20 @@ func combat_impacts() -> void:
 	await frame(9)
 	check(off_axis.state==off_axis.State.DOWNED,"thrown disk catches off-axis guard")
 
+func entry_door():
+	for door in world._doors:
+		if world._level_data.safe.has_point(door.get_frame_center()+Vector2.DOWN*40):
+			return door
+	return null
+
 func door_physics() -> void:
 	await reset()
 	var art = world._floor_layer
 	check(art.wall_tops.z_index>hero.z_index and art.wall_caps.z_index>hero.z_index,"flat and raised walls cover Rin")
-	hero.position = Vector2(94,820)
+	hero.position = entry_door().get_frame_center()+Vector2(-66,44)
 	var hit = hero.move_and_collide(Vector2.UP*50)
-	check(hit!=null and hero.position.y>=800 and hero.position.y<801,"Pink Step left entrance wall")
-	var d = world._doors[2]
+	check(hit!=null and absf(hero.position.y-entry_door().position.y-24)<1,"Pink Step left entrance wall")
+	var d = entry_door()
 	var c: Vector2 = d.get_center_global()
 	check(d.z_index>hero.z_index,"closed leaf covers Rin")
 	check(c.is_equal_approx(d.position+Vector2(40,0)),"true middle")
@@ -286,7 +295,7 @@ func door_physics() -> void:
 
 func door_triggers() -> void:
 	await reset()
-	var entry = world._doors[2]
+	var entry = entry_door()
 	var center: Vector2 = entry.get_frame_center()
 	var data := DATA.WEAPONS.pistol.duplicate()
 	data.spread_deg = 0
@@ -295,13 +304,13 @@ func door_triggers() -> void:
 	await frame(9)
 	check(entry._is_open and entry._body.collision_layer==0 and entry._body_col.disabled,"bullet opens door on impact")
 	await reset()
-	entry = world._doors[2]
+	entry = entry_door()
 	hero.position = center+Vector2.DOWN*54
 	hero.weapon_id = "katana"
 	hero._perform_melee_hit(DATA.WEAPONS.katana,Vector2.UP)
 	check(entry._is_open,"melee opens door")
 	await reset()
-	entry = world._doors[2]
+	entry = entry_door()
 	var guard = world._enemies[0]
 	guard.position = center+Vector2.DOWN*23
 	await frame(4)
@@ -318,8 +327,9 @@ func doorway_detour() -> void:
 	door.kick_open(Vector2.RIGHT,false)
 	await frame(24)
 	# Approach the hinge from behind the open leaf, then take the reverse path.
-	for target in [Vector2(253,215),Vector2(475,145)]:
-		guard.position = Vector2(475,145) if target.x<door.position.x else Vector2(253,215)
+	var c: Vector2 = door.get_frame_center()
+	for target in [c+Vector2(-56,-25),c+Vector2(123,-95)]:
+		guard.position = c+Vector2(123,-95) if target.x<door.position.x else c+Vector2(-56,-25)
 		guard.velocity = Vector2.ZERO
 		guard._nav_agent.target_position = target
 		for i in 150:
@@ -356,7 +366,7 @@ func perception() -> void:
 	e.state = e.State.PATROL
 	e.hear_noise(Lane+Vector2.RIGHT*242,300)
 	check(e.state==e.State.INVESTIGATE,"unobstructed noise")
-	var closed = world._doors[2]
+	var closed = entry_door()
 	e.position = closed.get_center_global()+Vector2.UP*53
 	await frame(2)
 	e.state = e.State.PATROL
@@ -489,7 +499,7 @@ func right_click() -> void:
 func reactive_furniture() -> void:
 	await reset()
 	var desk: Vector2 = world._level_data.props.filter(func(p): return p.label=="РЕСЕПШН")[0].rect.get_center()
-	var mirror := Vector2(940,438)
+	var mirror: Vector2 = world._level_data.props.filter(func(p): return p.label=="ЗЕРКАЛО")[0].rect.get_center()
 	world._react_to_round(desk-Vector2(15,0),desk)
 	check(world._pages.size()==3,"paper rises above reception")
 	world._react_to_round(desk,desk+Vector2(9,0))
@@ -759,7 +769,7 @@ func squad_behavior() -> void:
 		sweep = maxf(sweep,absf(angle_difference(base,scout.rotation)))
 	check(sweep>0.94 and sweep<=0.96,"bounded search")
 	check(scout.state==scout.State.PATROL,"search ends")
-	var doorway: Vector2 = world._doors[2].get_frame_center()
+	var doorway: Vector2 = entry_door().get_frame_center()
 	scout.position = doorway+Vector2.UP*58
 	shooter.position = doorway+Vector2.UP*24
 	var beyond := doorway+Vector2.DOWN*90

@@ -80,7 +80,7 @@ func start() -> void:
 		player.position = origin
 		camera.zoom = zoom
 		game.begin_combat()
-		var places := [[Vector2(534,353),Vector2(1022,517)],[Vector2(524,404),Vector2(1100,360)],[Vector2(741,505),Vector2(1100,295)],[Vector2(790,712),Vector2(238,706)],[Vector2(760,591),Vector2(420,582)],[Vector2(810,575),Vector2(909,1024)]]
+		var places := [[Vector2(1150,720),Vector2(1800,965)],[Vector2(524,404),Vector2(1100,360)],[Vector2(741,505),Vector2(1100,295)],[Vector2(790,712),Vector2(238,706)],[Vector2(760,591),Vector2(420,582)],[Vector2(810,575),Vector2(909,1024)]]
 		if n==4:
 			places[3].append(Vector2(1312,735))
 		for j in places[n-1].size():

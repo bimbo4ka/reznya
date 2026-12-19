@@ -75,51 +75,45 @@ func animate(t: float,done: bool,lights: bool,center: Vector2,hero: Vector2) -> 
 		street.tick(t,view)
 	light_time = t
 
-# Interior crops exclude the painted walls. Physics and live doors use level coordinates.
-const STUDIO_CROPS := {
-	"ТАМБУР": Rect2(318,781,165,96),
-	"РЕСЕПШН": Rect2(264,507,311,222),
-	"ПАРКЕТ": Rect2(614,59,448,409),
-	"ГРИМЁРКА": Rect2(1106,60,299,201),
-	"КАБИНЕТ": Rect2(1200,580,202,148),
-	"РАЗДЕВАЛКА": Rect2(264,60,309,216),
-	"ОЖИДАНИЕ": Rect2(265,321,312,146),
-	"ЗВУК": Rect2(614,509,188,219),
-	"МАЛЫЙ ЗАЛ": Rect2(840,509,219,218),
-	"РАСТЯЖКА": Rect2(1107,445,298,91),
-}
-
 var studio_atlas: Texture2D
 
 func _studio() -> void:
 	studio_atlas = load("res://assets/pink_step/studio.png")
-	draw_rect(Rect2(0,0,data.bounds.x,data.safe.position.y),Color("35202a"))
-	for room in data.rooms:
-		var r: Rect2 = room[0]
-		var corridor := Rect2(1106,309,296,87) if r.size.x>r.size.y else Rect2(1106,551,55,178)
-		draw_texture_rect_region(studio_atlas,r,STUDIO_CROPS.get(room[1],corridor))
-	for wall in data.walls:
-		_shadow(wall)
+	var scale_factor: float = preload("res://scripts/data/level_data.gd").STUDIO_SCALE
+	draw_texture_rect(studio_atlas,Rect2(Vector2.ZERO,studio_atlas.get_size()*scale_factor),false)
+	# The safe porch and the compact office extend beyond the painted rooms.
+	for offset in [0,150]:
+		draw_texture_rect_region(studio_atlas,Rect2(1610+offset,1288,150,382),Rect2(411,790,100,240))
+	draw_texture_rect_region(studio_atlas,Rect2(1910,1288,220,382),Rect2(411,790,133,240))
+	draw_texture_rect_region(studio_atlas,Rect2(902,1195,332,122),Rect2(612,770,139,32))
+	draw_texture_rect_region(studio_atlas,data.safe,Rect2(500,251,118,45))
+	draw_texture_rect_region(studio_atlas,Rect2(1638,1311,286,223),Rect2(1024,815,276,203))
+	draw_texture_rect_region(studio_atlas,Rect2(633,1212,250,20),Rect2(411,790,100,12))
+	# Paint the real thresholds under moving leaves and breakable panes.
+	for door in data.doors:
+		var size := Vector2(26,door.length+2) if door.vertical else Vector2(door.length+2,26)
+		var offset := Vector2(13,1) if door.vertical else Vector2(1,13)
+		draw_rect(Rect2(door.pos-offset,size),Color("283044"))
+	for pane in data.glass_walls:
+		draw_rect(pane.grow(6),Color("283044"))
 	_exit()
 	for wall in data.walls:
-		if wall not in data.courts:
-			_wall(wall)
-	for court in data.courts:
-		_light_well(court)
+		_shadow(wall)
+		_wall(wall)
 
 func _draw() -> void:
 	rng.seed = 7307+chapter*43
+	if chapter==1:
+		_studio()
+		return
 	var lower: Vector2 = data.get("lower_bounds",data.bounds)
-	if chapter in [1,4,5,6]:
+	if chapter in [4,5,6]:
 		var entry: Rect2 = data.safe
 		draw_rect(Rect2(0,0,lower.x,entry.position.y),data.palette.floor_a)
 	else:
 		draw_rect(Rect2(Vector2.ZERO,lower),data.palette.floor_a)
 	if data.has("upstairs"):
 		draw_rect(data.upstairs,data.palette.floor_b)
-	if chapter==1:
-		_studio()
-		return
 	for room in data.rooms:
 		_room(room)
 	_brand()
