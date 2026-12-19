@@ -34,6 +34,7 @@ var fountain := Vector2.ZERO
 func init(level: Dictionary) -> void:
 	data = level
 	chapter = data.index+1
+	wall_caps.visible = chapter != 1 and GameState.prefs.depth_walls
 	accent = level.palette.wall_trim
 	edge = level.palette.neon
 	if chapter==2:
@@ -49,17 +50,19 @@ func _ready() -> void:
 	queue_redraw()
 
 func animate(t: float,done: bool,lights: bool,center: Vector2,hero: Vector2) -> void:
+	# Pink Step uses a fixed overhead plan, including wall occlusion and roofs.
+	var depth := chapter != 1 and GameState.prefs.depth_walls
 	var moved := center.distance_squared_to(cam_center)>4
 	hero_at = hero
-	if wall_caps.visible!=GameState.prefs.depth_walls:
+	if wall_caps.visible!=depth:
 		live.queue_redraw()
-	if moved or wall_caps.visible!=GameState.prefs.depth_walls:
+	if moved or wall_caps.visible!=depth:
 		cam_center = center
 		if chapter>=3:
 			street.city.position = ((center-data.bounds*0.5)*(0.20 if chapter==6 else 0.13)).round()
 		else:
-			street.roofs.position = ((data.bounds*0.5-center)*0.042).limit_length(13).round() if GameState.prefs.depth_walls else Vector2.ZERO
-		wall_caps.visible = GameState.prefs.depth_walls
+			street.roofs.position = ((data.bounds*0.5-center)*0.042).limit_length(13).round() if depth else Vector2.ZERO
+		wall_caps.visible = depth
 		if wall_caps.visible:
 			wall_caps.queue_redraw()
 	var changed := cleared!=done or pulsate!=lights or view.get_center().distance_squared_to(center)>3600.0
@@ -77,10 +80,29 @@ func animate(t: float,done: bool,lights: bool,center: Vector2,hero: Vector2) -> 
 
 var studio_atlas: Texture2D
 
+const STUDIO_PROPS := preload("res://assets/pink_step/studio_props.png")
+
+func _studio_fittings(unit: float) -> void:
+	# Prop anchors use the same source pixels as the room plan.
+	draw_set_transform(Vector2.ZERO,0,Vector2.ONE*unit)
+	var steel := Rect2(674,658,532,530)
+	for bank in [Rect2(411,48,130,62),Rect2(140,491,212,51)]:
+		var count := 6 if bank.position.y<100 else 10
+		var width: float = bank.size.x/count
+		for i in count:
+			draw_texture_rect_region(STUDIO_PROPS,Rect2(bank.position.x+width*i,bank.position.y,width,bank.size.y),steel,Color("98bace"))
+	for i in 3:
+		draw_texture_rect_region(STUDIO_PROPS,Rect2(547+i*45,46,45,68),Rect2(60,662,508,522),Color("88adbb"))
+	for i in 2:
+		draw_texture_rect_region(STUDIO_PROPS,Rect2(1078+i*87,479,87,68),Rect2(30,40,567,560),Color("c6a9bc"))
+		draw_texture_rect_region(STUDIO_PROPS,Rect2(1263,474+i*68,87,68),Rect2(644,42,583,545),Color("b8a1b9"))
+	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
+
 func _studio() -> void:
 	studio_atlas = load("res://assets/pink_step/studio.png")
 	var scale_factor: float = preload("res://scripts/data/level_data.gd").STUDIO_SCALE
 	draw_texture_rect(studio_atlas,Rect2(Vector2.ZERO,studio_atlas.get_size()*scale_factor),false)
+	_studio_fittings(scale_factor)
 	# The safe porch and the compact office extend beyond the painted rooms.
 	for offset in [0,150]:
 		draw_texture_rect_region(studio_atlas,Rect2(1610+offset,1288,150,382),Rect2(411,790,100,240))
@@ -99,7 +121,6 @@ func _studio() -> void:
 	_exit()
 	for wall in data.walls:
 		_shadow(wall)
-		_wall(wall)
 
 func _draw() -> void:
 	rng.seed = 7307+chapter*43

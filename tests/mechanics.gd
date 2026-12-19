@@ -237,6 +237,7 @@ func entry_door():
 func door_physics() -> void:
 	await reset()
 	var art = world._floor_layer
+	check(not art.wall_caps.visible and art.street.roofs.position==Vector2.ZERO,"fixed overhead studio")
 	check(art.wall_tops.z_index>hero.z_index and art.wall_caps.z_index>hero.z_index,"flat and raised walls cover Rin")
 	hero.position = entry_door().get_frame_center()+Vector2(-66,44)
 	var hit = hero.move_and_collide(Vector2.UP*50)

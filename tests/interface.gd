@@ -86,6 +86,7 @@ func apartment_walk() -> void:
 	var menu = current_scene
 	var pixels = menu._room.get_viewport()
 	check(pixels.size==Vector2i(1280,720) and menu._layer.stretch_shrink==1,"native apartment resolution")
+	check(pixels.get_camera_2d().get_screen_center_position()==Vector2(640,360) and pixels.get_camera_2d().zoom==Vector2.ONE,"fixed overhead apartment")
 	check(menu._room.BACKGROUND.get_width()>1280,"original backdrop")
 	check(menu._room._rin.scale.is_equal_approx(Vector2.ONE*1.58),"apartment Rin scale")
 	check(menu._room._rin.texture_filter==CanvasItem.TEXTURE_FILTER_NEAREST,"Rin nearest filter")

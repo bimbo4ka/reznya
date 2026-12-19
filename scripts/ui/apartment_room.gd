@@ -20,13 +20,13 @@ const KITCHEN_SOURCE := Rect2(300,54,326,154)
 const KITCHEN := Rect2(220,40,274,130)
 const BATH_SOURCE := Rect2(1168,773,191,85)
 const BATH := Rect2(864,580,176,78)
-const CLOSET_SOURCE := Rect2(849,699,130,171)
-const CLOSET := Rect2(622,536,144,132)
+const CLOSET_SOURCE := Rect2(838,744,160,130)
+const CLOSET := Rect2(624,564,142,103)
 const FURNITURE_COLLISIONS := [
-	Rect2(224,40,190,120), Rect2(436,47,51,114),
+	Rect2(224,40,190,120), Rect2(432,80,55,80),
 	Rect2(546,50,134,110), Rect2(594,147,36,35), Rect2(700,97,40,52),
 	Rect2(232,395,44,109), Rect2(443,301,59,121), Rect2(574,242,81,237),
-	Rect2(536,567,74,90), CLOSET,
+	Rect2(505,564,118,100), CLOSET,
 	Rect2(863,88,74,60), Rect2(885,132,31,29), Rect2(995,78,64,179),
 	Rect2(837,264,36,49), Rect2(891,286,22,27),
 	Rect2(890,435,46,47), Rect2(994,428,39,73), Rect2(1036,477,17,24),
@@ -35,7 +35,7 @@ const FURNITURE_COLLISIONS := [
 const OBJECTS := {
 	"pills":Rect2(370,82,44,54), "journal":Rect2(581,95,60,41),
 	"phone":Rect2(642,76,39,39), "closet":CLOSET,
-	"play":Rect2(397,587,76,86), "flush":Rect2(889,435,48,49)
+	"play":Rect2(394,618,82,64), "flush":Rect2(889,435,48,49)
 }
 const ZONES := {
 	"pills":Vector2(392,194), "journal":Vector2(560,195),
